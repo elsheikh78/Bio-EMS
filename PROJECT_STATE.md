@@ -2,6 +2,12 @@
 
 Reviewed 31 October 2026. This file is the current-state authority. The current summary and remaining gates below take precedence over dated historical checkpoints, which are retained at the end for traceability.
 
+## Physical MAIN + four SIM-D4 wiring design recorded — 5 November 2026
+
+A Rev 0.2 engineering build/test draft records the agreed four-CAT6-home-run **Folded RS485** concept, eight-conductor pin schedule, J1–J4 to X1–X4 mapping, DPST L12/L23/L34 service links, T1–T4 end-termination selection, SIM-D4 A/B bridge and HW-519 tap, Nano/DS18B20 channel wiring, 24 V/5 V power distribution, mechanical zoning, assembly sequence and staged measurement record. See [Folded RS485 build and test design](docs/hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md).
+
+**Status: DESIGN DRAFT — NOT RELEASED FOR ENERGISING.** The four-SIM physical wiring proposal is documented, not physically qualified. Confirm cable impedance, termination value, bias/fail-safe, HW-519 logic levels, connector ratings/contact numbering, 24 V voltage drop/current, switch truth table, selector break-before-make and full folded-path signal integrity before energising. Mains compartment/protective earth/fusing require qualified review. Initial assembly is SIM1 only; add SIM2–SIM4 progressively after staged tests. Do not mark physical acceptance PASS from this document or CI.
+
 ## Admin/Owner network and optional battery candidate — 1 November 2026
 
 A source candidate adds independent network/battery pages for customer ADMIN and System Owner; OPERATOR/VIEWER are denied. It retains bindings, encrypts Wi-Fi secrets, checks concurrent revisions and requires Wi-Fi-specific confirmation with rollback. Optional central backup defaults to not fitted, suppressing power/battery incidents and pausing repeats without inventing recovery. Candidate: Main pilot.11, Tester 0.7.1, HQT-4 (21 steps), client migration 37. The integrated baseline below remains the reference until merge/build qualification. See [operation and rollout](docs/current/MAIN-NETWORK-AND-OPTIONAL-BATTERY.md). Installed versions and HW-01–HW-10 / DEP-01 remain unverified; no live deployment or physical acceptance is claimed.

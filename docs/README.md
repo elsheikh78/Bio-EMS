@@ -8,6 +8,7 @@ The [project state](../PROJECT_STATE.md) is the single current-state authority. 
 - [Developer setup and test commands](current/DEVELOPER-AND-TESTING.md)
 - [Platform operations and role boundaries](current/PLATFORM-OPERATIONS.md)
 - [Hardware, Tester and firmware](current/HARDWARE-AND-FIRMWARE.md)
+- [MAIN + four SIM-D4 Folded RS485 build, pinout and staged test design — Rev 0.2 (engineering draft)](hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md)
 - [Main failover, critical hardware alarms and owner feature settings](current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md)
 - [Main resilience integration evidence — 31 October 2026](hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json)
 - [Cloud, Viewer and mobile](current/CLOUD-AND-MOBILE.md)
