@@ -23,6 +23,20 @@ Unless the project owner gives prior, explicit approval for a specific change, t
 
 No feature additions, refactoring, dependency upgrades, redesigns, protocol changes, or routine cleanup are permitted within the frozen scope.
 
+### 2.1 Central backup battery is optional
+
+The central backup battery is an **optional hardware configuration**, not a prerequisite for operating or releasing the BIO-EMS V1 device. The device must operate normally when no central backup battery is installed.
+
+The agreed software/firmware behavior records this explicitly:
+
+- The `centralBatteryInstalled` policy setting defaults to `false`, including when the setting is absent from older saved policy data.
+- When the central battery is not fitted, mains/battery supervision is treated as unknown/not applicable; the platform must not generate mains-loss or low-battery incidents for that absent optional circuit.
+- Existing incident history is retained. Pending/retry notifications and repeat scheduling for those optional power incidents are paused/cancelled as specified; this must not be represented as proof that power recovered or that an operator acknowledged an incident.
+- Battery supervision is enabled only when the central backup circuit is actually fitted and reviewed. A software setting does not electrically switch, install, or validate a charger or battery.
+- A HQT-4 `NOT FITTED` exclusion check is not a battery endurance PASS. If a central battery is fitted, its electrical safety, transfer behavior, and required autonomy must be tested separately.
+
+The optional-battery policy and related Main network settings were implemented in merged PR [#319](https://github.com/elsheikh78/Bio-EMS/pull/319), with Main pilot.11 / Tester 0.7.1 / HQT-4 source candidate and client migration 37 recorded in the project documentation. This records source behavior and does not prove that a particular device has been flashed, installed, or physically accepted. The central battery must not be made mandatory by a later design note or capacity proposal.
+
 ## 3. Work permitted without a software/firmware change
 
 The following work may proceed, provided it does not alter frozen software or firmware behavior:
@@ -98,7 +112,7 @@ The freeze remains active until the project owner explicitly declares BIO-EMS V1
 - Approved hardware configuration and bill of materials.
 - Main and SIM assembly and wiring.
 - Sensor accuracy/consistency and communications reliability.
-- Power integrity, backup transfer, and required autonomy tests.
+- Power integrity, backup transfer, and required autonomy tests, **if the optional central backup is fitted**.
 - GSM/notification behavior where included in V1 acceptance.
 - Full-population integration and sustained operation.
 - Recovery, fault handling, and installation/operation procedures.
