@@ -2,6 +2,13 @@
 
 Reviewed 31 October 2026. This file is the current-state authority. The current summary and remaining gates below take precedence over dated historical checkpoints, which are retained at the end for traceability.
 
+
+## Central LiFePO4 four-hour backup design recorded — 6 November 2026
+
+A Rev 0.1 engineering specification records the proposed 8S LiFePO4 pack (25.6 V, 20 Ah), dedicated 29.2 V / 4 A CC/CV charger, battery BMS, regulated 24 V buck-boost path, reverse-blocking dual-source power path, provisional DC protection classes and staged transfer/autonomy tests. See [Central LiFePO4 4-hour backup power design](docs/hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md).
+
+**Status: ENGINEERING DRAFT — NOT RELEASED FOR ENERGISING.** The 20 Ah pack is a procurement/design target, not a tested runtime guarantee. The earlier 1.0–1.5 A / 24 V estimate is provisional and must be replaced by a measured full-population load survey. Exact battery/cell/BMS, charger, buck-boost, power-path, fuse, cable and GPIO-supervision models remain unselected. The 240-minute full-load test, seamless transfer, GSM burst test, recharge and thermal tests remain OPEN. Keep S-72-24 as the existing 24 V supply; do not connect the 8S pack directly to it or use its 24 V output as a direct 29.2 V battery charger. AC implementation requires qualified electrical review.
+
 ## Physical MAIN + four SIM-D4 wiring design recorded — 5 November 2026
 
 A Rev 0.2 engineering build/test draft records the agreed four-CAT6-home-run **Folded RS485** concept, eight-conductor pin schedule, J1–J4 to X1–X4 mapping, DPST L12/L23/L34 service links, T1–T4 end-termination selection, SIM-D4 A/B bridge and HW-519 tap, Nano/DS18B20 channel wiring, 24 V/5 V power distribution, mechanical zoning, assembly sequence and staged measurement record. See [Folded RS485 build and test design](docs/hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md).
