@@ -60,3 +60,8 @@ The separate A/B USB-maintenance build is a designated-board conversion, not an 
 The proposed complete-system backup is an 8S LiFePO4 pack, 25.6 V nominal / 20 Ah, with a dedicated 29.2 V CC/CV charger, BMS, regulated 24 V buck-boost battery path and reverse-blocking dual-source power path. The existing S-72-24 remains the normal 24 V source; it is not a direct charger for the 8S battery. The battery must not be connected directly to the 24 V PSU output.
 
 See [Central LiFePO4 four-hour backup power design Rev 0.1](../hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md) for the load assumptions, functional wiring, procurement specification, protection classes and acceptance plan. The 20 Ah choice is a design target, not proof of 240-minute autonomy. The previous 1.0–1.5 A estimate is provisional; measure Main + four SIM-D4 + sixteen probes and GSM burst load before final fuse/conductor selection. Exact component models, AC safety review, transfer, recharge, thermal and 240-minute full-population tests remain OPEN. **Do not energise this draft design or claim HW acceptance from documentation alone.**
+
+
+## Humidity integration study — 10 November 2026
+
+The approved study scope covers cold rooms and dry stores. It preserves the existing DS18B20 SIM-D4 temperature path and recommends evaluating an independent industrial RS485/Modbus temperature-and-relative-humidity transmitter for field use. DHT22 remains a bench-only candidate pending environmental qualification. See [HUM-01 — Humidity Integration Engineering Study](../hardware/HUM-01-HUMIDITY-INTEGRATION-ENGINEERING-STUDY-2026-11-10.md). This is a study only; no firmware, backend, BOM or released hardware behavior is changed.
