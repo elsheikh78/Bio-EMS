@@ -3,6 +3,28 @@
 Reviewed 31 October 2026. This file is the current-state authority. The current summary and remaining gates below take precedence over dated historical checkpoints, which are retained at the end for traceability.
 
 
+
+## Main full-system wiring schedule consolidated — 24 November 2026
+
+A consolidated English Word working document was prepared in the conversation:
+`BIO-EMS_MAIN_Full_System_Wiring_Schedule_Rev0.3_DRAFT.docx`.
+Its repository-readable engineering record is [MAIN full-system wiring schedule and review checkpoint](docs/hardware/MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md).
+
+**Status: ENGINEERING REVIEW DRAFT — NOT RELEASED FOR ENERGISING.** The record consolidates the 5 November Rev 0.2 folded-RS485 design, the 24 November component checkpoint, and the retained peripheral pin schedule. It does not qualify the actual wiring or close any hardware acceptance gate. Initial SIM commissioning remains SIM1 only. No firmware, software, GPIO, protocol, or platform changes are authorized.
+
+The review checkpoint explicitly records unresolved cross-document/interface details rather than silently choosing between them:
+- The older peripheral reference describes an LS1 four-channel level converter between ESP32 GPIO17/18 and HW-519 logic terminals; the 24 November HW-519 R4 checkpoint describes direct UART intent but holds the actual R4 logic supply/levels for verification. Do not wire the UART or select a supply voltage until the exact R4/LS1 topology is physically reconciled.
+- The 24 November checkpoint records the HW-519 logic-side terminal labels VCC/TXD/RXD/GND and bus-side A+/B−/GND, but does not approve an external bond between bus-side GND and DC GND.
+- Relay IN GPIO mapping and 3.3 V compatibility remain unresolved; no GPIO may be guessed.
+- W5500 breakout revision and VCC input remain unidentified; no power connection is approved.
+- RTC DS3231 V959 backup-cell charging path must be inspected before installing a CR2032.
+- R16 physical lug numbering, selector break-before-make behavior, L12/L23/L34 contact truth tables, J1–J4 contact numbering, CAT6 impedance, final termination value, bias/fail-safe network, cable power drop, branch protection, and connector ratings remain HOLD.
+- The folded cable contact schedule is proprietary BIO-EMS 24 V wiring, not Ethernet. Label both ends accordingly and verify physical contact numbering with a meter.
+- 100 Ω is only a provisional termination candidate if the actual cable datasheet and transceiver design support it; it is not a final approved resistor value. Do not assume 120 Ω automatically.
+- Alarm lamps remain removed. The maintained silence switch is in series with the 24 V siren load after relay NO; it silences the siren only and does not cancel the alarm state. Siren current/inrush and relay/switch ratings are still needed before sizing protection or conductors.
+
+The Word schedule is a working aid, not a substitute for the repository source records or physical verification. The generated file was not committed as a binary; the Markdown review record is the version-controlled source of the current findings. The existing assembly checkpoint and folded-bus Rev 0.2 source remain intact.
+
 ## Central LiFePO4 four-hour backup design recorded — 6 November 2026
 
 A Rev 0.1 engineering specification records the proposed 8S LiFePO4 pack (25.6 V, 20 Ah), dedicated 29.2 V / 4 A CC/CV charger, battery BMS, regulated 24 V buck-boost path, reverse-blocking dual-source power path, provisional DC protection classes and staged transfer/autonomy tests. See [Central LiFePO4 4-hour backup power design](docs/hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md).
