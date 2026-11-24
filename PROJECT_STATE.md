@@ -160,3 +160,10 @@ User-authorized A02/A03 fixes are implemented on `fix/customer-auth-audit`, not 
 
 Local Node24 verification: backend 1101 tests/164 files; frontend 357 tests/64 files; typecheck/lint/format/build and documentation checks. See [remediation design and rollout](docs/security/CUSTOMER-AUTH-AUDIT-REMEDIATION.md) and [ADR-024](docs/adr/ADR-024-customer-access-token-credential-binding.md). Remote CI and source integration remain separate gates.
 
+
+
+## Main hardware assembly checkpoint — 24 November 2026
+
+A component-by-component Main assembly checkpoint records the current decisions and pending checks for the ESP32-S3/Expansion Board 5 V rail, HW-519 R4, HW-125 MicroSD adapter, DS3231 V959 battery inspection, pending W5500 identification, SIM800L 4 V supply/capacitors, 24 V siren/relay/silence switch, S-72-24 24 V/3 A supply, PE/DC GND/RS485 GND distinctions, and the still-open fuse/load/physical qualification work. See [Main hardware assembly checkpoint](docs/hardware/MAIN-HARDWARE-ASSEMBLY-CHECKPOINT-2026-11-24.md).
+
+**Next starting points:** W5500 front/back photos on 25 November 2026 morning; DS3231 battery charging-path inspection on Sunday 29 November 2026. The 24 V siren is confirmed available, but its nameplate/current data are not currently at hand; alarm fuse/switch/wire sizing remains HOLD. The relay module's contact rating and 3.3 V input compatibility also remain unverified. No hardware test is marked PASS by this checkpoint. The BIO-EMS V1 Engineering Change Freeze remains ACTIVE; no software, firmware, GPIO, protocol, or platform changes are authorized.
