@@ -140,6 +140,12 @@ The following current entrypoints and records have been reconciled to the verifi
 
 The update explicitly retains historical PR #316 / pilot.10 / HQT-3 evidence as history, marks PR #319 as merged, makes central battery NOT FITTED an accepted optional state rather than a mandatory test failure, updates W5500 identification without approving its power path, and preserves all unresolved electrical HOLDs. No old document was deleted; dated history and source evidence remain available.
 
-## 10. Change boundary
+## 10. Validation performed on the audit branch
+
+- Enumerated the branch tree at commit `f36791a4bc61a4e5a09c959bd2845e255be1de1f`: 1,577 files / 206 directories (the main baseline plus the new audit report).
+- Checked Markdown local file links in 17 updated/current entrypoint documents against that exact branch tree: **0 missing local targets**.
+- Official repository documentation-integrity workflow, full archive SHA-256 verification and full PR CI remain pending the review PR; the custom link sweep is not a replacement for those checks.
+
+## 11. Change boundary
 
 This audit branch is documentation-only. It must not change backend/frontend/cloud/mobile behavior, database migrations, firmware, GPIO assignments, Modbus/RS485 protocol, package versions, release tags, deployment configuration or generated production artifacts. The BIO-EMS V1 Engineering Change Freeze remains active.
