@@ -150,3 +150,27 @@ The current ranges above are rough engineering planning estimates only. They are
 - A reconciled worst-case 24 V load budget for Main + SIM-D4 × 4 + siren, compared with PS1 3 A rating.
 
 **Disposition:** Record the above as preliminary engineering guidance only. Existing GPIO/firmware/protocol assignments remain frozen. No hardware acceptance or release-to-energise status changes.
+
+
+## 13. Engineering design addendum — Main enclosure ventilation fan (2026-11-26)
+
+**Status:** Owner-confirmed design intent; component not yet purchased or installed. This is a planned design feature, not a physical implementation or test result.
+
+### 13.1 Fan presence and airflow concept
+
+- Owner confirms that a **24 V DC ventilation fan is to be included in the BIO-EMS Main enclosure design**.
+- The selected airflow arrangement is **exhaust**: the fan is intended to extract air from inside the enclosure and discharge it outside.
+- Accordingly, the enclosure design must include dedicated air-inlet ventilation openings to allow replacement air to enter.
+- The preliminary arrangement discussed is filtered lower/side air intake and upper exhaust, positioned to encourage airflow across the internal equipment rather than a short-circuit path directly from inlet to fan.
+- An intake dust filter is part of the preliminary concept; access for inspection and cleaning should be considered.
+
+### 13.2 Items deliberately left open
+
+- Fan make/model, dimensions, airflow rating, noise, bearing type and rated current: NOT SELECTED.
+- Fan mounting position and exact airflow path: preliminary only; confirm against the actual enclosure layout and component heat sources.
+- Vent opening dimensions, grille/free area and filter specification: NOT DEFINED.
+- Fan branch fuse, wire gauge, terminal/connector ratings and power-budget impact: HOLD until the selected fan datasheet and actual branch design are available.
+- Enclosure IP/dust protection after adding inlet and exhaust openings: requires review; do not assume the original enclosure rating is retained.
+- Condensation/moisture exposure and environmental suitability: assess for the installation location.
+
+**Disposition:** Include a 24 V DC exhaust fan and corresponding inlet ventilation provision in the Main enclosure design baseline. Do not mark the fan as purchased, installed, wired, tested or accepted. No firmware, GPIO, protocol or control-behavior change is implied or authorized by this addition. Existing Engineering Change Freeze remains ACTIVE.
