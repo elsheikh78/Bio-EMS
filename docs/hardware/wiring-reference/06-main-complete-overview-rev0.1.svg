@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1320" viewBox="0 0 1800 1320">
+<defs>
+ <style>
+ .bg{fill:#f7f9fc}.panel{fill:#fff;stroke:#536779;stroke-width:2;rx:12}
+ .pwr{fill:#fff3df;stroke:#b97819;stroke-width:2;rx:10}
+ .gnd{fill:#edf2f6;stroke:#607587;stroke-width:2;rx:10}
+ .sig{fill:#eaf3ff;stroke:#3972a6;stroke-width:2;rx:10}
+ .hold{fill:#fff0f0;stroke:#b33a42;stroke-width:2;rx:10}
+ .sim{fill:#eaf7f0;stroke:#37845c;stroke-width:2;rx:10}
+ .t{font: bold 23px Arial,sans-serif;fill:#172a3a}
+ .h{font:bold 30px Arial,sans-serif;fill:#172a3a}
+ .s{font:17px Arial,sans-serif;fill:#263746}
+ .xs{font:15px Arial,sans-serif;fill:#263746}
+ .wire24{fill:none;stroke:#d18a16;stroke-width:5}
+ .wire0{fill:none;stroke:#64798b;stroke-width:5}
+ .wire5{fill:none;stroke:#c34a43;stroke-width:5}
+ .wire4{fill:none;stroke:#8b55a2;stroke-width:5}
+ .wirebus{fill:none;stroke:#247e8b;stroke-width:5}
+ .wiresig{fill:none;stroke:#3972a6;stroke-width:3.5}
+ .dash{stroke-dasharray:10 8}
+ </style>
+</defs>
+<rect class="bg" width="1800" height="1320"/>
+<text x="50" y="55" class="h">BIO-EMS MAIN — COMPLETE WIRING OVERVIEW</text>
+<text x="50" y="88" class="s">Rev 0.1 • Engineering draft • Use terminal schedule for every wire and contact number</text>
+<rect x="50" y="110" width="1700" height="54" class="hold"/>
+<text x="75" y="144" class="t" fill="#a12b34">NOT RELEASED FOR ENERGISING — all physical connections and ratings require staged measurement</text>
+
+<!-- power source -->
+<rect x="60" y="205" width="300" height="145" class="pwr"/>
+<text x="85" y="242" class="t">PS1 — S-72-24</text>
+<text x="85" y="275" class="s">24V DC / 3A output</text>
+<text x="85" y="306" class="s">+V protected → TB-24</text>
+<text x="85" y="332" class="s">−V / 0V → TB-0V</text>
+
+<!-- TB24 -->
+<rect x="440" y="190" width="350" height="185" class="pwr"/>
+<text x="465" y="228" class="t">TB-24 — +24V DISTRIBUTION</text>
+<text x="465" y="261" class="s">24-01 source input</text>
+<text x="465" y="290" class="s">24-02 U1 • 24-03 U2</text>
+<text x="465" y="319" class="s">24-04…07 J1…J4 protected</text>
+<text x="465" y="348" class="s">24-08 fan* • 24-09 siren*</text>
+<path d="M360 270 H440" class="wire24"/>
+
+<!-- TB0 -->
+<rect x="440" y="420" width="350" height="170" class="gnd"/>
+<text x="465" y="458" class="t">TB-0V — DC RETURN</text>
+<text x="465" y="491" class="s">0V-01 PS1 return</text>
+<text x="465" y="520" class="s">0V-02…03 U1/U2 input returns</text>
+<text x="465" y="549" class="s">0V-05…08 J1…J4 returns</text>
+<text x="465" y="578" class="s">0V-09…16 peripheral / spare</text>
+<path d="M210 350 V505 H440" class="wire0"/>
+
+<!-- U1 U2 -->
+<rect x="875" y="190" width="275" height="120" class="pwr"/>
+<text x="900" y="230" class="t">U1 — LM2596</text>
+<text x="900" y="264" class="s">24V input → 5.00V</text>
+<text x="900" y="291" class="s">P01 / P02 • P05 / P06</text>
+<path d="M790 250 H875" class="wire24"/>
+<rect x="875" y="345" width="275" height="120" class="pwr"/>
+<text x="900" y="385" class="t">U2 — XL4015</text>
+<text x="900" y="419" class="s">24V input → 4.00V</text>
+<text x="900" y="446" class="s">SIM800L ONLY • P03/P04</text>
+<path d="M790 300 H835 V405 H875" class="wire24"/>
+<path d="M790 505 H835 V290 H875" class="wire0 dash"/>
+<path d="M790 535 H850 V445 H875" class="wire0 dash"/>
+
+<!-- TB5 -->
+<rect x="1220" y="190" width="250" height="160" class="pwr"/>
+<text x="1245" y="228" class="t">TB-5V</text>
+<text x="1245" y="261" class="s">5V-01 U1 input</text>
+<text x="1245" y="290" class="s">5V-02 MC1</text>
+<text x="1245" y="319" class="s">5V-03 SD1</text>
+<path d="M1150 250 H1220" class="wire5"/>
+
+<!-- GSM -->
+<rect x="1220" y="390" width="250" height="150" class="sig"/>
+<text x="1245" y="430" class="t">GSM1 — SIM800L</text>
+<text x="1245" y="464" class="s">Dedicated 4.00V rail</text>
+<text x="1245" y="493" class="s">P11/P12 + C1 1000µF</text>
+<text x="1245" y="522" class="s">C2 100nF in parallel</text>
+<path d="M1150 405 H1185 V465 H1220" class="wire4"/>
+
+<!-- MC1 -->
+<rect x="875" y="560" width="595" height="190" class="sig"/>
+<text x="905" y="600" class="t">MC1 — ESP32-S3 DevKitC-1 + Wonjiz 44-pin base</text>
+<text x="905" y="638" class="s">GPIO17 TX → HW-519 RXD   |   HW-519 TXD → GPIO18 RX</text>
+<text x="905" y="671" class="s">GPIO4/5/6/7 → HW-125 SPI   |   GPIO8/9 → DS3231 I²C</text>
+<text x="905" y="704" class="s">GPIO11/13/12/10 → W5500 SPI   |   GPIO14/21 → SIM800L UART</text>
+<text x="905" y="735" class="xs">LS1 excluded • HW-519 supply/logic levels HOLD • W5500 supply/IO HOLD</text>
+<path d="M1345 350 V560" class="wire5"/>
+<path d="M1350 540 V560" class="wire4 dash"/>
+
+<!-- peripherals -->
+<rect x="60" y="650" width="300" height="125" class="sig"/>
+<text x="85" y="690" class="t">HW-125 MicroSD</text>
+<text x="85" y="725" class="s">5V + GND • SPI GPIO4–7</text>
+<text x="85" y="754" class="xs">Verify actual MISO logic level</text>
+<path d="M360 715 H875" class="wiresig"/>
+<rect x="440" y="650" width="350" height="125" class="sig"/>
+<text x="465" y="690" class="t">DS3231 V959 RTC</text>
+<text x="465" y="725" class="s">3V3 • GND • SDA GPIO8 • SCL GPIO9</text>
+<text x="465" y="754" class="xs">Battery charging path HOLD</text>
+<path d="M790 715 H875" class="wiresig"/>
+<rect x="60" y="825" width="300" height="125" class="hold"/>
+<text x="85" y="865" class="t">W5500 Ethernet</text>
+<text x="85" y="900" class="s">GPIO11/13/12/10 SPI</text>
+<text x="85" y="929" class="xs">Power / IO compatibility HOLD</text>
+<path d="M360 885 H400 V760 H875" class="wiresig dash"/>
+
+<!-- SIM ports -->
+<rect x="60" y="1010" width="1690" height="250" class="sim"/>
+<text x="85" y="1052" class="t">FOUR SIM-D4 PORTS — PROPRIETARY CAT6 / NOT ETHERNET</text>
+<text x="85" y="1083" class="s">Each Jx maps 1:1 to Xx • contacts 1–4 RS485 folded pair • 5/6 +24V parallel • 7/8 0V parallel</text>
+<g>
+ <rect x="90" y="1110" width="340" height="110" class="panel"/>
+ <text x="115" y="1147" class="t">J1 → X1 → SIM-D4 #1</text><text x="115" y="1180" class="s">Blue/White-Blue + Orange/White-Orange</text><text x="115" y="1207" class="xs">Green pair +24V • Brown pair 0V</text>
+ <rect x="500" y="1110" width="340" height="110" class="panel"/>
+ <text x="525" y="1147" class="t">J2 → X2 → SIM-D4 #2</text><text x="525" y="1180" class="s">L12 links X1.3/4 ↔ X2.1/2</text><text x="525" y="1207" class="xs">Local U3 24V → 5V</text>
+ <rect x="910" y="1110" width="340" height="110" class="panel"/>
+ <text x="935" y="1147" class="t">J3 → X3 → SIM-D4 #3</text><text x="935" y="1180" class="s">L23 links X2.3/4 ↔ X3.1/2</text><text x="935" y="1207" class="xs">Local U3 24V → 5V</text>
+ <rect x="1320" y="1110" width="340" height="110" class="panel"/>
+ <text x="1345" y="1147" class="t">J4 → X4 → SIM-D4 #4</text><text x="1345" y="1180" class="s">L34 links X3.3/4 ↔ X4.1/2</text><text x="1345" y="1207" class="xs">Local U3 24V → 5V</text>
+</g>
+<path d="M610 590 V980 H260 V1010" class="wirebus"/>
+<text x="85" y="1288" class="xs">* Fan and siren are reserved/planned branches only. Fuses, wire sizes, connector ratings and actual loads remain HOLD. PE is separate from DC 0V.</text>
+</svg>
