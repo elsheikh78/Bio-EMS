@@ -38,7 +38,7 @@ Where the sources disagree or leave a detail unresolved, this record preserves t
 | RS1 | HW-519 R4 Main RS485 interface | Actual logic supply/levels and GND topology unresolved |
 | SD1 | HW-125 MicroSD adapter | Owner-supplied specification states 4.5–5.5 V input, onboard 3.3 V LDO and level conversion; verify actual board |
 | RTC1 | DS3231 V959 | Proposed 3.3 V/I2C; backup battery path inspection pending |
-| ETH1 | W5500 breakout | Exact board revision and VCC input unidentified; HOLD |
+| ETH1 | Standard blue W5500 breakout visually identified from owner photos (HR911105A MagJack, 25 MHz crystal, 1117C regulator, 2×5 header) | Provisional SPI mapping: GPIO12/SCLK, GPIO11/MOSI, GPIO13/MISO, GPIO10/SCS; power path, regulator input and IO-level compatibility remain HOLD |
 | GSM1 | SIM800L | Separate 4.00 V burst rail and specified UART conditioning; hardware tests open |
 | Alarm | 5 V relay module, maintained silence switch, 24 V siren | GPIO/input compatibility, contact ratings and siren current unresolved |
 | SIM ports | J1–J4 and X1–X4, four CAT6 home runs | Folded-bus draft only; initial commissioning SIM1 only |
@@ -232,7 +232,7 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 | Termination | Cable/transceiver-supported value; 100 Ω provisional only |
 | Bias/fail-safe | Actual board inspection and one calculated network if required |
 | Branch protection | Measured load, inrush, wire/connector rating and voltage-drop calculation |
-| W5500 | Exact breakout revision, VCC rating, level shifting and reset arrangement |
+| W5500 | Visual identity and header mapping recorded; verify actual regulator/input path, VCC rating, IO levels/level shifting and reset arrangement before connection |
 | RTC battery | Positive-side charging-path inspection before CR2032 |
 | Alarm | Siren nameplate/current/inrush, relay contact and input rating, silence-switch rating |
 | Mains / PE | Qualified electrical review based on actual PSU and enclosure |
