@@ -11,14 +11,14 @@
 
 The repository is active and the latest default-branch commit is the 24 November Main full-system wiring review. The repository has a coherent documentation archive and an existing 28 October code/documentation audit, but the current status entrypoints were not fully reconciled after merged PR #319 and the 5–24 November hardware documentation updates.
 
-The highest-priority issue is **documentation drift**: the root state, README, changelog, hardware guide, qualification guide, release guide and Tester/Firmware instructions still describe the PR #316 baseline (Main pilot.10 / Tester 0.7.0 / HQT-3) as current, even though PR #319 is merged and the source contains Main pilot.11 / Tester 0.7.1 / HQT-4 / migration 37. Some individual files already mention the newer baseline, creating inconsistent instructions.
+The highest-priority issue is **documentation drift**: the root state, README, changelog, hardware guide, qualification guide, release guide and Tester/Firmware instructions still describe the PR #316 baseline (Main pilot.10 / Tester 0.7.0 / HQT-3) as current, even though PR #319 is merged and the source contains Main pilot.11 / Tester 0.7.1 / HQT-4 / migration 37. Some individual files already mention the newer baseline, creating inconsistent instructions. The latest recorded dependency scan (28 October) also leaves A01 open; no fresh dependency scan was run in this audit.
 
 The audit also found a source-level contract inconsistency in `tools/hardware-tester/integrated.py`: the firmware allowlist accepts pilot.7, pilot.8, pilot.10 and pilot.11, but omits pilot.9, while the rejection message says validated pilot.9 is required. This means the allowlist and diagnostic message disagree in both directions. It is recorded as a code finding only; the V1 Engineering Change Freeze prohibits changing code without separate, explicit approval.
 
 ## 2. Repository inventory
 
 - Default branch: `main`; no branch protection is reported by the branch listing.
-- Current tree: **1,576 files and 206 directories**.
+- Current tree: **1,576 files and 206 directories**. The complete path/blob inventory is [current-main-tree-inventory.json](current-main-tree-inventory.json) (Git blob SHAs identify stored objects; they are not SHA-256 file digests).
 - Top-level areas: `.github/`, `backend/`, `company-cloud/`, `company-mobile/`, `deployment/`, `diagrams/`, `docs/`, `firmware/`, `frontend/`, `installer/`, `mobile/`, `tools/`.
 - The 28 October audit inventory records 1,207 tracked files at that earlier baseline. The 369-file difference is a date/baseline delta, not evidence of deletion or corruption; a fresh inventory and archive-accounting update are required in the next audit pass.
 - No KiCad schematic/PCB/project files or LTspice simulation files were found in the current tree. BIO-EMS CAD work has therefore **not yet started in this repository**.
