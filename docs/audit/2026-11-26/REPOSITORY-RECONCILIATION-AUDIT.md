@@ -97,7 +97,7 @@ No branches were deleted. The historical cleanup trigger issues #242/#243 are cl
 | DOC-06 | Documentation index omits the 24-Nov Main full-system review and assembly checkpoint | Add the current engineering source links and source hierarchy |
 | DOC-07 | 24-Nov Main checkpoint says W5500 photos are still expected on 25-Nov | Update to owner photo identification; retain power/logic verification HOLD |
 | DOC-08 | `integrated.py` accepts pilot.11 but its rejection message says pilot.9 | Record as source defect; no code edit under the active freeze without specific approval |
-| DOC-09 | The 20-Oct wiring schedule contains an older LS1 interface while the 24-Nov HW-519 R4 checkpoint describes a direct-UART intent | Preserve HOLD until the physical R4 circuit and LS1 requirement are reconciled; do not generate a final RS485 schematic from either assumption |
+| DOC-09 | The 20-Oct wiring schedule contains an older LS1 interface while the 24-Nov HW-519 R4 checkpoint describes direct-UART intent | Owner decided 26-November that LS1 will NOT be used. Supersede the older LS1 path; verify HW-519 R4 direct-UART 3.3 V electrical compatibility before wiring |
 
 ## 7. Hardware truth and unresolved holds for CAD
 
@@ -110,7 +110,7 @@ The controlling hardware hierarchy is:
 W5500 has been visually identified from owner-provided photos as a standard blue W5500 breakout with HR911105A MagJack, 25 MHz crystal, 1117C regulator and a 2×5 header. The printed SPI/control mapping is provisionally GPIO12/SCLK, GPIO11/MOSI, GPIO13/MISO and GPIO10/SCS; GND is identified. RST/INT remain unused in the current intent. The board article's 5 V/3.3 V input claims are not sufficient to approve the actual power path: regulator input, IO levels and supply selection remain HOLD.
 
 Other unresolved CAD/HOLD items:
-- HW-519 R4 logic voltage/output level and whether LS1 is required; bus-side GND vs logic/DC GND topology.
+- HW-519 R4 direct-UART logic supply and 3.3 V TXD/RXD compatibility; LS1 explicitly excluded. Bus-side GND vs logic/DC GND topology remains HOLD.
 - CAT6 impedance/gauge, 24 V voltage drop, connector contact numbering/current rating, DPST truth tables and R16 break-before-make.
 - Termination and bias/fail-safe values.
 - Main 5 V terminal mapping on the Wonjiz 44-pin expansion board.
