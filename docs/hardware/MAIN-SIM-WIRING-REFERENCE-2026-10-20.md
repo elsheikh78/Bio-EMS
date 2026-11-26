@@ -1,5 +1,7 @@
 # BIO-EMS — Main + SIM-D4 wiring and mounting reference
 
+> SUPERSEDED FOR MAIN UART / LS1: Owner decision 26-November 2026 explicitly excludes LS1 from BIO-EMS. The LS1 signal path and related BOM entries in this 20-October reference are historical only and MUST NOT be used for assembly, purchasing or CAD. The current Main wiring review controls the HW-519 R4 direct-UART intent and its electrical HOLD. Other non-conflicting historical details may be consulted only where the current review has not superseded them.
+>
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../archive/2026-10-28-pre-audit/docs/hardware/MAIN-SIM-WIRING-REFERENCE-2026-10-20.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
