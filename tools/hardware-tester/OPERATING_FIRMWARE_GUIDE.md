@@ -1,6 +1,6 @@
 # Hardware Tester 0.7.1 operating firmware guide
 
-> Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
+> Reconciled 26 November 2026 to Tester 0.7.1 / Main pilot.11 after merged PR #319. Requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) and [Project state](<../../PROJECT_STATE.md>) control current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md>) preserves the unmodified earlier text. Installed deployment and physical acceptance remain separate.
 
 
 PR #319 is merged; current Main source is pilot.11 and new qualification uses HQT-4. Software/CI completion and open physical checks are tracked in `PROJECT_STATE.md`. Do not turn a successful flash into an assembly PASS.
