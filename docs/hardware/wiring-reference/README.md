@@ -1,5 +1,7 @@
 # مرجع Main + SIM — 20 أكتوبر 2026
 
+> SUPERSEDED FOR MAIN UART / LS1: Owner decision 26-November 2026 excludes LS1. The five SVG drawings in this folder are legacy Rev B / pilot.7 illustrations and show the old LS1 wiring. DO NOT use them to assemble, purchase parts or generate CAD. Use the current [24-November Main full-system wiring review](../MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md), updated with the 26-November LS1 exclusion, as the controlling engineering review. These illustrations are retained for historical traceability only.
+>
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../archive/2026-10-28-pre-audit/docs/hardware/wiring-reference/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
