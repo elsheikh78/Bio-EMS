@@ -147,15 +147,17 @@ The physical pinout of the R16 2P4T selector, COM1/COM2 lug numbers and break-be
 
 These are retained existing pin assignments, not authorization to change firmware.
 
-## 7. Explicit source discrepancy — Main HW-519 R4 interface
+## 7. Main HW-519 R4 interface — LS1 explicitly excluded
 
-This is a mandatory HOLD and must be resolved before wiring the Main UART:
+**Owner decision, 26 November 2026: LS1 will NOT be used in the BIO-EMS Main design.** The four-channel LV/HV MOSFET level-converter module is excluded from the current Main BOM, schematic and wiring plan. The older 20-October peripheral reference that routes GPIO17/18 through LS1 is superseded for this project and must not be used as a build instruction.
 
-- The 20 October peripheral reference describes a four-channel LV/HV MOSFET converter (LS1) between ESP32 GPIO17/18 and the HW-519 logic terminals. Its stated path is GPIO17 TX → LS1 LV1 → LS1 HV1 → RS1 RXD, and RS1 TXD → LS1 HV2 → LS1 LV2 → GPIO18 RX.
-- The 24 November assembly checkpoint identifies the owner's board as HW-519 R4 with logic terminals VCC, TXD, RXD, GND and bus terminals A+, B−, GND. It describes intended UART direction as ESP32 TX → module TXD and module RXD → ESP32 RX, but holds the proposed 3.3 V supply pending electrical confirmation of the exact R4 circuit.
-- These descriptions are not sufficiently reconciled to issue a final direct-wire or LS1-wire instruction. The actual HW-519 R4 revision, logic voltage range, UART input/output direction, LS1 requirement, and signal reference must be verified from the physical board/circuit and appropriate datasheet/measurement.
-- Do not power or connect the ESP32 UART until this is resolved.
-- Do not assume bus-side GND is isolated from logic GND or automatically bond it to DC GND. Measure/inspect topology first.
+The intended interface is direct UART between ESP32 GPIO17/18 and the HW-519 R4 logic-side TXD/RXD terminals, subject to verification of the actual R4 electrical interface:
+- ESP32 GPIO17 TX → HW-519 R4 RXD/input (confirm terminal direction against the exact board revision).
+- HW-519 R4 TXD/output → ESP32 GPIO18 RX.
+- The module logic-side VCC, UART high/low levels and output drive must be confirmed compatible with ESP32 3.3 V GPIO before connection. Do not infer compatibility from the product name or seller listing.
+- Do not add LS1 or substitute another level shifter by assumption. If the measured R4 interface is not 3.3 V-safe, stop and obtain a separately approved interface solution before wiring.
+- Do not power or connect the ESP32 UART until the R4 supply and logic levels are verified.
+- Do not assume bus-side GND is isolated from logic GND or automatically bond it to DC GND. Inspect/measure the topology first.
 
 ## 8. MicroSD HW-125
 
@@ -211,7 +213,7 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 5. Map R16 COM1/COM2 and T1–T4 with a continuity matrix; verify break-before-make behavior.
 6. Confirm CAT6 model/datasheet, conductor gauge, connector rating and voltage-drop calculations.
 7. Confirm start/end termination and bias/fail-safe design from actual cable and transceiver specifications.
-8. Resolve HW-519 R4 / LS1 discrepancy and bus/logic ground topology.
+8. Verify HW-519 R4 direct-UART electrical compatibility and bus/logic ground topology. LS1 is excluded.
 9. Measure each converter output unloaded, then under representative load before connecting its load.
 10. Resolve W5500 breakout and RTC battery charging path before connecting them.
 11. Obtain siren current/inrush and relay/switch datasheets before sizing alarm branch protection.
@@ -223,7 +225,7 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 
 | HOLD | Evidence required |
 |---|---|
-| HW-519 R4 / LS1 interface | Exact board circuit/revision, logic voltage, UART direction, LS1 requirement and waveform evidence |
+| HW-519 R4 direct-UART interface | Exact board circuit/revision, logic-side supply, UART direction, 3.3 V input/output levels and waveform evidence. LS1 excluded by owner decision; if direct interface is not safe, stop for a separately approved alternative. |
 | HW-519 ground topology | Resistance/continuity and circuit review between logic GND and bus-side GND |
 | J1–J4 / X1–X4 | Physical numbering and point-to-point continuity record |
 | L12/L23/L34 | Exact DPST part and continuity truth table |
