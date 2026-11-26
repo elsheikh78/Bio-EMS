@@ -50,12 +50,12 @@ Owner supplied module specifications:
   6. Do not install CR2032 until the charging path is ruled out or appropriately addressed.
 - RTC battery retention and timekeeping tests remain OPEN.
 
-## 6. Ethernet — W5500
-- Exact module revision and onboard power circuitry are not yet identified.
-- Owner will provide clear front and back photos on Wednesday 2026-11-25 morning.
-- Until inspected, do not assume module VCC accepts 5 V; the W5500 IC itself uses 3.3 V logic/power requirements, while breakout boards differ.
-- Confirm VCC, GND, SPI, CS, RST, INT and any onboard regulator/level shifting against the actual board.
-- No wiring or test approval yet.
+## 6. Ethernet — W5500 (photo identification updated 25 November)
+- Owner-provided front/back photos and the supplied module reference identify the board as a standard blue W5500 breakout with WIZnet W5500, HR911105A MagJack, 25 MHz crystal, 1117C regulator and 2×5 header.
+- Printed header pairs are: SCLK/GND; SCS/INT; MOSI/RST; MISO/GND; 3.3V/5V.
+- Provisional signal mapping preserves existing firmware pins: GPIO12→SCLK, GPIO11→MOSI, GPIO13→MISO and GPIO10→SCS; GND→GND. RST and INT remain unused in the current firmware intent.
+- The article's 5 V-input / 3.3 V-input and 5 V-tolerant-I/O claims are reference information, not proof of the exact board's regulator path or electrical limits. Do not connect both 3.3 V and 5 V. Supply selection, regulator path, IO compatibility and actual board verification remain HOLD.
+- No power or communication test is recorded as passed.
 
 ## 7. GSM modem supply
 - XL4015 adjusted to 4.00 V; this 4 V rail is for SIM800L only.
@@ -81,7 +81,7 @@ Owner supplied module specifications:
 - Do not automatically tie the HW-519 bus-side GND to DC GND until isolation/topology is checked.
 
 ## 10. Next work sequence
-1. 2026-11-25 morning: inspect owner photos of W5500 and identify its exact power/logic interface.
+1. W5500 visual identification is recorded above; resolve its power path and logic compatibility by electrical inspection before connection.
 2. Continue component-by-component Main wiring review without changing frozen GPIO/firmware.
 3. 2026-11-29: resume DS3231 battery-holder and charging-path inspection.
 4. Obtain siren nameplate/current data when available; then calculate alarm branch fuse, switch and wiring ratings.
