@@ -1,6 +1,6 @@
 # Build, Release, Deployment and Recovery
 
-Source-backed guide updated 31 October 2026 after PR #316. [PROJECT_STATE](../../PROJECT_STATE.md) controls candidate, release and installed-state claims. The merged source and successful CI packages do not constitute a new tagged release or a field deployment.
+Source-backed guide reconciled 26 November 2026 after merged PR #319. Current source is product 0.20.0, Main pilot.11, Nano bench.2, Tester 0.7.1, HQT-4 and migration 37. [PROJECT_STATE](../../PROJECT_STATE.md) controls candidate, release and installed-state claims. Merged source and successful CI packages do not constitute a new tagged release or a field deployment.
 
 ## Version and package authority
 
@@ -14,7 +14,7 @@ CI workflow files define actual build inputs. Backend/frontend quality uses Node
 
 Use the governed Pilot launcher/setup and retain its diagnostics. Manufacturer tools and private signing/recovery responsibilities remain separate from customer client installation. Pilot internal/development certificates must not be represented as commercial production trust. Current physical reboot/repair/upgrade/rollback/uninstall/second-PC results must be attached to the exact installer package.
 
-## Main pilot.10 rollout and evidence
+## Historical Main pilot.10 rollout and evidence — superseded by PR #319
 
 Use the matching client backend (migration 36) **before** flashing Main pilot.10. Retain a coordinated backup and governed pilot.9 rollback package. Windows staging now requires the built BLE relay; it is bundled with the backend and runs under its Windows service process tree. Main/Nano/Tester are pilot.10 / bench.2 / 0.7.0 respectively. Configure Wi-Fi fallback during automatic commissioning, fit the USB BLE adapter and verify saved/applied revisions.
 
@@ -31,6 +31,13 @@ Before an approved restore, preserve a recoverable pre-change backup, validate s
 Cloud D1 schema, Worker bundle, assets and secret set must be compatible. Run dry-run and tests; apply only the intended controlled migrations with backups and rollback decisions, then verify live unauthenticated/authenticated boundaries and customer isolation. This audit does not deploy, migrate or infer current live state from a historical HTTP200 observation.
 
 Expo export prepares app bundles but does not produce a signed store-ready iOS distribution or certify Android device behavior. Signing, native builds, device tests, background/network recovery and store release are separate gates. Do not embed company admin secrets in distributed apps.
+
+## Current PR #319 rollout boundary
+
+- Apply client migration 37 using the matched client build before flashing Main pilot.11; do not combine it with an older pilot.10 / migration 36 client.
+- Use Tester 0.7.1 and HQT-4 for new qualification runs. Preserve earlier HQT-3 runs with their original frozen plans.
+- Central backup is optional and defaults to NOT FITTED. HQT-4 exclusion evidence does not qualify a fitted battery or prove autonomy.
+- The latest published tag remains v0.20.0; PR #319 did not publish a new product release. Installed versions and live deployments remain unverified until matched receipts are inspected.
 
 ## Release sequence
 
