@@ -1,6 +1,6 @@
 # Qualification and Acceptance Gates
 
-Updated 31 October 2026 after PR #316. Evidence belongs to a specific source/binary/configuration/assembly, instrument, operator, date and approved procedure. [Project state](../../PROJECT_STATE.md) is the status authority.
+Reconciled 26 November 2026 after PR #319. New qualification runs use HQT-4 / Main pilot.11 / Nano bench.2 / Tester 0.7.1; migration 37 is the matching client baseline. Evidence belongs to a specific source/binary/configuration/assembly, instrument, operator, date and approved procedure. [Project state](../../PROJECT_STATE.md) is the status authority.
 
 | Gate | Required evidence | What does not close it |
 | --- | --- | --- |
@@ -24,8 +24,8 @@ BIO EGYPT commissioning and acceptance remain open. Prior Email/Telegram and com
 
 When a test fails, keep its original record and raw context, document the cause/change, perform a separately linked retest, and assess regression scope. Never overwrite a failed run with the later result. Missing mandatory evidence is INCOMPLETE/NOT TESTED rather than inferred PASS.
 
-## Main pilot.10 follow-up gate register
+## Historical Main pilot.10 / HQT-3 gate register — retained evidence only
 
 The current open checklist is **HW-01–HW-12, DEP-01 and SITE-01** in [project state](../../PROJECT_STATE.md). Read it before release, field testing or acceptance and remind the owner of relevant open IDs. Tester 0.7.0 uses HQT-3 with 21 ordered checks for new runs. Preserve earlier frozen run plans; do not retroactively convert an HQT-2 result into evidence for BLE, owner policy rollback or new power/card alarms.
 
-All seven PR #316 workflows passed, including Windows fresh install/Repair/update/restore/recovery/New Install and artifact upload. These close the recorded exact-package CI gates, not the physical owner PC/USB radio, backup circuit, 30-minute full load, storage fault/replay, actual notifications, populated endurance or signed site UAT. Record source/binary/run and test evidence against each open ID. An owner-reported completion remains evidence-review pending until inspected. Autonomous Main GSM alarm fallback is an implementation hold, not a test awaiting an invented PASS.
+All seven PR #316 workflows passed for that historical pilot.10 package. PR #319 subsequently added the optional-battery policy and Main network settings with HQT-4 / migration 37; use its exact CI/source evidence for those changes. Neither PR's CI closes physical owner-PC/USB radio, battery circuit, storage fault/replay, actual notifications, populated endurance or signed site UAT. Record source/binary/run and test evidence against each open ID. An owner-reported completion remains evidence-review pending until inspected. Autonomous Main GSM alarm fallback is an implementation hold, not a test awaiting an invented PASS.
