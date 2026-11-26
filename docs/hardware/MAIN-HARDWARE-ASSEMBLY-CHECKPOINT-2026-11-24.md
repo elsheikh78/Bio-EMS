@@ -174,3 +174,15 @@ The current ranges above are rough engineering planning estimates only. They are
 - Condensation/moisture exposure and environmental suitability: assess for the installation location.
 
 **Disposition:** Include a 24 V DC exhaust fan and corresponding inlet ventilation provision in the Main enclosure design baseline. Do not mark the fan as purchased, installed, wired, tested or accepted. No firmware, GPIO, protocol or control-behavior change is implied or authorized by this addition. Existing Engineering Change Freeze remains ACTIVE.
+
+
+## 14. HW-519 R4 — measured GND continuity observation (2026-11-26)
+
+**Status:** Owner-reported continuity observation; resistance value and circuit-level inspection not yet recorded.
+
+- Owner confirmed that HW-519 R4 was completely disconnected from the BIO-EMS circuit and all external wiring during the measurement.
+- With the meter in continuity mode, the owner measured between the **bus-side GND terminal** (beside A+/B−) and the **logic-side GND terminal** (beside VCC/TXD/RXD) on the same HW-519 R4 module and obtained a continuity beep.
+- This establishes continuity between those two GND terminals under the reported unpowered, isolated test conditions. It does not by itself quantify the resistance, identify the exact internal path, or prove galvanic/non-isolation performance under operating conditions.
+- Wiring disposition: do not add an external jumper between the module's bus-side GND and logic-side GND terminals; the observed continuity makes such a jumper unnecessary for joining those two module terminals.
+- This observation does not authorize a separate external bond to PE, nor does it by itself decide how the module's GND reference is connected to the system DC 0 V rail. Preserve the existing HOLD on full grounding topology pending resistance measurement and circuit review.
+- HW-519 supply voltage, UART logic compatibility, RS485 bus wiring, and power/communication tests remain OPEN. No release-to-energise status changes.
