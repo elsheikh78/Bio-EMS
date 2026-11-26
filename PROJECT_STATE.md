@@ -100,7 +100,7 @@ Whenever this project resumes for status, testing, a setup/release download, dep
 
 ### Other implementation and production holds
 
-Autonomous Main GSM/SIM800L alarm fallback remains **NOT IMPLEMENTED**, not a failed or passed test; explicit modem diagnostics/SMS remain separate. A dedicated implementation and acceptance package is required before claiming independent alerts during total host-link loss. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
+Autonomous Main GSM/SIM800L alarm fallback remains **NOT IMPLEMENTED**, not a failed or passed test; explicit modem diagnostics/SMS remain separate. A dedicated implementation and acceptance package is required before claiming independent alerts during total host-link loss. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. Dependency finding A01 remains open; the latest recorded 28-October scan reported backend production, frontend and mobile/tooling advisories (not a fresh scan). Independently unverified live cloud receipts remain open too.
 
 ## Historical integrated security baseline — 29 October 2026
 
