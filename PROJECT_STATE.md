@@ -1,6 +1,21 @@
 # BIO-EMS Project State
 
-Reviewed 31 October 2026. This file is the current-state authority. The current summary and remaining gates below take precedence over dated historical checkpoints, which are retained at the end for traceability.
+Reconciled 26 November 2026 against current `main` at `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`. This file remains the single current-state authority. The 31-October and earlier sections below are dated baselines; later merged PRs and the 24-November hardware records supersede them where explicitly stated.
+
+## Current repository baseline — 26 November 2026
+
+- PR #319 is **MERGED** at `e3da75179feea61f556c4cafcce3c71f2511d768`; its network settings and optional-central-battery policy are source-integrated.
+- Current source versions: product `0.20.0`; Main `0.1.0-pilot.11`; Nano `0.1.0-bench.2`; Hardware Tester `0.7.1`; new qualification runs `HQT-4 / 21 steps`; client migration `37`.
+- Latest published product tag remains `v0.20.0` (7 September 2026). PR #319 did not publish a new product release or prove a field upgrade.
+- The central battery is optional and defaults to NOT FITTED. An HQT-4 NOT FITTED record proves only that the optional path is excluded; it is not an endurance PASS.
+- Latest hardware records are the 24-November [Main full-system wiring review](docs/hardware/MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md) and [Main assembly checkpoint](docs/hardware/MAIN-HARDWARE-ASSEMBLY-CHECKPOINT-2026-11-24.md). Both are engineering review records, not energisation approval.
+- The 5-November folded-RS485 Rev 0.2 remains the current four-SIM physical interconnect draft. Initial commissioning remains SIM1 only. No production/pilot hardware revision is released.
+- W5500 was identified from owner photos on 25 November as a standard blue W5500 breakout with HR911105A MagJack, 25 MHz crystal, 1117C regulator and 2×5 header. The SPI pin mapping is provisional; board power selection, regulator path and logic-level compatibility remain HOLD.
+- The 24-November Main review retains unresolved HW-519 R4 / LS1 topology, grounding, CAT6, termination/bias, connector, relay/siren, fuse and measured-load questions. Do not create a final energisable schematic from unresolved assumptions.
+- Open GitHub work packages: #232 production SYSTEM_OWNER commissioning, #236 password recovery, and #238 installer identity/repair/backup-restore. Open hardware/deployment gates remain listed below.
+- The repository-wide reconciliation record is [2026-11-26 Repository Reconciliation Audit](docs/audit/2026-11-26/REPOSITORY-RECONCILIATION-AUDIT.md). It is Phase 1 inventory/status reconciliation, not a line-by-line code certification.
+
+
 
 
 
@@ -37,15 +52,15 @@ A Rev 0.2 engineering build/test draft records the agreed four-CAT6-home-run **F
 
 **Status: DESIGN DRAFT — NOT RELEASED FOR ENERGISING.** The four-SIM physical wiring proposal is documented, not physically qualified. Confirm cable impedance, termination value, bias/fail-safe, HW-519 logic levels, connector ratings/contact numbering, 24 V voltage drop/current, switch truth table, selector break-before-make and full folded-path signal integrity before energising. Mains compartment/protective earth/fusing require qualified review. Initial assembly is SIM1 only; add SIM2–SIM4 progressively after staged tests. Do not mark physical acceptance PASS from this document or CI.
 
-## Admin/Owner network and optional battery candidate — 1 November 2026
+## Admin/Owner network and optional battery — merged PR #319, 1 November 2026
 
-A source candidate adds independent network/battery pages for customer ADMIN and System Owner; OPERATOR/VIEWER are denied. It retains bindings, encrypts Wi-Fi secrets, checks concurrent revisions and requires Wi-Fi-specific confirmation with rollback. Optional central backup defaults to not fitted, suppressing power/battery incidents and pausing repeats without inventing recovery. Candidate: Main pilot.11, Tester 0.7.1, HQT-4 (21 steps), client migration 37. The integrated baseline below remains the reference until merge/build qualification. See [operation and rollout](docs/current/MAIN-NETWORK-AND-OPTIONAL-BATTERY.md). Installed versions and HW-01–HW-10 / DEP-01 remain unverified; no live deployment or physical acceptance is claimed.
+PR [#319](https://github.com/elsheikh78/Bio-EMS/pull/319) is merged at `e3da75179feea61f556c4cafcce3c71f2511d768`. It adds independent customer ADMIN and SYSTEM_OWNER Main network settings, encrypted Wi-Fi credential replacement, revision checks, Wi-Fi trial/rollback and the optional central-battery policy. The battery defaults to NOT FITTED; absent hardware must not generate power/battery incidents. Source baseline: Main pilot.11, Tester 0.7.1, HQT-4 (21 steps), client migration 37. This is source/CI integration, not proof of installed upgrade, live deployment or physical acceptance. See [operation and rollout](docs/current/MAIN-NETWORK-AND-OPTIONAL-BATTERY.md).
 
-## Main resilience integrated — 31 October 2026
+## Historical integrated baseline — 31 October 2026 (superseded by merged PR #319)
 
 PR [#316](https://github.com/elsheikh78/Bio-EMS/pull/316) is merged at `95ff1c9b519c49fe23fb3ed721b55e8ed559a444`. Reviewed PR head: `13131fd4b5620c7dcc315eabbd21398d957fcb74`; all **seven** workflows completed successfully. Their distributed Pilot binaries identify CI merge `ff8b6ba53c44e74a46707b5daf99f1b808be72e4`, not a new tagged release or proof of a field upgrade. See [integration receipt](docs/hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json) and [behavior, limits and rollout](docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md).
 
-Current merged source: product **0.20.0**, Main **0.1.0-pilot.10**, Nano **0.1.0-bench.2**, Tester **0.7.0**, new-run qualification **HQT-3 / 21 steps**. Implemented: Ethernet → Wi-Fi → encrypted BLE fallback, SD write-ahead/replay with duplicate receipts, highest-priority power/storage events, automatic commissioning and System Owner feature controls. The owner UI distinguishes saved/applied revisions; policies retain actor/reason history and reject disabling every path. Platform optional switches cover reports, calibration, notifications, backups and updates; channel/cloud controls retain their own pages.
+Historical source baseline at PR #316: product **0.20.0**, Main **0.1.0-pilot.10**, Nano **0.1.0-bench.2**, Tester **0.7.0**, new-run qualification **HQT-3 / 21 steps**. Implemented: Ethernet → Wi-Fi → encrypted BLE fallback, SD write-ahead/replay with duplicate receipts, highest-priority power/storage events, automatic commissioning and System Owner feature controls. The owner UI distinguishes saved/applied revisions; policies retain actor/reason history and reject disabling every path. Platform optional switches cover reports, calibration, notifications, backups and updates; channel/cloud controls retain their own pages.
 
 ### Documentation reconciliation — 31 October 2026
 
