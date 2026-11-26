@@ -140,12 +140,30 @@ The following current entrypoints and records have been reconciled to the verifi
 
 The update explicitly retains historical PR #316 / pilot.10 / HQT-3 evidence as history, marks PR #319 as merged, makes central battery NOT FITTED an accepted optional state rather than a mandatory test failure, updates W5500 identification without approving its power path, and preserves all unresolved electrical HOLDs. No old document was deleted; dated history and source evidence remain available.
 
-## 10. Validation performed on the audit branch
+## 10. Phase 2 — targeted source review of merged PR #319
+
+PR #319 changed 47 files (+1,420 / -58) and merged at `e3da751`. Targeted review sampled the backend network-settings store/route, controller-health and feature-policy paths, migration 37, firmware runtime-policy parser/offer/confirm/rollback and optional power-input handling, the Admin/Owner settings page, and Tester integrated identity/diagnostics.
+
+Positive controls observed in the reviewed paths:
+- Wi-Fi credentials are stored as AES-256-GCM ciphertext with binding-specific authenticated data; the API returns SSID/configured state, not the password.
+- Policy and credential writes are wrapped in a database transaction; stale revisions and unsupported firmware are rejected.
+- The Admin route requires ADMIN; the Owner route is separately mounted behind platform authentication. OPERATOR/VIEWER denial tests exist.
+- Firmware requires a candidate Wi-Fi change to be confirmed through Wi-Fi, retains a committed policy and rolls back an unconfirmed candidate after 60 seconds.
+- The central-battery setting defaults false; when not fitted, firmware reports mains/battery inputs as unknown/null and backend health processing does not infer recovery or create those power incidents.
+- PR #319 records backend 1,125 tests, frontend 364 tests, Tester 79 tests and host runtime-policy tests in its merge description. This is merge evidence, not a fresh execution in this audit session.
+
+Source findings requiring follow-up:
+- **CODE-01:** `tools/hardware-tester/integrated.py` allowlists pilot.7, pilot.8, pilot.10 and pilot.11, omits pilot.9, but its error message says pilot.9 is required. The allowlist and diagnostic disagree. The current pilot.11 path has a positive test; older pilot.9 compatibility is not covered by the shown test.
+- **DOC-CODE-02:** `tools/hardware-tester/diagnostics.py` docstring still describes “pilot.9 bench commands” while the returned expected firmware is pilot.11.
+- **SEC-SCOPE-01 (review required, not confirmed exploitable):** `requireNetworkAdmin` checks role ADMIN and the route lists all active bindings in the local database. The authenticated principal carries no explicit site ID. This may be correct for the current single-customer local installation / customer-wide ADMIN model, but the site authorization contract must be confirmed against P8/customer-RBAC requirements before claiming per-site restriction. Existing PR #319 tests cover role denial and active bindings, not distinct site-scope isolation.
+- No product-code change was made. These findings remain subject to the active V1 Engineering Change Freeze and require explicit approval before remediation.
+
+## 11. Validation performed on the audit branch
 
 - Enumerated the branch tree at commit `f36791a4bc61a4e5a09c959bd2845e255be1de1f`: 1,577 files / 206 directories (the main baseline plus the new audit report).
 - Checked Markdown local file links in 17 updated/current entrypoint documents against that exact branch tree: **0 missing local targets**.
 - Official repository documentation-integrity workflow, full archive SHA-256 verification and full PR CI remain pending the review PR; the custom link sweep is not a replacement for those checks.
 
-## 11. Change boundary
+## 12. Change boundary
 
 This audit branch is documentation-only. It must not change backend/frontend/cloud/mobile behavior, database migrations, firmware, GPIO assignments, Modbus/RS485 protocol, package versions, release tags, deployment configuration or generated production artifacts. The BIO-EMS V1 Engineering Change Freeze remains active.
