@@ -160,9 +160,10 @@ Source findings requiring follow-up:
 
 ## 11. Validation performed on the audit branch
 
-- Enumerated the branch tree at commit `f36791a4bc61a4e5a09c959bd2845e255be1de1f`: 1,577 files / 206 directories (the main baseline plus the new audit report).
-- Checked Markdown local file links in 17 updated/current entrypoint documents against that exact branch tree: **0 missing local targets**.
-- Official repository documentation-integrity workflow, full archive SHA-256 verification and full PR CI remain pending the review PR; the custom link sweep is not a replacement for those checks.
+- Enumerated the reconciled audit-branch tree: **1,577 files / 207 directories** (main baseline plus the new audit report and audit directory).
+- Checked Markdown local file links in 17 updated/current entrypoint documents against the audit branch: **0 missing local targets**.
+- The PR documentation workflow completed successfully: **3 documentation-integrity unit tests passed; 309 immutable archived documents and 1,207 source-inventory files checked; 0 errors**. This verifies archive/link integrity, not all source code or full product acceptance.
+- Backend, frontend, firmware, Windows packaging and Company Cloudflare PR checks were still running at the time of this report update.
 
 ## 12. Change boundary
 
