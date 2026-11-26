@@ -1,8 +1,8 @@
 # Hardware, Firmware and Standalone Tester
 
-> PR #316 is merged. Main failover, encrypted BLE, critical power/storage supervision and owner controls are implemented; see [behavior and qualification](MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md). Software/Windows CI passed; physical acceptance is open under HW-01–HW-12 in [project state](../../PROJECT_STATE.md).
+> PR #319 is the latest merged Main source integration. Current baseline: Main pilot.11, Nano bench.2, Tester 0.7.1, HQT-4 / 21 steps, client migration 37. PR #316 resilience remains implemented; PR #319 adds Admin/Owner network settings and the optional central-battery policy. See [network/optional battery rollout](MAIN-NETWORK-AND-OPTIONAL-BATTERY.md) and [project state](../../PROJECT_STATE.md). Software/Windows CI integration does not prove installed or physical acceptance.
 
-Reviewed 31 October 2026 after merge `95ff1c9b519c49fe23fb3ed721b55e8ed559a444`. Main `0.1.0-pilot.10`, Nano `0.1.0-bench.2`, Tester `0.7.0`, HQT-3 / 21 steps. Versions alone do not identify a binary: retain its source/image hashes. Earlier HQT-2/pilot.9 evidence is historical and does not qualify the new features.
+Reconciled 26 November 2026 after merged PR #319 (`e3da75179feea61f556c4cafcce3c71f2511d768`). Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, Tester `0.7.1`, HQT-4 / 21 steps, migration 37. Product source remains `0.20.0`; latest published tag remains `v0.20.0`. Versions alone do not identify a binary: retain exact source/image hashes.
 
 ## Responsibility and topology
 
@@ -29,11 +29,13 @@ HW-519 controls direction automatically; do not add DE/RE GPIO operations or ass
 
 ## Flash from Tester
 
+Use Tester 0.7.1 and HQT-4 for new qualification runs. HQT-3 and earlier frozen plans remain historical evidence. If central backup is not fitted, record NOT FITTED and verify its supervision is disabled; this is not a battery endurance PASS.
+
 Extract the complete Windows package and keep the EXE, images, runtime tools and manifests together. Select the intended COM and board. Connect only the intended board, isolate interfering peripherals and review the overwrite confirmation.
 
 - Tab 5: **Flash QC firmware**. Choose ESP32-S3, Nano classic 57600 or Nano new bootloader 115200. Nano choice must match its installed bootloader. Wrong profile failure is not permission to override device signature/readback checks.
 - QC runtime stream is `bioems-qc/1` at 115200 regardless of Nano upload baud. Tool verification and a matching runtime stream are required for flash success. This does not mean probes passed.
-- Tab 6: **Operating firmware**. Restore bundled Main pilot.10 or Nano bench.2 for integrated bus tests. Uploading QC overwrites operating firmware; using the wrong sketch cannot test the operating path.
+- Tab 6: **Operating firmware**. Restore bundled Main pilot.11 or Nano bench.2 for integrated bus tests. Uploading QC overwrites operating firmware; using the wrong sketch cannot test the operating path.
 - Tab 7: **Qualification guide**. Choose the staged checklist scope, record each required step in order and link actual acquisition runs.
 
 Manifest hashes detect damage and identify the selected package, not malicious repackaging or a unique Nano identity. Nano has no unique serial attestation. No full-chip erase, eFuse programming, signature override or readback disable is part of this procedure. See [operating upload guide](../../tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md).
