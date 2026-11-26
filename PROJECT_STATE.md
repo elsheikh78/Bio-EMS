@@ -108,7 +108,7 @@ PR #313 is merged at `6e43f7c7822dff9c576ebd4678eaf9740eb7d311`. All nine workfl
 
 Source at that security checkpoint: product 0.20.0, Main pilot.9, Nano bench.2, Tester 0.6.2. Protected D1 deployment and Windows certificate/trust maintenance tools are ready; no remote migration/deployment, live-PC certificate replacement, owner production-key creation or eFuse activation was performed. Each mobile dependency tree retains 3 High/5 Low affected Expo-tooling entries. Full device PKI/mTLS, NVS/console security policy, key custody and designated-board recovery/manufacturing acceptance remain open. See [integration evidence](docs/security/evidence/SECURITY-INTEGRATION-2026-10-29.json) and [execution guide](docs/security/SECURITY-OPERATIONS-AR.md).
 
-## Current closure and remaining gates — 31 October 2026
+## Historical closure and remaining gates — 31 October 2026 (superseded by later source baseline)
 
 | Finding / gate | Current evidence and status |
 | --- | --- |
@@ -124,7 +124,7 @@ Source at that security checkpoint: product 0.20.0, Main pilot.9, Nano bench.2, 
 
 PR #314 merged the integration-status documentation. The earlier statement that no remote operation was performed describes the repository audit/automation boundary; it does not negate the owner's later reported execution. Do not mark live migration or deployment independently verified without matching receipts and live checks.
 
-## Exact source and release boundary
+## Exact source and release boundary at 31 October 2026 (historical)
 
 | Item | Reviewed state |
 | --- | --- |
@@ -139,7 +139,7 @@ PR #314 merged the integration-status documentation. The earlier statement that 
 | Company / customer mobile app source | Separate apps, each `0.1.0` |
 | Current installed binaries / matching live Worker | Not inspected in this audit |
 
-The documentation audit was based on candidate `d151b1f` before integration. PR #311 and #312 are now merged; no binary publication/deployment/physical acceptance follows automatically. Security remediation is now integrated through PR #313; the checkpoints above retain their earlier source/deployment boundaries. The historical audit paragraphs did not themselves change source versions or deploy migrations; current Main/Tester versions and migration 36 are identified in the PR #316 integration section above.
+The documentation audit was based on candidate `d151b1f` before integration. PR #311 and #312 are now merged; no binary publication/deployment/physical acceptance follows automatically. Security remediation is integrated through PR #313; the checkpoints above retain their earlier source/deployment boundaries. PR #316's migration 36 and pilot.10/Tester 0.7.0 values are historical; current Main/Tester versions and migration 37 are recorded in the 26-November baseline at the top of this file.
 
 ## Historical audit baseline — 28 October 2026 (superseded for remediated source findings)
 
@@ -147,11 +147,11 @@ Backend: 1091 tests; frontend: 354; company cloud: 27; customer mobile: 3; compa
 
 At that audit baseline, dependency scans reported Critical/High findings, and isolated probes reproduced missing customer login throttling and credential-change token invalidation. See the preserved [audit findings](docs/audit/2026-10-28/FINDINGS.md) and [dependency evidence](docs/audit/2026-10-28/DEPENDENCIES.md). These are historical findings, not a claim that the same defects remain in current main. PR #313 merged the customer-authentication and company-session fixes; its recorded backend/frontend/company-cloud all-dependency scans report zero affected entries. The nine final workflows passed. Mobile Expo-tooling advisories and production/deployment/hardware gates remain open as stated in the current summary. A successful build does not certify the installed or live system.
 
-## Hardware responsibility and implemented limits
+## Hardware responsibility and implemented limits at PR #316 baseline (historical HQT-3)
 
-All new hardware qualification belongs to standalone Tester, currently 0.7.0. System Owner retains installation configuration, discovery, provisioning and device binding. Hardware Lab UI is removed; former write endpoints return HTTP 410; authenticated historical GETs and old database rows remain. There is no automatic historical database migration into Tester.
+At the PR #316 baseline, new hardware qualification belonged to standalone Tester 0.7.0; current new runs use Tester 0.7.1 / HQT-4. System Owner retains installation configuration, discovery, provisioning and device binding. Hardware Lab UI is removed; former write endpoints return HTTP 410; authenticated historical GETs and old database rows remain. There is no automatic historical database migration into Tester.
 
-Tester includes isolated QC flash, separate operating firmware flash and a 21-step HQT-3 qualification checklist. Nano classic uses 57600 for upload; new bootloader uses 115200; QC runtime uses 115200. Operating Main/Nano bus uses 9600 8N1. Main has **one shared RS485 bus and up to four unique Nano addresses**, four channels each. The automated integrated scope observes **one selected Nano/four probes**. Independent full-population evidence is still required for sixteen probes.
+Tester includes isolated QC flash, separate operating firmware flash and a 21-step qualification checklist; the current revision is HQT-4 (PR #319), while HQT-3 remains historical. Nano classic uses 57600 for upload; new bootloader uses 115200; QC runtime uses 115200. Operating Main/Nano bus uses 9600 8N1. Main has **one shared RS485 bus and up to four unique Nano addresses**, four channels each. The automated integrated scope observes **one selected Nano/four probes**. Independent full-population evidence is still required for sixteen probes.
 
 SD buffering/replay, RTC commissioning/retention and explicit GSM diagnostic/SMS commands exist in firmware. Autonomous controller GSM alarm fallback is **not implemented**. Power rail limits must come from the approved design/component specification; Tester does not supply a universally approved power tolerance. Device PKI/mTLS, Secure Boot, Flash Encryption and final commercial protection remain deferred requirements rather than proven production controls.
 
