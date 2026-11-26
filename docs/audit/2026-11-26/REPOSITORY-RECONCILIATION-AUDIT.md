@@ -1,0 +1,139 @@
+# BIO-EMS Repository Reconciliation Audit
+**Audit date:** 2026-11-26  
+**Repository:** `elsheikh78/Bio-EMS` (private)  
+**Audited branch:** `main`  
+**Audited commit:** `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`  
+**Tree:** `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`  
+**Audit branch:** `audit/repository-reconciliation-2026-11-26`  
+**Status:** Phase 1 — repository inventory, merge/branch reconciliation and documentation conflict identification. Documentation-only corrections are being prepared. No product code, firmware, database, platform, configuration default, release or deployment behavior is changed.
+
+## 1. Executive result
+
+The repository is active and the latest default-branch commit is the 24 November Main full-system wiring review. The repository has a coherent documentation archive and an existing 28 October code/documentation audit, but the current status entrypoints were not fully reconciled after merged PR #319 and the 5–24 November hardware documentation updates.
+
+The highest-priority issue is **documentation drift**: the root state, README, changelog, hardware guide, qualification guide, release guide and Tester/Firmware instructions still describe the PR #316 baseline (Main pilot.10 / Tester 0.7.0 / HQT-3) as current, even though PR #319 is merged and the source contains Main pilot.11 / Tester 0.7.1 / HQT-4 / migration 37. Some individual files already mention the newer baseline, creating inconsistent instructions.
+
+The audit also found one source-level wording inconsistency in the integrated Tester identity validator: it accepts pilot.7, pilot.8, pilot.10 and pilot.11, but its rejection message says pilot.9. This is recorded as a code finding only; the V1 Engineering Change Freeze prohibits changing code without separate, explicit approval.
+
+## 2. Repository inventory
+
+- Default branch: `main`; no branch protection is reported by the branch listing.
+- Current tree: **1,576 files and 206 directories**.
+- Top-level areas: `.github/`, `backend/`, `company-cloud/`, `company-mobile/`, `deployment/`, `diagrams/`, `docs/`, `firmware/`, `frontend/`, `installer/`, `mobile/`, `tools/`.
+- The 28 October audit inventory records 1,207 tracked files at that earlier baseline. The 369-file difference is a date/baseline delta, not evidence of deletion or corruption; a fresh inventory and archive-accounting update are required in the next audit pass.
+- No KiCad schematic/PCB/project files or LTspice simulation files were found in the current tree. BIO-EMS CAD work has therefore **not yet started in this repository**.
+- Latest published tag/release: `v0.20.0`, published 2026-09-07. Product source `VERSION` remains `0.20.0`; merged PR #319 does not create a new product release.
+
+## 3. Merge and work-status reconciliation
+
+### Confirmed merged
+
+| PR | Merge | Result |
+|---|---|---|
+| #313 | 2026-10-29 | Customer/company session security and Main TLS source remediation; live deployment/production trust gates remain separate |
+| #316 | 2026-10-31 | Main resilience, encrypted BLE fallback, SD replay and owner feature controls; historical baseline pilot.10 / Tester 0.7.0 / HQT-3 |
+| #317 | 2026-10-31 | Integration receipt and remaining acceptance reminders |
+| #318 | 2026-10-31 | Documentation alignment to PR #316 |
+| #319 | 2026-11-01 | Admin/Owner Main network settings, optional central battery policy, migration 37, Main pilot.11, Tester 0.7.1 and HQT-4 |
+| #320 | 2026-11-05 | Four-CAT6 folded RS485 design Rev 0.2; engineering draft, not released for energising |
+| #321 | 2026-11-06 | Central 8S LiFePO4 / 20 Ah / four-hour design target; draft, not a tested runtime guarantee |
+| #322 | 2026-11-06 | Active BIO-EMS V1 Engineering Change Freeze |
+
+PRs #304–#312 and earlier merged PRs are part of the current `main` ancestry; the October audit and Tester consolidation are already integrated. Do not reimplement their completed scope.
+
+### Closed but not merged
+
+| PR | Status | Reconciliation |
+|---|---|---|
+| #323 | Closed, unmerged, draft; 2 unique commits on `study/humidity-integration-2026-11` | HUM-01 is a separate engineering study, not current-main approved implementation. Preserve as a candidate; do not merge or implement its proposed humidity work without a separate scope decision. |
+| #303 | Closed, unmerged | Superseded by merged PR #304, which implemented the RTC/SIM800L bench interfaces and later wiring reference. Do not repeat #303. |
+| #302 | Closed, unmerged | Superseded by merged standalone Tester work (#305, #308–#311 and subsequent releases). Do not resurrect the early Tester candidate. |
+
+### Open work items
+
+No open pull requests were returned by the repository PR search. Three GitHub issues are open:
+- #232 — SYSTEM_OWNER production commissioning: implementation evidence is recorded, but production keyring, Production Setup and end-to-end production commissioning/security acceptance remain open.
+- #236 — password reset/recovery lifecycle: remains an open release gate.
+- #238 — installer identity, clean install/repair and platform backup/restore: remains an open work package/release gate.
+
+Issue #234 is closed although its displayed work-package checklist retains unchecked items. Its closure must not be interpreted as proof that every listed acceptance item passed; reconcile against current code and provider evidence before reusing that checklist.
+
+## 4. Non-main branch audit
+
+The current branch list contains five non-main branches. Comparison is against current `main`:
+
+| Branch | Compare result | Disposition |
+|---|---|---|
+| `docs/wiring-reference-2026-10-20` | Diverged; 1 ahead / 49 behind | Historical wiring candidate; newer merged #304/#320 and 24-Nov review supersede its physical topology. Retain pending controlled cleanup. |
+| `feat/sim-nano-usb-flashing` | Behind; 0 ahead / 201 behind | No unique commits relative to main; obsolete candidate. |
+| `feat/standalone-hardware-qc-tester` | Diverged; 1 ahead / 49 behind | Early Tester candidate; superseded by merged standalone Tester 0.7.1. |
+| `feature/hardware-lab-qualification` | Diverged; 33 ahead / 202 behind | Old platform Hardware Lab implementation. Merged PR #311 moved new qualification to standalone Tester and retired Hardware Lab write paths; do not merge this branch. |
+| `study/humidity-integration-2026-11` | Diverged; 2 ahead / 4 behind | Contains closed/unmerged PR #323 study; preserve as a candidate, not current-main work. |
+
+No branches were deleted. The historical cleanup trigger issues #242/#243 are closed, but the above non-main refs still exist; do not repeat branch deletion without a fresh SHA-pinned review and explicit cleanup approval.
+
+## 5. Confirmed current source baseline
+
+- Product: `0.20.0`; latest published tag remains `v0.20.0` from 7 September.
+- Main firmware: `0.1.0-pilot.11`.
+- Nano firmware: `0.1.0-bench.2`.
+- Standalone Hardware Tester: `0.7.1`.
+- New qualification runs: `HQT-4` (21 steps).
+- Client database migration: 37.
+- PR #319 merge commit: `e3da75179feea61f556c4cafcce3c71f2511d768`.
+- Central backup battery is optional and defaults to not fitted. HQT-4 NOT FITTED evidence is not a battery endurance pass.
+- Main + four SIM-D4 folded RS485 Rev 0.2 remains an engineering draft, initial commissioning SIM1 only, not released for energising.
+- Main full-system wiring review Rev 0.1 and Main assembly checkpoint dated 24 November are the latest repository hardware records.
+
+## 6. High-priority documentation conflicts
+
+| ID | Conflict | Required correction |
+|---|---|---|
+| DOC-01 | `PROJECT_STATE.md` says PR #319 is a candidate and presents #316 pilot.10 as current | Record #319 as merged; state pilot.11 / Tester 0.7.1 / HQT-4 / migration 37 as current source baseline; demote #316 section to dated history |
+| DOC-02 | Root README still points to #316 as the latest integration and calls network/battery settings a candidate | Update navigation/status references without turning README into a second status ledger |
+| DOC-03 | CHANGELOG has #319 under “source candidate” despite its merge | Mark merged source status and add the subsequent hardware/freeze documentation milestones |
+| DOC-04 | Current Hardware, Release/Recovery, Qualification, Tester and ESP32 firmware guides still describe pilot.10 / Tester 0.7.0 / HQT-3 | Add an explicit newer baseline and mark the prior instructions historical/superseded where necessary |
+| DOC-05 | RISK_REGISTER still describes A02/A03/A04/A05 as unmerged candidate fixes | Reconcile source remediation from merged #313 while retaining live deployment, production trust and hardware acceptance gates |
+| DOC-06 | Documentation index omits the 24-Nov Main full-system review and assembly checkpoint | Add the current engineering source links and source hierarchy |
+| DOC-07 | 24-Nov Main checkpoint says W5500 photos are still expected on 25-Nov | Update to owner photo identification; retain power/logic verification HOLD |
+| DOC-08 | `integrated.py` accepts pilot.11 but its rejection message says pilot.9 | Record as source defect; no code edit under the active freeze without specific approval |
+| DOC-09 | The 20-Oct wiring schedule contains an older LS1 interface while the 24-Nov HW-519 R4 checkpoint describes a direct-UART intent | Preserve HOLD until the physical R4 circuit and LS1 requirement are reconciled; do not generate a final RS485 schematic from either assumption |
+
+## 7. Hardware truth and unresolved holds for CAD
+
+The controlling hardware hierarchy is:
+1. 24-Nov Main full-system wiring review (current cross-document review record);
+2. 24-Nov Main hardware assembly checkpoint (owner-confirmed parts and pending inspections);
+3. 5-Nov folded RS485 Rev 0.2 (physical four-SIM interconnect concept);
+4. 20-Oct peripheral wiring reference (retained earlier interface record only where not superseded).
+
+W5500 has been visually identified from owner-provided photos as a standard blue W5500 breakout with HR911105A MagJack, 25 MHz crystal, 1117C regulator and a 2×5 header. The printed SPI/control mapping is provisionally GPIO12/SCLK, GPIO11/MOSI, GPIO13/MISO and GPIO10/SCS; GND is identified. RST/INT remain unused in the current intent. The board article's 5 V/3.3 V input claims are not sufficient to approve the actual power path: regulator input, IO levels and supply selection remain HOLD.
+
+Other unresolved CAD/HOLD items:
+- HW-519 R4 logic voltage/output level and whether LS1 is required; bus-side GND vs logic/DC GND topology.
+- CAT6 impedance/gauge, 24 V voltage drop, connector contact numbering/current rating, DPST truth tables and R16 break-before-make.
+- Termination and bias/fail-safe values.
+- Main 5 V terminal mapping on the Wonjiz 44-pin expansion board.
+- DS3231 V959 backup battery charging path (inspection planned 29-November).
+- Relay input GPIO/3.3 V compatibility, contact rating and 24 V siren current/inrush.
+- SIM800L 4 V burst voltage/current at the modem.
+- Final branch fuses, conductor sizes and connector ratings based on measured load.
+- Optional 8S LiFePO4 design remains a draft and must not be assumed fitted.
+
+No final schematic, PCB layout, BOM release, energisation approval or hardware acceptance can be claimed from the repository documents alone.
+
+## 8. Audit limitations and next pass
+
+This Phase 1 review inventories the current tree, branches, recent PR integration states, open issues and cross-document status. It is **not** a line-by-line certification of all 1,576 files, a penetration test, a fresh complete CI run, a live deployment check or physical hardware acceptance. The 28 October audit remains useful historical evidence but does not cover later PR #319 source changes.
+
+Next pass:
+1. Reconcile all current entrypoints and version/procedure references against PR #319 and the 24-Nov hardware records.
+2. Re-run the documentation archive/link checker and its fixture tests on this exact branch.
+3. Review PR #319 source/test changes and all affected firmware/Tester contracts; record any code findings without changing frozen code.
+4. Inspect remaining module/domain docs for stale status, duplicated specifications, invalid local links and requirement-vs-implementation ambiguity.
+5. Produce a fresh inventory and a single discrepancy/decision matrix.
+6. Open a review PR; do not merge, deploy, flash or change frozen product behavior without the applicable explicit approval.
+
+## 9. Change boundary
+
+This audit branch is documentation-only. It must not change backend/frontend/cloud/mobile behavior, database migrations, firmware, GPIO assignments, Modbus/RS485 protocol, package versions, release tags, deployment configuration or generated production artifacts. The BIO-EMS V1 Engineering Change Freeze remains active.
