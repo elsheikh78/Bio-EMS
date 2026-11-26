@@ -1,10 +1,27 @@
 # BIO-EMS Changelog
 
-## 2026-11-01 — Main network/battery source candidate
+## 2026-11-26 — Repository reconciliation audit (documentation only)
+
+- Inventory current main, branches, PR merge states, open work packages and documentation conflicts. Record Phase 1 findings in `docs/audit/2026-11-26/REPOSITORY-RECONCILIATION-AUDIT.md`.
+- Reconcile project state and navigation with merged PR #319, current Main pilot.11 / Tester 0.7.1 / HQT-4, and the 24-November Main hardware review. No product code, firmware, configuration, version or deployment behavior changes.
+
+## 2026-11-24 — Main full-system wiring review (engineering draft)
+
+- Consolidate the 5-November folded-RS485 draft and 24-November component checkpoint into a repository-readable Main full-system review. Resolve no electrical HOLD by assumption; not released for energising.
+
+## 2026-11-06 — V1 engineering change freeze and optional battery design
+
+- Merge the active BIO-EMS V1 Engineering Change Freeze (PR #322) and the draft 8S LiFePO4 four-hour backup design (PR #321). The battery remains optional and its autonomy is not physically proven.
+
+## 2026-11-05 — Four-SIM folded RS485 design
+
+- Merge the four-CAT6 folded RS485 Rev 0.2 engineering draft (PR #320); cable, termination, bias, connector, voltage-drop and signal-integrity qualification remain HOLD.
+
+## 2026-11-01 — Main network settings and optional battery policy (merged PR #319)
 
 - Independent Admin/System Owner network pages; encrypted Wi-Fi replacement, retained binding, revision checks and confirmed Wi-Fi trial/rollback.
 - Optional central backup explicitly not fitted by default; supervision/repeats respect the setting while retaining incident history.
-- Matching client migration 37, Main pilot.11, Tester 0.7.1 / HQT-4; installed/physical acceptance remains separate.
+- Merged source includes client migration 37, Main pilot.11, Tester 0.7.1 / HQT-4. Installed/physical acceptance remains separate.
 
 
 ## Unreleased — integrated Main resilience and documentation alignment
