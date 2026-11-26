@@ -107,6 +107,8 @@ The controlling hardware hierarchy is:
 3. 5-Nov folded RS485 Rev 0.2 (physical four-SIM interconnect concept);
 4. 20-Oct peripheral wiring reference (retained earlier interface record only where not superseded).
 
+Owner decision 26-November: LS1 is excluded from the Main design. The 20-October peripheral schedule and five legacy wiring-reference SVGs still depict LS1; their current documents are marked superseded/historical and must not be used for assembly, purchasing or CAD. The old generator/source is retained for traceability only. The intended Main UART path is direct ESP32 GPIO17/18 to HW-519 R4, but wiring remains HOLD until R4 supply and TXD/RXD levels are verified 3.3 V-safe. If incompatible, stop for a separately approved interface solution; do not silently reintroduce LS1.
+
 W5500 has been visually identified from owner-provided photos as a standard blue W5500 breakout with HR911105A MagJack, 25 MHz crystal, 1117C regulator and a 2×5 header. The printed SPI/control mapping is provisionally GPIO12/SCLK, GPIO11/MOSI, GPIO13/MISO and GPIO10/SCS; GND is identified. RST/INT remain unused in the current intent. The board article's 5 V/3.3 V input claims are not sufficient to approve the actual power path: regulator input, IO levels and supply selection remain HOLD.
 
 Other unresolved CAD/HOLD items:
