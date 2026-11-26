@@ -3,7 +3,7 @@
 > Integrated pilot.11 / merged PR #319: PR #316 resilience and PR #319 Admin/Owner network settings plus optional central-battery policy are part of current source. See [resilience behavior](../../docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md), [network/optional-battery rollout](../../docs/current/MAIN-NETWORK-AND-OPTIONAL-BATTERY.md) and [PROJECT_STATE](../../PROJECT_STATE.md). Physical acceptance remains open.
 
 
-> Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
+> Reconciled 26 November 2026 to Main pilot.11 after merged PR #319. Requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) and [Project state](<../../PROJECT_STATE.md>) control current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Installed deployment and physical acceptance remain separate.
 
 
 ## Current operating/testing boundary — 26 November 2026
