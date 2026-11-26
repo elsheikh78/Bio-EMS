@@ -8,7 +8,7 @@ Reconciled 26 November 2026 after merged PR #319 (`e3da75179feea61f556c4cafcce3c
 
 Tester performs new hardware qualification offline. System Owner retains logical installation, discovery, flash/bind/provisioning and the read-only historical archive. Tester does not require platform login, cloud, MQTT or customer database. New hardware tests cannot be written through the retired platform API. Existing reports are preserved; there is no automatic cross-database import.
 
-The Main operating source uses one shared 9600 8N1 RS485 bus. Nano addresses 1–4 each serve four independent probes, mapped to up to sixteen channels. The integrated automated Tester run selects one address/four probes at a time. The 21-step HQT-3 manual qualification record can link many runs, but cannot itself create simultaneous sixteen-channel acquisition evidence.
+The Main operating source uses one shared 9600 8N1 RS485 bus. Nano addresses 1–4 each serve four independent probes, mapped to up to sixteen channels. The integrated automated Tester run selects one address/four probes at a time. The 21-step HQT-4 manual qualification record can link many runs, but cannot itself create simultaneous sixteen-channel acquisition evidence.
 
 ## Identify modules before wiring
 
@@ -44,7 +44,7 @@ Manifest hashes detect damage and identify the selected package, not malicious r
 
 Run configuration freezes temperature range, duration/sample count, error/span/freshness and optional reference tolerance. These are controlled procedure inputs; defaults are not universally approved acceptance limits. Power evidence needs measured value, ordered approved low/high bounds and instrument ID. Obtain limits for each actual rail/component/load from the approved design/specification; this audit does not invent a blanket ±5% limit. Record no-load/load/transient/far-end behavior, especially modem transmission and backup changeover.
 
-Qualification has 21 ordered steps in `tools/hardware-tester/qualification.py` (revision `HQT-3 / pilot.10 / bench.2`). Required cable metric: `success_rate_percent >= 99.99`. Endurance/full-population metrics `unexplained_reboots` and `unrecovered_faults` must both be nonnegative integers equal to zero. Other required manual evidence, durations, population and linked runs remain necessary. Missing mandatory checks produce incomplete evidence; manual PASS is not independent instrument proof.
+Qualification has 21 ordered steps in `tools/hardware-tester/qualification.py` (revision `HQT-4 / pilot.11 / bench.2`). Required cable metric: `success_rate_percent >= 99.99`. Endurance/full-population metrics `unexplained_reboots` and `unrecovered_faults` must both be nonnegative integers equal to zero. Other required manual evidence, durations, population and linked runs remain necessary. Missing mandatory checks produce incomplete evidence; manual PASS is not independent instrument proof.
 
 The plan requires 5/10/intended maximum up to 20 m sensor-cable runs, short/long RS485, network recovery, explicit SMS, 24-hour selected-population endurance, four bus addresses, 48-hour sixteen-probe population evidence, calibration, at least 30-minute SD offline/replay, RTC retention and at least 30-minute full-load central backup. Record evidence independently for every fitted required function. Do not equate one-SIM USB success with complete assembly acceptance.
 
