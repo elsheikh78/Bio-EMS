@@ -243,3 +243,19 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 ## 16. Current disposition
 
 **No physical test or acceptance gate is closed by this review.** The wiring schedule is a controlled engineering draft to guide inspection and staged assembly. Keep the existing firmware/software/GPIO/protocol baseline unchanged. Initial SIM-D4 commissioning remains SIM1 only. The Main remains NOT RELEASED FOR ENERGISING until applicable electrical safety checks and design HOLDs are resolved.
+
+
+## 17. HW-519 R4 — owner-reported isolated continuity measurement (2026-11-26)
+
+The owner confirmed the HW-519 R4 module was completely outside the BIO-EMS circuit and had no external wires or power connected during the test. Using continuity mode, the owner measured between the module's **bus-side GND** terminal (beside A+/B−) and its **logic-side GND** terminal (beside VCC/TXD/RXD) on the same module and heard the continuity buzzer.
+
+**Recorded finding:** continuity exists between the two GND terminals under the reported isolated, unpowered test conditions.
+
+**Wiring disposition and limits:**
+- Do not add an external jumper between the HW-519 bus-side GND and logic-side GND terminals; the measured continuity means such a jumper is unnecessary to connect those two module terminals.
+- A continuity beep is not a resistance measurement and does not identify the internal circuit path or establish galvanic-isolation performance. The measured resistance value and board-level circuit inspection have not been recorded.
+- This result alone does not establish whether or how the module GND reference should connect to the system DC 0 V distribution. Keep the system grounding-topology HOLD open pending resistance measurement/circuit review.
+- No external DC GND-to-PE bond is approved.
+- The HW-519 logic supply and UART electrical compatibility remain HOLD. No power, UART, RS485 communication, or hardware acceptance test is marked PASS.
+
+This is a measurement observation only. It does not change GPIO, firmware, protocol, or the NOT RELEASED FOR ENERGISING status.
