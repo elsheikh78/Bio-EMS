@@ -1,6 +1,18 @@
 # BIO-EMS Implementation Plan
 
-## Security phase-two execution
+## Current execution order — 26 November 2026
+
+This is the current execution order, not a completion ledger. `PROJECT_STATE.md` remains the sole current-status authority.
+
+1. Complete the 26-November repository reconciliation branch: reconcile all current entrypoints to PR #319 / pilot.11 / Tester 0.7.1 / HQT-4 and the 24-November hardware records; run the documentation archive/link checker and fixture tests; review the resulting PR without merging until the owner approves.
+2. Complete the remaining Phase 2 source audit of PR #319 and its affected firmware/Tester contracts. Record code defects separately; do not change frozen software or firmware without a specific owner-approved exception.
+3. Resume physical Main assembly from the 24-November checkpoint: resolve W5500 power/logic HOLD, HW-519 R4 / LS1 and grounding, CAT6/RS485 topology, relay/siren ratings, regulator measurements and the RTC battery path. No energisation while applicable HOLDs remain open.
+4. Use the matched client migration 37, Main pilot.11, Nano bench.2, Tester 0.7.1 and HQT-4 for new evidence. Preserve earlier HQT-3 and prior run records unchanged. Central backup remains optional; if not fitted, record NOT FITTED rather than claiming battery acceptance.
+5. Close relevant HW-01–HW-12, DEP-01 and SITE-01 evidence gates, then review production security, restore, provider and site acceptance independently.
+
+No CAD design should begin from superseded or unresolved wiring assumptions. Start the CAD work only after the current source-of-truth matrix and required physical HOLDs have been reconciled.
+
+## Historical security phase-two execution — 28 October 2026
 
 Source candidate adds revocable company sessions and the test-tool migration. Complete remote CI/review, controlled D1 backup/migration/Worker deployment and real company login/logout replay checks. The later Main TLS/mobile source candidate is implemented; complete native CI, existing-PC certificate rollout, device acceptance and supported Expo advisory closure, preserving existing production device-trust gates.
 
@@ -10,7 +22,7 @@ Source candidate adds revocable company sessions and the test-tool migration. Co
 A02/A03 source candidate is implemented with tests and rollout documentation on `fix/customer-auth-audit`. Complete remote CI/review/integration and matched backend/frontend validation before describing it as deployed. Continue compatible dependency advisory remediation next; company session revocation and Main certificate-name verification remain separate changes. Production device trust retains its approved staged qualification.
 
 
-## 28 October2026 audit follow-up ordering
+## Historical 28 October 2026 audit follow-up ordering
 
 This plan is execution order, not a completion ledger. Current status is only in PROJECT_STATE.
 
