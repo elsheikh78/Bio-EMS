@@ -1,6 +1,6 @@
 # BIO-EMS Hardware Tester 0.7.1
 
-> Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
+> Reconciled 26 November 2026 to Tester 0.7.1 / HQT-4 after merged PR #319. Requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) and [Project state](<../../PROJECT_STATE.md>) control current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/README.md>) preserves the unmodified earlier text. Installed deployment and physical acceptance remain separate.
 
 
 ## 0.7.1 Main network and optional-battery qualification
@@ -9,7 +9,7 @@ Current source baseline: Main pilot.11, Nano bench.2, Tester 0.7.1, HQT-4 (21 st
 
 ## Historical 0.7.0 Main resilience qualification
 
-New runs use HQT-4 (21 steps), including the PR #319 network settings and optional-battery exclusion evidence. The earlier HQT-3 / pilot.10 plan remains frozen historical evidence. Manual checklist steps require linked evidence; they do not establish physical acceptance.
+At the 0.7.0 release, new runs used HQT-3 / pilot.10. That baseline is superseded by Tester 0.7.1 / HQT-4 from PR #319, described above. Earlier HQT-3 runs remain frozen historical evidence. Manual checklist steps require linked evidence; they do not establish physical acceptance.
 
 ## Current standalone qualification
 
