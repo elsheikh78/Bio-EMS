@@ -1,6 +1,6 @@
 # Main network and optional central battery
 
-1 November 2026 source candidate: Main **pilot.11**, Tester **0.7.1**, **HQT-4 / 21 steps**, client migration **37**. Product 0.20.0 and Nano bench.2 are unchanged. This document does not certify an installed PC or physical assembly.
+Merged PR #319 (1 November 2026): Main **pilot.11**, Tester **0.7.1**, **HQT-4 / 21 steps**, client migration **37**. Product 0.20.0 and Nano bench.2 are unchanged. Source integration does not certify an installed PC or physical assembly.
 
 ## Access and operation
 
