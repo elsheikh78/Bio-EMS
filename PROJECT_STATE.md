@@ -134,8 +134,8 @@ PR #314 merged the integration-status documentation. The earlier statement that 
 | Historical audit candidate | `d151b1f3aba42e4c5d0ad0b34696c71db2cb7cfc`, PR #311, open at audit |
 | Product source / backend / release manifest | `0.20.0` |
 | Latest published tagged source release | `v0.20.0`, published 7 September 2026; not a release of the merged October changes |
-| Current Hardware Tester | `0.7.0` (PR #316) |
-| Main / Nano operating firmware | `0.1.0-pilot.10` / `0.1.0-bench.2` (PR #316) |
+| Hardware Tester at 31-Oct PR #316 baseline | `0.7.0` (historical; current 0.7.1 via PR #319) |
+| Main / Nano operating firmware at 31-Oct PR #316 baseline | `0.1.0-pilot.10` / `0.1.0-bench.2` (historical; current Main pilot.11) |
 | Company / customer mobile app source | Separate apps, each `0.1.0` |
 | Current installed binaries / matching live Worker | Not inspected in this audit |
 
