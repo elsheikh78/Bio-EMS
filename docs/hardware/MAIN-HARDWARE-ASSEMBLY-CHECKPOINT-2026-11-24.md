@@ -91,3 +91,62 @@ Owner supplied module specifications:
 
 ## 11. Acceptance status
 All items above are design decisions, owner confirmations, or pending checks as explicitly stated. No hardware test, electrical safety inspection, power qualification, GSM burst test, RS485 signal-integrity test, or system acceptance is marked PASS by this checkpoint.
+
+
+## 12. Engineering decision addendum — DC fuse planning and SFM-27-I siren (2026-11-26)
+
+**Status:** Preliminary design guidance only — NOT RELEASED FOR ENERGISING. This addendum records the discussion and does not close the fuse-sizing or electrical qualification HOLDs.
+
+### 12.1 Owner-confirmed siren identification
+
+- Owner supplied photographs identify the installed siren/buzzer marking as **SFM-27 型-I**, described on its label as **Electronic Buzzer / Continuous Sound**.
+- The visible label states **DC 3–24 V**. The intended BIO-EMS supply is 24 V DC, which is within the printed voltage range.
+- The visible label does **not** state rated current, power, inrush current, or a fuse recommendation.
+- Do not treat the label voltage range as proof of current consumption or continuous operation at 24 V without the manufacturer's full datasheet.
+
+### 12.2 Preliminary buzzer branch estimate
+
+- A **30 mA planning estimate** was discussed as a conservative provisional current allowance for the buzzer, not as a measured value or a confirmed manufacturer rating.
+- A **100 mA DC branch fuse** was proposed provisionally for the buzzer positive feed, upstream of relay COM, subject to confirmation of the actual buzzer current, fuse time-current characteristic, holder DC voltage rating, conductor ampacity, and relay/silence-switch ratings.
+- Proposed functional path remains: protected +24 V → buzzer branch fuse F7 → relay COM → relay NO → maintained Silence switch → buzzer positive; buzzer negative → 24 V return.
+- This proposal does not authorize energising the buzzer circuit. If the actual buzzer current or startup behavior is incompatible with a 100 mA fuse, revise the fuse only after checking wire and contact protection requirements.
+
+### 12.3 Preliminary 24 V branch fuse planning table
+
+The following values were discussed as **initial planning candidates only**, not approved final fuse selections:
+
+| Branch | Preliminary candidate | Qualification |
+|---|---:|---|
+| PS1 24 V output main protection | 3 A DC maximum candidate | Verify PSU protection behavior, fuse coordination, wire/terminal ratings and startup behavior; do not assume this fuse regulates the load to 3 A |
+| U1 Main LM2596 input branch | 1 A DC | Preliminary only; confirm actual 5 V load and converter input current |
+| U2 XL4015 / SIM800L input branch | 1 A DC | Preliminary only; GSM burst behavior and converter input current not measured |
+| SIM-D4 J1 | 0.5 A DC | Preliminary only; confirm each module load, local converter input current, cable and connector capacity |
+| SIM-D4 J2 | 0.5 A DC | Same qualification as J1 |
+| SIM-D4 J3 | 0.5 A DC | Same qualification as J1 |
+| SIM-D4 J4 | 0.5 A DC | Same qualification as J1 |
+| Siren branch F7 | 100 mA DC | Provisional, based on 30 mA planning allowance; actual buzzer current not confirmed |
+
+**Important system-level constraint:** PS1 is owner-confirmed as S-72-24, 24 V / 3 A. The sum of branch fuse ratings may exceed 3 A and does not represent actual load current; each branch fuse protects its branch conductors/components. The simultaneous operating load must remain within the PSU's 3 A rating with suitable margin. The preliminary upper-end estimates discussed for U1 (0.2–0.4 A at 24 V), U2 (0.4–0.6 A at 24 V), and each SIM-D4 branch (0.1–0.2 A at 24 V) can approach or exceed the 3 A source budget when all four SIM-D4 units operate together, before adding the buzzer and any unaccounted loads. Therefore **PS1 capacity for the fully populated four-SIM configuration is NOT YET CONFIRMED**.
+
+The current ranges above are rough engineering planning estimates only. They are not BOM specifications, supplier guarantees, or measured consumption. In particular, include the 5 V relay module and all Main 5 V loads in the U1 load budget; avoid double-counting the SIM800L, which is on the separate U2 rail.
+
+### 12.4 Rules for final fuse selection
+
+1. Place branch fuses in the positive conductor as close as practical to the source/distribution point.
+2. Select each fuse to protect the smallest-rated downstream conductor, connector, PCB trace and component in that branch, while tolerating legitimate operating/inrush current.
+3. Confirm fuse DC voltage rating and interrupting capacity are suitable for the 24 V DC source and available fault current.
+4. Confirm fuse-holder and terminal ratings; do not select a fuse based only on the nominal load current.
+5. The main 3 A protection candidate does not replace branch protection and does not guarantee the PSU will never be overloaded.
+6. Reconcile the four-SIM simultaneous load budget against the 3 A PSU rating before declaring the full configuration acceptable.
+7. No fuse value is released for energising until the applicable load, conductor, connector, relay and switch ratings are supported by component datasheets or justified engineering evidence.
+
+### 12.5 Next evidence needed
+
+- Full datasheet or supplier specification for the exact SFM-27 型-I buzzer, especially current at 24 V.
+- Relay module exact model and DC contact rating; Silence switch DC rating.
+- Actual LM2596 and XL4015 module specifications and expected load envelopes.
+- SIM-D4 module and local LM2596 input-current specifications.
+- Wire gauge, connector and terminal current ratings for every branch.
+- A reconciled worst-case 24 V load budget for Main + SIM-D4 × 4 + siren, compared with PS1 3 A rating.
+
+**Disposition:** Record the above as preliminary engineering guidance only. Existing GPIO/firmware/protocol assignments remain frozen. No hardware acceptance or release-to-energise status changes.
