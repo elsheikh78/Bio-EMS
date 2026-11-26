@@ -5,7 +5,7 @@
 **Audited commit:** `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`  
 **Tree:** `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`  
 **Audit branch:** `audit/repository-reconciliation-2026-11-26`  
-**Status:** Phase 1 — repository inventory, merge/branch reconciliation and documentation conflict identification. Documentation-only corrections are being prepared. No product code, firmware, database, platform, configuration default, release or deployment behavior is changed.
+**Status:** Phase 1 — repository inventory, merge/branch reconciliation and documentation conflict identification. Documentation-only corrections are committed on the audit branch; CI/link validation is pending. No product code, firmware, database, platform, configuration default, release or deployment behavior is changed.
 
 ## 1. Executive result
 
@@ -13,7 +13,7 @@ The repository is active and the latest default-branch commit is the 24 November
 
 The highest-priority issue is **documentation drift**: the root state, README, changelog, hardware guide, qualification guide, release guide and Tester/Firmware instructions still describe the PR #316 baseline (Main pilot.10 / Tester 0.7.0 / HQT-3) as current, even though PR #319 is merged and the source contains Main pilot.11 / Tester 0.7.1 / HQT-4 / migration 37. Some individual files already mention the newer baseline, creating inconsistent instructions.
 
-The audit also found one source-level wording inconsistency in the integrated Tester identity validator: it accepts pilot.7, pilot.8, pilot.10 and pilot.11, but its rejection message says pilot.9. This is recorded as a code finding only; the V1 Engineering Change Freeze prohibits changing code without separate, explicit approval.
+The audit also found a source-level contract inconsistency in `tools/hardware-tester/integrated.py`: the firmware allowlist accepts pilot.7, pilot.8, pilot.10 and pilot.11, but omits pilot.9, while the rejection message says validated pilot.9 is required. This means the allowlist and diagnostic message disagree in both directions. It is recorded as a code finding only; the V1 Engineering Change Freeze prohibits changing code without separate, explicit approval.
 
 ## 2. Repository inventory
 
@@ -134,6 +134,12 @@ Next pass:
 5. Produce a fresh inventory and a single discrepancy/decision matrix.
 6. Open a review PR; do not merge, deploy, flash or change frozen product behavior without the applicable explicit approval.
 
-## 9. Change boundary
+## 9. Documentation corrections prepared on the audit branch
+
+The following current entrypoints and records have been reconciled to the verified PR #319 / 24-November baseline: `PROJECT_STATE.md`, `README.md`, `CHANGELOG.md`, `docs/README.md`, `RISK_REGISTER.md`, `IMPLEMENTATION_PLAN.md`, `docs/current/HARDWARE-AND-FIRMWARE.md`, `docs/current/BUILD-RELEASE-AND-RECOVERY.md`, `docs/current/QUALIFICATION-AND-ACCEPTANCE.md`, `docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md`, `docs/current/MAIN-NETWORK-AND-OPTIONAL-BATTERY.md`, `tools/hardware-tester/README.md`, `tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md`, `firmware/site-controller-esp32s3/README.md`, `docs/hardware/MAIN-HARDWARE-ASSEMBLY-CHECKPOINT-2026-11-24.md`, and `docs/hardware/MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md`.
+
+The update explicitly retains historical PR #316 / pilot.10 / HQT-3 evidence as history, marks PR #319 as merged, makes central battery NOT FITTED an accepted optional state rather than a mandatory test failure, updates W5500 identification without approving its power path, and preserves all unresolved electrical HOLDs. No old document was deleted; dated history and source evidence remain available.
+
+## 10. Change boundary
 
 This audit branch is documentation-only. It must not change backend/frontend/cloud/mobile behavior, database migrations, firmware, GPIO assignments, Modbus/RS485 protocol, package versions, release tags, deployment configuration or generated production artifacts. The BIO-EMS V1 Engineering Change Freeze remains active.
