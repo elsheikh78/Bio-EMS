@@ -991,7 +991,8 @@ static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
     const cJSON *delay = cJSON_GetObjectItemCaseSensitive(step, "delay_seconds");
     const cJSON *recipient = cJSON_GetObjectItemCaseSensitive(step, "recipient_uuid");
     if (!cJSON_IsNumber(position) || !cJSON_IsNumber(delay) ||
-        !cJSON_IsString(recipient) || event->active_seconds < (unsigned)delay->valueint) continue;
+        !cJSON_IsString(recipient) ||
+        (!event->recovered && event->active_seconds < (unsigned)delay->valueint)) continue;
     const cJSON *target = alarm_sms_target(targets, recipient->valuestring);
     if (!target || !target_has_severity(target, "CRITICAL")) continue;
     enqueue_alarm_sms_target(event, target, (unsigned)position->valueint, event->recovered);
