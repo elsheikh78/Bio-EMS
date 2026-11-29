@@ -12,7 +12,6 @@ typedef enum {
 bool bioems_sms_journal_open(void);
 bool bioems_sms_journal_queue(const char *idempotency_key, const char *recipient_uuid,
                              const char *phone, const char *message);
-bool bioems_sms_journal_start(const char *idempotency_key, char *phone, size_t phone_size,
-                              char *message, size_t message_size);
+bool bioems_sms_journal_start(const char *idempotency_key);
 bool bioems_sms_journal_finish(const char *idempotency_key, bioems_sms_journal_status_t status);
 bool bioems_sms_journal_ready(void);
