@@ -16,6 +16,12 @@ export const healthSchema = z
     queued: z.number().int().nonnegative(),
     mains: z.boolean().nullable(),
     batteryLow: z.boolean().nullable(),
+    smsFailoverConfigReady: z.boolean().optional(),
+    smsFailoverEnabled: z.boolean().optional(),
+    smsWorkerReady: z.boolean().optional(),
+    smsFailoverConfigVersion: z.number().int().nonnegative().optional(),
+    smsFailoverConfigChecksum: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
+    primaryOutageSeconds: z.number().int().nonnegative().optional(),
   })
   .strict();
 
