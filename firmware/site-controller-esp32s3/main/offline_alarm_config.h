@@ -10,6 +10,7 @@ typedef enum {
 } bioems_config_chunk_result_t;
 
 bool bioems_alarm_config_init(const char *site_uuid, const char *device_id);
+void bioems_alarm_config_clear(void);
 void bioems_alarm_config_reset_transfer(void);
 size_t bioems_alarm_config_next_offset(void);
 bioems_config_chunk_result_t bioems_alarm_config_accept_chunk(const cJSON *chunk);
