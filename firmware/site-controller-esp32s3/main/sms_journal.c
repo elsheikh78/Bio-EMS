@@ -1,8 +1,10 @@
 #include "sms_journal.h"
 #include "cJSON.h"
 #include "gsm_protocol.h"
+#include "esp_timer.h"
 #include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -114,8 +116,10 @@ bool bioems_sms_journal_queue(const char *key, const char *recipient_uuid,
   if (record) {
     cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
     cJSON *attempts = cJSON_GetObjectItemCaseSensitive(record, "attempts");
+    cJSON *existing_recipient = cJSON_GetObjectItemCaseSensitive(record, "recipient_uuid");
     if (!cJSON_IsString(status) || !cJSON_IsNumber(attempts) ||
-        (strcmp(status->valuestring, "NOT_SUBMITTED") != 0) || attempts->valueint >= 3) {
+        strcmp(status->valuestring, "NOT_SUBMITTED") != 0 || attempts->valueint >= 3 ||
+        !cJSON_IsString(existing_recipient) || strcmp(existing_recipient->valuestring, recipient_uuid)) {
       cJSON_Delete(record);
       return false;
     }
@@ -128,8 +132,6 @@ bool bioems_sms_journal_queue(const char *key, const char *recipient_uuid,
   if (!record) return false;
   cJSON_AddStringToObject(record, "idempotency_key", key);
   cJSON_AddStringToObject(record, "recipient_uuid", recipient_uuid);
-  cJSON_AddStringToObject(record, "phone", phone);
-  cJSON_AddStringToObject(record, "message", message);
   cJSON_AddStringToObject(record, "status", "QUEUED");
   cJSON_AddNumberToObject(record, "attempts", 0);
   cJSON_AddNumberToObject(record, "updated_at_us", (double)esp_timer_get_time());
@@ -138,23 +140,17 @@ bool bioems_sms_journal_queue(const char *key, const char *recipient_uuid,
   return ok;
 }
 
-bool bioems_sms_journal_start(const char *key, char *phone, size_t phone_size,
-                              char *message, size_t message_size) {
-  if (!opened || !valid_key(key) || !phone || !message) return false;
+bool bioems_sms_journal_start(const char *key) {
+  if (!opened || !valid_key(key)) return false;
   cJSON *record = read_record(key);
   if (!record) return false;
   cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
   cJSON *attempts = cJSON_GetObjectItemCaseSensitive(record, "attempts");
-  cJSON *phone_item = cJSON_GetObjectItemCaseSensitive(record, "phone");
-  cJSON *message_item = cJSON_GetObjectItemCaseSensitive(record, "message");
   bool valid = cJSON_IsString(status) && !strcmp(status->valuestring, "QUEUED") &&
-      cJSON_IsNumber(attempts) && attempts->valueint < 3 &&
-      cJSON_IsString(phone_item) && cJSON_IsString(message_item) &&
-      strlen(phone_item->valuestring) < phone_size && strlen(message_item->valuestring) < message_size;
+      cJSON_IsNumber(attempts) && attempts->valueint < 3;
   if (valid) {
-    strcpy(phone, phone_item->valuestring);
-    strcpy(message, message_item->valuestring);
-    cJSON_ReplaceItemInObject(record, "attempts", cJSON_CreateNumber(attempts->valueint + 1));
+    int next_attempt = attempts->valueint + 1;
+    cJSON_ReplaceItemInObject(record, "attempts", cJSON_CreateNumber(next_attempt));
     set_status(record, BIOEMS_SMS_JOURNAL_SUBMITTING);
     valid = write_record(key, record);
   }
