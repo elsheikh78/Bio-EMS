@@ -77,9 +77,21 @@ export class NotificationEscalationOrchestrator {
     now: Date
   ): number {
     if (event.eventType === "DEVICE_ONLINE") {
+      const previouslyNotified = this.deliveries.listNotifiedRecipientsForDevice(event.sourceId);
       this.deliveries.cancelOpenForSource("DEVICE", event.sourceId, now.toISOString());
+      let recovered = 0;
+      for (const recipient of previouslyNotified) {
+        if (this.deliveries.create({
+          notification_event_id: event.id,
+          site_id: recipient.site_id,
+          recipient_id: recipient.recipient_id,
+          channel: recipient.channel,
+          severity: recipient.severity,
+          idempotency_key: `device-recovery:${event.id}:${recipient.recipient_id}:${recipient.channel}`,
+        }).created) recovered += 1;
+      }
       this.events.markConsumed(event.id, now.toISOString());
-      return 0;
+      return recovered;
     }
 
     if (event.eventType !== "DEVICE_STALE" && event.eventType !== "DEVICE_OFFLINE") {
