@@ -66,6 +66,7 @@ static bool wifi_running;
 static esp_netif_t *wifi_netif;
 static const char *active_transport = "offline";
 static int64_t primary_unavailable_since_us;
+static bool local_alarm_engine_ready;
 
 typedef struct {
   char *data;
@@ -480,6 +481,7 @@ static void clear_binding(void) {
   nvs_close(handle);
   bioems_alarm_config_clear();
   bioems_alarm_engine_clear();
+  local_alarm_engine_ready = false;
   printf("local binding cleared; backend binding must be revoked separately by System Owner\n");
 }
 
@@ -765,6 +767,22 @@ static void report_health(void) {
   else
     cJSON_AddNullToObject(health, "storageUsedPercent");
   cJSON_AddNumberToObject(health, "queued", offline_queue_count());
+  cJSON_AddBoolToObject(health, "smsFailoverConfigReady", local_alarm_engine_ready);
+  const cJSON *alarm_bundle = bioems_alarm_config_bundle();
+  const cJSON *sms_policy = alarm_bundle ? cJSON_GetObjectItemCaseSensitive(alarm_bundle, "sms_failover") : NULL;
+  cJSON_AddBoolToObject(health, "smsFailoverEnabled",
+      local_alarm_engine_ready && cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
+  cJSON_AddBoolToObject(health, "smsWorkerReady", bioems_sms_worker_ready());
+  cJSON_AddNumberToObject(health, "smsFailoverConfigVersion",
+      local_alarm_engine_ready ? bioems_alarm_config_version() : 0);
+  const char *config_checksum = bioems_alarm_config_checksum();
+  if (local_alarm_engine_ready && config_checksum && config_checksum[0])
+    cJSON_AddStringToObject(health, "smsFailoverConfigChecksum", config_checksum);
+  else
+    cJSON_AddNullToObject(health, "smsFailoverConfigChecksum");
+  cJSON_AddNumberToObject(health, "primaryOutageSeconds",
+      primary_unavailable_since_us > 0 && esp_timer_get_time() >= primary_unavailable_since_us
+        ? (esp_timer_get_time() - primary_unavailable_since_us) / 1000000 : 0);
   runtime_power_read(health);
   char signature[80];
   cJSON *mains = cJSON_GetObjectItem(health, "mains"),
@@ -870,7 +888,8 @@ static void sync_offline_alarm_config(void) {
   }
   retry_at = esp_timer_get_time() + (complete ? 60000000 : 15000000);
   if (complete && bioems_alarm_config_ready()) {
-    if (bioems_alarm_engine_init(bioems_alarm_config_bundle()))
+    local_alarm_engine_ready = bioems_alarm_engine_init(bioems_alarm_config_bundle());
+    if (local_alarm_engine_ready)
       ESP_LOGI(TAG, "OFFLINE_ALARM_CONFIG_APPLIED: revision=%u", bioems_alarm_config_version());
     else
       ESP_LOGE(TAG, "OFFLINE_ALARM_STATE_NOT_PERSISTED: SMS failover disabled");
@@ -1295,7 +1314,9 @@ void app_main(void) {
   if (storage_ready && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
       nvs_get_text("device_id", initial_device_id, sizeof(initial_device_id))) {
     bioems_alarm_config_init(initial_site_uuid, initial_device_id);
-    if (bioems_alarm_config_ready() && !bioems_alarm_engine_init(bioems_alarm_config_bundle()))
+    local_alarm_engine_ready = bioems_alarm_config_ready() &&
+      bioems_alarm_engine_init(bioems_alarm_config_bundle());
+    if (bioems_alarm_config_ready() && !local_alarm_engine_ready)
       ESP_LOGE(TAG, "OFFLINE_ALARM_STATE_NOT_PERSISTED: SMS failover disabled");
   }
   if (!storage_ready)
