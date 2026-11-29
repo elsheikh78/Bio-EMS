@@ -20,7 +20,6 @@ describe("SMS failover policy", () => {
   it.each([
     event("ALARM_TRIGGERED", { severity: "CRITICAL" }),
     event("ALARM_TRIGGERED", { severity: "WARNING" }),
-    event("DEVICE_OFFLINE"),
   ])("never selects SMS while primary communication is available", (candidate) => {
     expect(evaluateSmsFailover(candidate, "AVAILABLE")).toEqual({
       eligible: false,
@@ -40,10 +39,10 @@ describe("SMS failover policy", () => {
     ).toEqual({ eligible: true, reason: "WARNING_ALARM_DURING_OUTAGE" });
   });
 
-  it("selects SMS for a Device offline transition during a primary outage", () => {
+  it("leaves Main DEVICE_OFFLINE notifications to the Platform notification path", () => {
     expect(evaluateSmsFailover(event("DEVICE_OFFLINE"), "UNAVAILABLE")).toEqual({
-      eligible: true,
-      reason: "DEVICE_OFFLINE_DURING_OUTAGE",
+      eligible: false,
+      reason: "EVENT_NOT_ELIGIBLE",
     });
   });
 
