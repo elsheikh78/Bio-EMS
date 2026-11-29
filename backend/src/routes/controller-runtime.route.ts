@@ -30,8 +30,11 @@ router.post(
     const envelope = relayEnvelopeSchema.parse(req.body);
     const row = sqlite
       .prepare(
-        `SELECT telemetry_token_hash AS key FROM device_platform_bindings
-    WHERE platform_binding_id=? AND status='ACTIVE'`
+        `SELECT b.telemetry_token_hash AS key,s.uuid AS site_uuid
+         FROM device_platform_bindings b
+         JOIN devices d ON d.device_id=b.device_identity
+         JOIN sites s ON s.id=d.site_id AND s.code=b.site_code
+         WHERE b.platform_binding_id=? AND b.status='ACTIVE'`
       )
       .get(envelope.binding) as { key: string } | undefined;
     if (!row?.key) return res.status(401).json({ code: "CONTROLLER_UNAUTHORIZED" });
@@ -67,6 +70,7 @@ router.post(
         {
           id: message.id,
           accepted,
+          siteUuid: row.site_uuid,
           ...new FeaturePolicyStore().get(envelope.binding),
           wifiConfig: new NetworkSettingsStore().credentials(envelope.binding),
           ...(offlineAlarmConfigChunk ? { offlineAlarmConfigChunk } : {}),
