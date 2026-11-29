@@ -53,7 +53,7 @@ static bool save_states(void) {
   cJSON_AddNumberToObject(root, "config_version", active_config_version);
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
-  const cJSON *device_id = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(bundle, "sensors"), 0), "device_id");
+  const cJSON *device_id = cJSON_GetObjectItemCaseSensitive(bundle, "device_id");
   if (cJSON_IsString(site_uuid)) cJSON_AddStringToObject(root, "site_uuid", site_uuid->valuestring);
   if (cJSON_IsString(device_id)) cJSON_AddStringToObject(root, "device_id", device_id->valuestring);
   cJSON *alarms = cJSON_AddArrayToObject(root, "active_alarms");
@@ -96,9 +96,7 @@ static bool restore_states(void) {
   const cJSON *alarms = root ? cJSON_GetObjectItemCaseSensitive(root, "active_alarms") : NULL;
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *current_site = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
-  const cJSON *sensors = cJSON_GetObjectItemCaseSensitive(bundle, "sensors");
-  const cJSON *first_sensor = cJSON_GetArrayItem(sensors, 0);
-  const cJSON *current_device = cJSON_GetObjectItemCaseSensitive(first_sensor, "device_id");
+  const cJSON *current_device = cJSON_GetObjectItemCaseSensitive(bundle, "device_id");
   bool valid = cJSON_IsNumber(version) && cJSON_IsArray(alarms);
   if (valid && (!cJSON_IsString(saved_site) || !cJSON_IsString(saved_device) ||
       !cJSON_IsString(current_site) || !cJSON_IsString(current_device))) {
