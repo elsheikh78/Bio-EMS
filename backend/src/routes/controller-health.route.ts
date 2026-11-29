@@ -20,6 +20,28 @@ router.get("/", requirePermission(PERMISSION.ALARM_READ), (_req, res) => {
       .all()
   );
 });
+router.get("/status", requirePermission(PERMISSION.ALARM_READ), (_req, res) => {
+  const rows = sqlite.prepare(
+    "SELECT b.platform_binding_id AS bindingId,b.device_identity AS device,b.site_code AS site," +
+    "h.health_json AS healthJson FROM device_platform_bindings b " +
+    "LEFT JOIN controller_health h ON h.binding_id=b.platform_binding_id " +
+    "WHERE b.status='ACTIVE' ORDER BY b.site_code,b.device_identity"
+  ).all() as Array<{bindingId:string;device:string;site:string;healthJson:string|null}>;
+  res.json(rows.map((row) => {
+    let health: Record<string, unknown> | null = null;
+    try { health = row.healthJson ? JSON.parse(row.healthJson) as Record<string, unknown> : null; }
+    catch { health = null; }
+    return {
+      bindingId: row.bindingId, device: row.device, site: row.site,
+      smsFailoverConfigReady: health?.smsFailoverConfigReady === true,
+      smsFailoverEnabled: health?.smsFailoverEnabled === true,
+      smsWorkerReady: health?.smsWorkerReady === true,
+      smsFailoverConfigVersion: typeof health?.smsFailoverConfigVersion === "number" ? health.smsFailoverConfigVersion : null,
+      primaryOutageSeconds: typeof health?.primaryOutageSeconds === "number" ? health.primaryOutageSeconds : 0,
+      reportedAt: typeof health?.timestamp === "string" ? health.timestamp : null,
+    };
+  }));
+});
 router.post("/:id/acknowledge", requirePermission(PERMISSION.ALARM_ACKNOWLEDGE), (req, res) => {
   const id = z.coerce.number().int().positive().parse(req.params.id);
   sqlite.transaction(() => {
