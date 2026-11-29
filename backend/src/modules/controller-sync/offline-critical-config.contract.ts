@@ -42,7 +42,7 @@ const sensorSchema = z
       sensor.warning_high < sensor.alarm_high,
     { message: "Warning high must be less than critical high" }
   );
-const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164 }).strict();
+const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164, eligible_severities: z.array(z.enum(["WARNING", "CRITICAL"])).min(1).max(2) }).strict();
 const stepSchema = z
   .object({
     position: z.number().int().positive(),
@@ -84,13 +84,13 @@ export const offlineCriticalConfigBundleSchema = z
       });
     if (
       steps.some(
-        (step, index) => index > 0 && step.delay_seconds <= steps[index - 1]!.delay_seconds
+        (step, index) => index > 0 && step.delay_seconds < steps[index - 1]!.delay_seconds
       )
     )
       context.addIssue({
         code: "custom",
         path: ["critical_escalation_steps"],
-        message: "Step delays must increase strictly",
+        message: "Step delays must be non-decreasing",
       });
     const knownTargets = new Set(targetIds);
     if (steps.some((step) => !knownTargets.has(step.recipient_uuid)))
