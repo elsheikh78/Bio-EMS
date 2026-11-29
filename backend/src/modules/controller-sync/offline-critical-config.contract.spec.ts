@@ -56,6 +56,12 @@ describe("offline-critical controller configuration contract", () => {
         sensors: [{ ...bundle.sensors[0], alarm_low: 9, alarm_high: 8 }],
       })
     ).toThrow();
+    expect(() =>
+      createConfigDeliveryEnvelope({
+        ...bundle,
+        sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567", eligible_severities: ["WARNING"] }],
+      })
+    ).toThrow();
   });
   it("allows Warning-only sensors and recipients without a Critical escalation schedule", () => {
     const warningOnly = {
