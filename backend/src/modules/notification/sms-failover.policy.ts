@@ -13,13 +13,6 @@ export function evaluateSmsFailover(
     return { eligible: false, reason: SMS_FAILOVER_REASONS.PRIMARY_AVAILABLE };
   }
 
-  if (event.eventType === "DEVICE_OFFLINE") {
-    return {
-      eligible: true,
-      reason: SMS_FAILOVER_REASONS.DEVICE_OFFLINE_DURING_OUTAGE,
-    };
-  }
-
   if (event.eventType === "ALARM_TRIGGERED") {
     if (event.payload.severity === "CRITICAL") {
       return {
