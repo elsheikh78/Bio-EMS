@@ -767,21 +767,23 @@ static void report_health(void) {
   else
     cJSON_AddNullToObject(health, "storageUsedPercent");
   cJSON_AddNumberToObject(health, "queued", offline_queue_count());
-  cJSON_AddBoolToObject(health, "smsFailoverConfigReady",
-      local_alarm_engine_ready && bioems_alarm_engine_ready());
+  bool sms_config_ready = local_alarm_engine_ready && bioems_alarm_config_ready();
+  bool sms_alarm_state_ready = bioems_alarm_engine_ready();
+  cJSON_AddBoolToObject(health, "smsFailoverConfigReady", sms_config_ready);
+  cJSON_AddBoolToObject(health, "smsFailoverAlarmStateReady", sms_alarm_state_ready);
   const cJSON *alarm_bundle = bioems_alarm_config_bundle();
   const cJSON *sms_policy = alarm_bundle ? cJSON_GetObjectItemCaseSensitive(alarm_bundle, "sms_failover") : NULL;
   cJSON_AddBoolToObject(health, "smsFailoverEnabled",
-      local_alarm_engine_ready && bioems_alarm_engine_ready() &&
+      sms_config_ready && sms_alarm_state_ready &&
       cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
   cJSON_AddBoolToObject(health, "smsWorkerReady", bioems_sms_worker_ready());
   cJSON_AddBoolToObject(health, "smsFailoverJournalReady", bioems_sms_journal_ready());
   cJSON_AddNumberToObject(health, "smsFailoverJournalRecords", bioems_sms_journal_count());
   cJSON_AddNumberToObject(health, "smsFailoverJournalCapacity", bioems_sms_journal_capacity());
   cJSON_AddNumberToObject(health, "smsFailoverConfigVersion",
-      local_alarm_engine_ready && bioems_alarm_engine_ready() ? bioems_alarm_config_version() : 0);
+      sms_config_ready ? bioems_alarm_config_version() : 0);
   const char *config_checksum = bioems_alarm_config_checksum();
-  if (local_alarm_engine_ready && bioems_alarm_engine_ready() && config_checksum && config_checksum[0])
+  if (sms_config_ready && config_checksum && config_checksum[0])
     cJSON_AddStringToObject(health, "smsFailoverConfigChecksum", config_checksum);
   else
     cJSON_AddNullToObject(health, "smsFailoverConfigChecksum");
