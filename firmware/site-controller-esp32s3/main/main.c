@@ -773,6 +773,9 @@ static void report_health(void) {
   cJSON_AddBoolToObject(health, "smsFailoverEnabled",
       local_alarm_engine_ready && cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
   cJSON_AddBoolToObject(health, "smsWorkerReady", bioems_sms_worker_ready());
+  cJSON_AddBoolToObject(health, "smsFailoverJournalReady", bioems_sms_journal_ready());
+  cJSON_AddNumberToObject(health, "smsFailoverJournalRecords", bioems_sms_journal_count());
+  cJSON_AddNumberToObject(health, "smsFailoverJournalCapacity", bioems_sms_journal_capacity());
   cJSON_AddNumberToObject(health, "smsFailoverConfigVersion",
       local_alarm_engine_ready ? bioems_alarm_config_version() : 0);
   const char *config_checksum = bioems_alarm_config_checksum();
