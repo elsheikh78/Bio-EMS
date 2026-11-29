@@ -42,16 +42,27 @@ export class LocalEmergencySmsService {
       (Date.parse(observedAt) - Date.parse(this.primaryUnavailableSince)) / 1_000;
     if (outageSeconds < bundle.sms_failover.primary_unavailable_after_seconds)
       return [{ status: "NOT_ELIGIBLE", reason: "OUTAGE_DELAY_PENDING" }];
-    if (evaluation.phase !== "ACTIVE" || !evaluation.condition.startsWith("CRITICAL"))
-      return [{ status: "NOT_ELIGIBLE", reason: "CRITICAL_ALARM_NOT_ACTIVE" }];
+
+    const severity = evaluation.condition.startsWith("CRITICAL")
+      ? "CRITICAL"
+      : evaluation.condition.startsWith("WARNING")
+        ? "WARNING"
+        : null;
+    if (evaluation.phase !== "ACTIVE" || !severity)
+      return [{ status: "NOT_ELIGIBLE", reason: "ACTIVE_WARNING_OR_CRITICAL_ALARM_REQUIRED" }];
     if (!evaluation.activated_at)
-      return [{ status: "NOT_ELIGIBLE", reason: "CRITICAL_ALARM_NOT_ACTIVE" }];
+      return [{ status: "NOT_ELIGIBLE", reason: "ACTIVE_WARNING_OR_CRITICAL_ALARM_REQUIRED" }];
 
     const activeSeconds = (Date.parse(observedAt) - Date.parse(evaluation.activated_at)) / 1_000;
     const targets = new Map(bundle.sms_targets.map((target) => [target.recipient_uuid, target]));
-    const dueSteps = bundle.critical_escalation_steps.filter(
-      (step) => activeSeconds >= step.delay_seconds
-    );
+    const dueSteps =
+      severity === "CRITICAL"
+        ? bundle.critical_escalation_steps.filter((step) => activeSeconds >= step.delay_seconds)
+        : bundle.sms_targets.map((target) => ({
+            position: 0,
+            delay_seconds: 0,
+            recipient_uuid: target.recipient_uuid,
+          }));
     const results: LocalSmsResult[] = [];
 
     for (const step of dueSteps) {
@@ -69,7 +80,7 @@ export class LocalEmergencySmsService {
         });
         continue;
       }
-      const message = `BIO-EMS CRITICAL ${evaluation.condition} Sensor ${evaluation.sensor_uuid} at ${evaluation.sampled_at}`;
+      const message = `BIO-EMS ${severity} ${evaluation.condition} Sensor ${evaluation.sensor_uuid} at ${evaluation.sampled_at}`;
       try {
         await this.gateway.send({ recipient: target.sms_address, message, idempotencyKey });
         this.sentKeys.add(idempotencyKey);
