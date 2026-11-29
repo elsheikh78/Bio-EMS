@@ -18,6 +18,7 @@ typedef struct {
 } bioems_alarm_event_t;
 
 bool bioems_alarm_engine_init(const cJSON *bundle);
+void bioems_alarm_engine_clear(void);
 bool bioems_alarm_engine_evaluate(unsigned channel, double value_celsius,
                                   int64_t monotonic_us, int64_t utc_epoch, bioems_alarm_event_t *event);
 unsigned bioems_alarm_engine_collect_active(int64_t monotonic_us,
