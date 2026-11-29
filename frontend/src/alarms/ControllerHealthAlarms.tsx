@@ -19,6 +19,9 @@ type SmsFailoverStatus = {
   smsFailoverConfigReady: boolean;
   smsFailoverEnabled: boolean;
   smsWorkerReady: boolean;
+  smsFailoverJournalReady: boolean;
+  smsFailoverJournalRecords: number;
+  smsFailoverJournalCapacity: number;
   smsFailoverConfigVersion: number | null;
   primaryOutageSeconds: number;
   reportedAt: string | null;
@@ -61,6 +64,7 @@ export function ControllerHealthAlarms({
             {language === "ar" ? "الإعداد مطبق" : "Config applied"}: {item.smsFailoverConfigReady ? "YES" : "NO"}; 
             {language === "ar" ? "التفعيل" : "Enabled"}: {item.smsFailoverEnabled ? "YES" : "NO"}; 
             SIM800L: {item.smsWorkerReady ? "READY" : "NOT READY"}; 
+            {language === "ar" ? "السجل" : "Journal"}: {item.smsFailoverJournalReady ? item.smsFailoverJournalRecords + "/" + item.smsFailoverJournalCapacity : "NOT READY"}; 
             {language === "ar" ? "الإصدار" : "Revision"}: {item.smsFailoverConfigVersion ?? "—"}
             {item.primaryOutageSeconds > 0 ? "; " + (language === "ar" ? "انقطاع" : "Outage") + ": " + item.primaryOutageSeconds + "s" : ""}
           </Alert>
