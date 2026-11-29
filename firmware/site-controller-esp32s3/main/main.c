@@ -1007,7 +1007,7 @@ static void sim_poll_task(void *argument) {
           if (bioems_alarm_engine_evaluate(channel, (double)sample.tenths_celsius[probe] / 10.0,
                                            esp_timer_get_time(),
                                            atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
-                                           &alarm_event) &&
+                                           &alarm_event) && alarm_event.recovered &&
               cycle_alarm_count < sizeof(cycle_alarm_events) / sizeof(cycle_alarm_events[0]))
             cycle_alarm_events[cycle_alarm_count++] = alarm_event;
           int written = snprintf(readings + used, sizeof(readings) - used,
@@ -1023,6 +1023,12 @@ static void sim_poll_task(void *argument) {
         deliver_or_store(readings);
     }
     replay_samples();
+    bioems_alarm_event_t active_alarm_events[16];
+    unsigned active_alarm_count = bioems_alarm_engine_collect_active(
+        esp_timer_get_time(), active_alarm_events,
+        sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
+    for (unsigned i = 0; i < active_alarm_count; i++)
+      process_local_alarm_sms(&active_alarm_events[i]);
     for (unsigned i = 0; i < cycle_alarm_count; i++)
       process_local_alarm_sms(&cycle_alarm_events[i]);
     if (runtime_policy.wifi && wifi_events &&
