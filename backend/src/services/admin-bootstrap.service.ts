@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { UserRepository } from "../repositories/user.repository";
 import { hashPassword } from "./password.service";
@@ -89,8 +90,8 @@ export async function bootstrapAdmin(
 
       const siteId = Number(
         dependencies.database
-          .prepare(`INSERT INTO sites (code,name,location,active) VALUES (?,?,?,1)`)
-          .run(siteCode, siteName, siteLocation).lastInsertRowid
+          .prepare(`INSERT INTO sites (uuid,code,name,location,active) VALUES (?,?,?, ?,1)`)
+          .run(randomUUID(), siteCode, siteName, siteLocation).lastInsertRowid
       );
 
       dependencies.database
