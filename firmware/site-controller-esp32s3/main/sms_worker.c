@@ -4,9 +4,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "esp_log.h"
 #include <string.h>
 #include <stdatomic.h>
 
+#define TAG "bioems_sms"
 #define SMS_QUEUE_DEPTH 20
 #define SMS_PHONE_SIZE 20
 #define SMS_MESSAGE_SIZE 161
@@ -44,6 +46,12 @@ static void sms_task(void *argument) {
       result == BIOEMS_GSM_SUBMISSION_UNKNOWN ? BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN :
       BIOEMS_SMS_JOURNAL_NOT_SUBMITTED;
     bioems_sms_journal_finish(job.key, status);
+    if (status == BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED)
+      ESP_LOGI(TAG, "MODEM_ACCEPTED key=%.16s recipient=%.8s", job.key, job.recipient_uuid);
+    else if (status == BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN)
+      ESP_LOGW(TAG, "SUBMISSION_UNKNOWN key=%.16s; automatic retry suppressed", job.key);
+    else
+      ESP_LOGW(TAG, "NOT_SUBMITTED key=%.16s; bounded retry may occur", job.key);
     memset(&job, 0, sizeof(job));
   }
 }
