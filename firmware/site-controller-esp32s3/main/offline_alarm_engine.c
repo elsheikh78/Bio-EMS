@@ -54,7 +54,7 @@ static void make_event_id(char output[33]) {
 }
 static bool save_states(void) {
   cJSON *root = cJSON_CreateObject();
-  if (!root) return false;
+  if (!root) { state_storage_ready = false; return false; }
   cJSON_AddNumberToObject(root, "config_version", active_config_version);
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
@@ -62,12 +62,12 @@ static bool save_states(void) {
   if (cJSON_IsString(site_uuid)) cJSON_AddStringToObject(root, "site_uuid", site_uuid->valuestring);
   if (cJSON_IsString(device_id)) cJSON_AddStringToObject(root, "device_id", device_id->valuestring);
   cJSON *alarms = cJSON_AddArrayToObject(root, "active_alarms");
-  if (!alarms) { cJSON_Delete(root); return false; }
+  if (!alarms) { cJSON_Delete(root); state_storage_ready = false; return false; }
   for (unsigned channel = 1; channel <= ALARM_CHANNELS; channel++) {
     const alarm_state_t *state = &states[channel];
     if (!state->active) continue;
     cJSON *item = cJSON_CreateObject();
-    if (!item) { cJSON_Delete(root); return false; }
+    if (!item) { cJSON_Delete(root); state_storage_ready = false; return false; }
     cJSON_AddNumberToObject(item, "channel", channel);
     cJSON_AddStringToObject(item, "condition", state->condition);
     cJSON_AddStringToObject(item, "sensor_uuid", state->sensor_uuid);
