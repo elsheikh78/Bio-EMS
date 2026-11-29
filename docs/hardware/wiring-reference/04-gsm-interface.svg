@@ -81,5 +81,5 @@
 <text x="40" y="841" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">External GSM antenna only through verified RF path; do not also fit the spring antenna blindly.</text>
 <text x="40" y="871" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">RST/DTR/RING/audio left unconnected for awake bench profile. Verify actual breakout power-on circuit.</text>
 <text x="40" y="901" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">Commands: gsmdiag; gsmtest +international-number. One REAL SMS; acceptance is not delivery.</text>
-<text x="40" y="931" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">No automatic SMS alarms or GPRS fallback implemented. Do not treat this as a commissioned alarm system.</text>
+<text x="40" y="931" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">SMS failover candidate: HQT-5 + real hardware qualification required before commissioning.</text>
 </svg>
