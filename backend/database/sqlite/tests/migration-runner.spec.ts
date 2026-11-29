@@ -19,10 +19,11 @@ import { migration015 } from "../migrations/015_create_notification_deliveries";
 import { migration016 } from "../migrations/016_add_notification_attempt_phases";
 import { migration038 } from "../migrations/038_device_communication_state";
 import { migration039 } from "../migrations/039_site_uuid";
+import { migration040 } from "../migrations/040_offline_alarm_config_revisions";
 
 const ALL_MIGRATION_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
-  28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+  28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
 ];
 
 function getUserSchema(database: Database.Database) {
@@ -117,7 +118,7 @@ describe("SQLite migrations", () => {
       database.prepare("PRAGMA table_info(sensors)").all() as Array<{ name: string }>
     ).filter((column) => ["warning_low", "warning_high"].includes(column.name));
 
-    expect(historyCount.count).toBe(39);
+    expect(historyCount.count).toBe(40);
     expect(warningColumns).toHaveLength(2);
   });
 
@@ -134,6 +135,13 @@ describe("SQLite migrations", () => {
     migration039.up(database);
     const columns = database.prepare("PRAGMA table_info(sites)").all() as Array<{name:string}>;
     expect(columns.map((column) => column.name)).toContain("uuid");
+  });
+
+  it("creates immutable offline alarm config revision storage", () => {
+    migration040.up(database);
+    expect(database.prepare("PRAGMA table_info(offline_alarm_config_revisions)").all()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "bundle_json" }), expect.objectContaining({ name: "checksum_sha256" })])
+    );
   });
 
   it("is idempotent when migration 003 executes directly more than once", () => {
