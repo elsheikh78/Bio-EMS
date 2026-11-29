@@ -21,6 +21,7 @@ const envelope = createConfigDeliveryEnvelope({
   contract_version: 1,
   config_version: 4,
   site_uuid: siteUuid,
+  device_id: "ZC-FW-001",
   issued_at: "2026-08-31T16:00:00Z",
   sensors: [
     {
@@ -42,8 +43,10 @@ function input() {
   return {
     controller_id: "CTRL-001",
     site_uuid: siteUuid,
+  device_id: "ZC-FW-001",
     effective_config: {
       site_uuid: siteUuid,
+  device_id: "ZC-FW-001",
       config_version: envelope.bundle.config_version,
       checksum_sha256: envelope.checksum_sha256,
     },
