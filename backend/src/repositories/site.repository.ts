@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { sqlite } from "../../database/sqlite/client";
 
 export interface Site {
   id?: number;
+
+  uuid?: string;
 
   code: string;
 
@@ -21,16 +24,18 @@ export class SiteRepository {
     const stmt = sqlite.prepare(`
             INSERT INTO sites
             (
+                uuid,
                 code,
                 name,
                 location,
                 timezone,
                 active
             )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
         `);
 
     const result = stmt.run(
+      site.uuid ?? randomUUID(),
       site.code,
       site.name,
       site.location ?? null,
