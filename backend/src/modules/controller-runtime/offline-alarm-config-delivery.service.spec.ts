@@ -113,6 +113,17 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     expect(bundle.critical_escalation_steps).toEqual([]);
   });
 
+  it("does not route Critical escalation to recipients configured for Warning only", () => {
+    db = database();
+    db.prepare("UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1").run();
+    const service = new OfflineAlarmConfigDeliveryService(db);
+    const chunk = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
+    const bundle = JSON.parse(chunk.data);
+    expect(bundle.sms_failover.enabled).toBe(true);
+    expect(bundle.sms_targets[0].eligible_severities).toEqual(["WARNING"]);
+    expect(bundle.critical_escalation_steps).toEqual([]);
+  });
+
   it("sends a disabled bundle when the Site or controller is inactive", () => {
     db = database();
     const service = new OfflineAlarmConfigDeliveryService(db);
