@@ -59,14 +59,18 @@ describe("OfflineAlarmConfigDeliveryService", () => {
   it("builds a versioned config from live Site sensors, recipients and escalation policy", () => {
     db = database();
     const service = new OfflineAlarmConfigDeliveryService(db, 200);
+    const chunks: string[] = [];
+    let offset = 0;
+    let chunk = service.getChunk("11111111-1111-4111-8111-111111111111", offset, new Date("2026-11-29T12:00:00Z"));
+    expect(chunk).toMatchObject({ available: true, config_version: 1, offset: 0, done: false });
+    while (true) {
+      chunks.push(chunk.data);
+      offset += Buffer.byteLength(chunk.data, "utf8");
+      if (chunk.done) break;
+      chunk = service.getChunk("11111111-1111-4111-8111-111111111111", offset, new Date("2026-11-29T12:00:01Z"));
+    }
     const first = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:00:00Z"));
-    expect(first).toMatchObject({ available: true, config_version: 1, offset: 0, done: false });
-    const second = service.getChunk(
-      "11111111-1111-4111-8111-111111111111",
-      first.data.length,
-      new Date("2026-11-29T12:00:01Z")
-    );
-    const json = first.data + second.data;
+    const json = chunks.join("");
     const bundle = JSON.parse(json);
     expect(createConfigDeliveryEnvelope(bundle).checksum_sha256).toBe(first.checksum_sha256);
     expect(bundle.sms_failover.enabled).toBe(true);
