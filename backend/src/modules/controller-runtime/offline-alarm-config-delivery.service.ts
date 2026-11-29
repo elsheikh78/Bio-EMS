@@ -8,6 +8,9 @@ interface BindingSiteRow {
   site_code: string;
   site_id: number;
   site_uuid: string;
+  site_active: number;
+  device_status: string;
+  device_activated: number;
 }
 
 interface SensorRow {
@@ -77,15 +80,18 @@ export class OfflineAlarmConfigDeliveryService {
     now: Date
   ): { configVersion: number; checksum: string; bundleJson: string } | null {
     const binding = this.db.prepare(`
-      SELECT b.device_identity,b.site_code,d.site_id,s.uuid AS site_uuid
+      SELECT b.device_identity,b.site_code,d.site_id,s.uuid AS site_uuid,
+        s.active AS site_active,d.status AS device_status,d.activated AS device_activated
       FROM device_platform_bindings b
       JOIN devices d ON d.device_id=b.device_identity
       JOIN sites s ON s.id=d.site_id AND s.code=b.site_code
-      WHERE b.platform_binding_id=? AND b.status='ACTIVE' AND s.active=1
+      WHERE b.platform_binding_id=? AND b.status='ACTIVE'
     `).get(bindingId) as BindingSiteRow | undefined;
     if (!binding?.site_uuid) return null;
 
-    const sensors = this.db.prepare(`
+    const siteOperational = binding.site_active === 1 &&
+      binding.device_status === "active" && binding.device_activated === 1;
+    const rawSensors = siteOperational ? this.db.prepare(`
       SELECT sensors.uuid AS sensor_uuid,devices.device_id AS device_id,sensors.channel,
         sensors.warning_low,sensors.alarm_low,sensors.warning_high,sensors.alarm_high,
         sensors.warning_delay_seconds,sensors.critical_delay_seconds
@@ -94,26 +100,35 @@ export class OfflineAlarmConfigDeliveryService {
         AND sensors.enabled=1 AND sensors.channel BETWEEN 1 AND 16
         AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL)
       ORDER BY sensors.channel
-    `).all(binding.device_identity, binding.site_id) as SensorRow[];
-    if (sensors.length > 16) return null;
+    `).all(binding.device_identity, binding.site_id) as SensorRow[] : [];
+    const sensors = rawSensors.length <= 16 ? rawSensors : [];
 
-    const recipients = this.db.prepare(`
+    const recipients = siteOperational && sensors.length > 0 ? this.db.prepare(`
       SELECT r.uuid AS recipient_uuid,e.address AS sms_address,
         e.eligible_severities_json
       FROM notification_recipients r
       JOIN notification_recipient_endpoints e ON e.recipient_id=r.id
       WHERE r.site_id=? AND r.status='active' AND e.channel='SMS'
       ORDER BY r.id
-    `).all(binding.site_id) as RecipientRow[];
-    if (recipients.length > 20) throw new RangeError("More than 20 active SMS recipients; reduce the configured recipient set");
-    const smsTargets = sensors.length === 0 ? [] : recipients.map((recipient) => ({
-      recipient_uuid: recipient.recipient_uuid,
-      sms_address: recipient.sms_address,
-      eligible_severities: JSON.parse(recipient.eligible_severities_json) as Array<"WARNING" | "CRITICAL">,
-    })).filter((target) => target.eligible_severities.length > 0);
+    `).all(binding.site_id) as RecipientRow[] : [];
+    const recipientsWithinLimit = recipients.length <= 20;
+    const smsTargets = !recipientsWithinLimit ? [] : recipients.map((recipient) => {
+      let eligible: unknown;
+      try { eligible = JSON.parse(recipient.eligible_severities_json); } catch { eligible = []; }
+      const eligibleSeverities = Array.isArray(eligible)
+        ? [...new Set(eligible.filter((value): value is "WARNING" | "CRITICAL" =>
+            value === "WARNING" || value === "CRITICAL"))]
+        : [];
+      return {
+        recipient_uuid: recipient.recipient_uuid,
+        sms_address: recipient.sms_address,
+        eligible_severities: eligibleSeverities,
+      };
+    }).filter((target) => /^\\+[1-9]\\d{7,14}$/.test(target.sms_address) &&
+      target.eligible_severities.length > 0);
 
     const targetIds = new Set(smsTargets.map((target) => target.recipient_uuid));
-    const rawSteps = this.db.prepare(`
+    const rawSteps = recipientsWithinLimit && sensors.length > 0 ? this.db.prepare(`
       SELECT p.id AS policy_id,st.position,st.delay_seconds,r.uuid AS recipient_uuid
       FROM escalation_policies p
       JOIN escalation_policy_steps st ON st.policy_id=p.id
@@ -125,7 +140,7 @@ export class OfflineAlarmConfigDeliveryService {
         AND EXISTS (SELECT 1 FROM json_each(st.channels_json) WHERE value='SMS')
         AND EXISTS (SELECT 1 FROM json_each(e.eligible_severities_json) WHERE value='CRITICAL')
       ORDER BY st.delay_seconds,p.id,st.position,r.id
-    `).all(binding.site_id) as CriticalStepRow[];
+    `).all(binding.site_id) as CriticalStepRow[] : [];
     const uniqueSteps = new Map<string, CriticalStepRow>();
     for (const step of rawSteps) {
       if (!targetIds.has(step.recipient_uuid)) continue;
@@ -136,10 +151,8 @@ export class OfflineAlarmConfigDeliveryService {
         left.policy_id - right.policy_id || left.position - right.position ||
         left.recipient_uuid.localeCompare(right.recipient_uuid)
     );
-    if (orderedSteps.length > 20)
-      throw new RangeError("More than 20 distinct critical SMS escalation targets; simplify the escalation policy");
-
-    const criticalSteps = sensors.length === 0 ? [] : orderedSteps.map((step, index) => ({
+    const criticalSteps = sensors.length === 0 || orderedSteps.length > 20
+      ? [] : orderedSteps.map((step, index) => ({
       position: index + 1,
       delay_seconds: step.delay_seconds,
       recipient_uuid: step.recipient_uuid,
@@ -163,7 +176,7 @@ export class OfflineAlarmConfigDeliveryService {
         critical_delay_seconds: sensor.critical_delay_seconds,
       })),
       sms_failover: {
-        enabled: smsTargets.length > 0 && criticalSteps.length > 0,
+        enabled: sensors.length > 0 && smsTargets.length > 0 && criticalSteps.length > 0,
         primary_unavailable_after_seconds: 300,
       },
       sms_targets: smsTargets,
