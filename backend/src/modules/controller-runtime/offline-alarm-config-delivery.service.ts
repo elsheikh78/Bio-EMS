@@ -98,7 +98,8 @@ export class OfflineAlarmConfigDeliveryService {
       FROM sensors JOIN devices ON devices.id=sensors.device_id
       WHERE devices.device_id=? AND devices.site_id=?
         AND sensors.enabled=1 AND sensors.channel BETWEEN 1 AND 16
-        AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL)
+        AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL OR
+             sensors.warning_low IS NOT NULL OR sensors.warning_high IS NOT NULL)
       ORDER BY sensors.channel
     `).all(binding.device_identity, binding.site_id) as SensorRow[] : [];
     const sensors = rawSensors.length <= 16 ? rawSensors : [];
@@ -176,7 +177,11 @@ export class OfflineAlarmConfigDeliveryService {
         critical_delay_seconds: sensor.critical_delay_seconds,
       })),
       sms_failover: {
-        enabled: sensors.length > 0 && smsTargets.length > 0 && criticalSteps.length > 0,
+        enabled: sensors.length > 0 && (
+          (sensors.some((sensor) => sensor.warning_low != null || sensor.warning_high != null) &&
+            smsTargets.some((target) => target.eligible_severities.includes("WARNING"))) ||
+          criticalSteps.length > 0
+        ),
         primary_unavailable_after_seconds: 300,
       },
       sms_targets: smsTargets,
