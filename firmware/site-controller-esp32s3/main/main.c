@@ -946,15 +946,21 @@ static void enqueue_alarm_sms_target(const bioems_alarm_event_t *event, const cJ
         status != BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED) return;
     if (!sms_idempotency_key(event->event_id, 0, uuid->valuestring, true, key)) return;
   }
+  char timestamp[24] = "TIME-UNKNOWN";
+  time_t event_time = recovery ? time(NULL) : (time_t)event->activated_at_epoch;
+  if (atomic_load(&clock_trusted) && event_time > 0) {
+    struct tm utc;
+    if (gmtime_r(&event_time, &utc)) strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%MZ", &utc);
+  }
   char message[161];
   if (recovery)
-    snprintf(message, sizeof(message), "BIO-EMS RECOVERY CH%u %.1fC EVT%.8s",
-             event->channel, event->value_celsius, event->event_id);
+    snprintf(message, sizeof(message), "BIO-EMS RECOVERY CH%u %.1fC %s EVT%.8s",
+             event->channel, event->value_celsius, timestamp, event->event_id);
   else
-    snprintf(message, sizeof(message), "BIO-EMS %s %s CH%u %.1fC EVT%.8s",
-             event->severity, event->condition, event->channel,
-             event->value_celsius, event->event_id);
-  bioems_sms_worker_enqueue(key, uuid->valuestring, phone->valuestring, message);
+    snprintf(message, sizeof(message), "BIO-EMS %s CH%u %.1fC %s EVT%.8s",
+             event->severity, event->channel, event->value_celsius, timestamp, event->event_id);
+  if (!bioems_sms_worker_enqueue(key, uuid->valuestring, phone->valuestring, message))
+    ESP_LOGW(TAG, "SMS_FAILOVER_NOT_QUEUED: event=%.8s recipient=%.8s", event->event_id, uuid->valuestring);
 }
 
 static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
