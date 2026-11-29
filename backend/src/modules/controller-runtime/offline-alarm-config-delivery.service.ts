@@ -89,13 +89,14 @@ export class OfflineAlarmConfigDeliveryService {
     if (!binding?.site_uuid) return null;
 
     const sensors = this.db.prepare(`
-      SELECT uuid AS sensor_uuid,device_id,channel,warning_low,alarm_low,warning_high,alarm_high,
-        warning_delay_seconds,critical_delay_seconds
-      FROM sensors
-      WHERE device_id=(SELECT id FROM devices WHERE device_id=? AND site_id=?)
-        AND enabled=1 AND channel BETWEEN 1 AND 16
-        AND (alarm_low IS NOT NULL OR alarm_high IS NOT NULL)
-      ORDER BY channel
+      SELECT sensors.uuid AS sensor_uuid,devices.device_id AS device_id,sensors.channel,
+        sensors.warning_low,sensors.alarm_low,sensors.warning_high,sensors.alarm_high,
+        sensors.warning_delay_seconds,sensors.critical_delay_seconds
+      FROM sensors JOIN devices ON devices.id=sensors.device_id
+      WHERE devices.device_id=? AND devices.site_id=?
+        AND sensors.enabled=1 AND sensors.channel BETWEEN 1 AND 16
+        AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL)
+      ORDER BY sensors.channel
     `).all(binding.device_identity, binding.site_id) as SensorRow[];
     if (sensors.length === 0 || sensors.length > 16) return null;
 
