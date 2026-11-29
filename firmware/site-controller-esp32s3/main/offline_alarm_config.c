@@ -24,6 +24,7 @@ static FILE *part_file;
 static size_t part_offset, part_total;
 static unsigned part_version;
 static char part_checksum[65];
+static bool initialized;
 
 static bool string_value(const cJSON *object, const char *key, const char **value) {
   const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
@@ -165,9 +166,28 @@ static bool load_active(void) {
 bool bioems_alarm_config_init(const char *site_uuid, const char *device_id) {
   if (!site_uuid || strlen(site_uuid) != 36 || !device_id || !device_id[0] ||
       strlen(device_id) >= sizeof(expected_device_id)) return false;
+  if (initialized && !strcmp(expected_site_uuid, site_uuid) &&
+      !strcmp(expected_device_id, device_id)) return active_bundle != NULL;
+  cJSON_Delete(active_bundle);
+  active_bundle = NULL;
+  active_version = 0;
+  active_checksum[0] = 0;
   strlcpy(expected_site_uuid, site_uuid, sizeof(expected_site_uuid));
   strlcpy(expected_device_id, device_id, sizeof(expected_device_id));
+  initialized = true;
   return load_active();
+}
+void bioems_alarm_config_clear(void) {
+  bioems_alarm_config_reset_transfer();
+  unlink(CONFIG_PATH);
+  unlink(CONFIG_NEW_PATH);
+  cJSON_Delete(active_bundle);
+  active_bundle = NULL;
+  active_version = 0;
+  active_checksum[0] = 0;
+  expected_site_uuid[0] = 0;
+  expected_device_id[0] = 0;
+  initialized = false;
 }
 void bioems_alarm_config_reset_transfer(void) {
   if (part_file) fclose(part_file);
@@ -209,13 +229,14 @@ bioems_config_chunk_result_t bioems_alarm_config_accept_chunk(const cJSON *chunk
   }
   part_offset += strlen(data);
   if (!cJSON_IsTrue(done)) return BIOEMS_CONFIG_CHUNK_MORE;
-  if (part_offset != part_total || fflush(part_file) != 0 || fsync(fileno(part_file)) != 0 ||
-      fclose(part_file) != 0) {
-    part_file = NULL;
+  bool part_ok = part_offset == part_total && fflush(part_file) == 0 &&
+      fsync(fileno(part_file)) == 0;
+  if (fclose(part_file) != 0) part_ok = false;
+  part_file = NULL;
+  if (!part_ok) {
     bioems_alarm_config_reset_transfer();
     return BIOEMS_CONFIG_CHUNK_REJECTED;
   }
-  part_file = NULL;
   FILE *file = fopen(CONFIG_PART_PATH, "rb");
   char *bundle_json = malloc(part_total + 1);
   if (!file || !bundle_json) {
@@ -242,10 +263,12 @@ bioems_config_chunk_result_t bioems_alarm_config_accept_chunk(const cJSON *chunk
     cJSON_AddStringToObject(wrapper, "bundle_json", bundle_json);
     char *serialized = cJSON_PrintUnformatted(wrapper);
     FILE *out = serialized ? fopen(CONFIG_NEW_PATH, "wb") : NULL;
-    valid = out && fwrite(serialized, 1, strlen(serialized), out) == strlen(serialized) &&
-      fflush(out) == 0 && fsync(fileno(out)) == 0 && fclose(out) == 0 &&
-      rename(CONFIG_NEW_PATH, CONFIG_PATH) == 0;
-    if (out && !valid) fclose(out);
+    if (out) {
+      valid = fwrite(serialized, 1, strlen(serialized), out) == strlen(serialized) &&
+        fflush(out) == 0 && fsync(fileno(out)) == 0;
+      if (fclose(out) != 0) valid = false;
+      if (valid) valid = rename(CONFIG_NEW_PATH, CONFIG_PATH) == 0;
+    } else valid = false;
     free(serialized);
     cJSON_Delete(wrapper);
   }
