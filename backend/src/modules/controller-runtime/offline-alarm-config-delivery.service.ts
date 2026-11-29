@@ -148,6 +148,7 @@ export class OfflineAlarmConfigDeliveryService {
     const base = {
       contract_version: 1 as const,
       site_uuid: binding.site_uuid,
+      device_id: binding.device_identity,
       issued_at: now.toISOString(),
       sensors: sensors.map((sensor) => ({
         sensor_uuid: sensor.sensor_uuid,
