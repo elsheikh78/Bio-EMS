@@ -8,16 +8,17 @@ export const migration040 = {
       CREATE TABLE IF NOT EXISTS offline_alarm_config_revisions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE RESTRICT,
+        device_identity TEXT NOT NULL,
         config_version INTEGER NOT NULL CHECK(config_version > 0),
         content_hash TEXT NOT NULL CHECK(length(content_hash)=64),
         checksum_sha256 TEXT NOT NULL CHECK(length(checksum_sha256)=64),
         bundle_json TEXT NOT NULL CHECK(json_valid(bundle_json)),
         created_at TEXT NOT NULL,
-        UNIQUE(site_id, config_version),
-        UNIQUE(site_id, content_hash)
+        UNIQUE(device_identity, config_version)
       );
       CREATE TABLE IF NOT EXISTS offline_alarm_config_current (
-        site_id INTEGER PRIMARY KEY REFERENCES sites(id) ON DELETE RESTRICT,
+        device_identity TEXT PRIMARY KEY,
+        site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE RESTRICT,
         revision_id INTEGER NOT NULL UNIQUE REFERENCES offline_alarm_config_revisions(id) ON DELETE RESTRICT,
         updated_at TEXT NOT NULL
       );
