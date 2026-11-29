@@ -66,7 +66,7 @@ export function ControllerHealthAlarms({
             <strong>{item.site}/{item.device}</strong> — 
             {language === "ar" ? "الإعداد مطبق" : "Config applied"}: {item.smsFailoverConfigReady ? "YES" : "NO"}; 
             {language === "ar" ? "التفعيل" : "Enabled"}: {item.smsFailoverEnabled ? "YES" : "NO"}; 
-            SIM800L: {item.smsWorkerReady ? "READY" : "NOT READY"}; 
+            SMS worker: {item.smsWorkerReady ? "READY" : "NOT READY"}; 
             {language === "ar" ? "السجل" : "Journal"}: {item.smsFailoverJournalReady ? item.smsFailoverJournalRecords + "/" + item.smsFailoverJournalCapacity : "NOT READY"}; 
             {language === "ar" ? "الإصدار" : "Revision"}: {item.smsFailoverConfigVersion ?? "—"}
             {item.primaryOutageSeconds > 0 ? "; " + (language === "ar" ? "انقطاع" : "Outage") + ": " + item.primaryOutageSeconds + "s" : ""}
