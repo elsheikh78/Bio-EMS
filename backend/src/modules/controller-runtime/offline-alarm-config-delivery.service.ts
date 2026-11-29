@@ -205,8 +205,8 @@ export class OfflineAlarmConfigDeliveryService {
         SELECT r.config_version,r.content_hash,r.checksum_sha256,r.bundle_json
         FROM offline_alarm_config_current c
         JOIN offline_alarm_config_revisions r ON r.id=c.revision_id
-        WHERE c.site_id=?
-      `).get(binding.site_id) as
+        WHERE c.device_identity=?
+      `).get(binding.device_identity) as
         | { config_version: number; content_hash: string; checksum_sha256: string; bundle_json: string }
         | undefined;
       if (current?.content_hash === contentHash) {
@@ -221,14 +221,15 @@ export class OfflineAlarmConfigDeliveryService {
       const bundleJson = JSON.stringify(envelope.bundle);
       const inserted = this.db.prepare(`
         INSERT INTO offline_alarm_config_revisions
-          (site_id,config_version,content_hash,checksum_sha256,bundle_json,created_at)
-        VALUES(?,?,?,?,?,?)
-      `).run(binding.site_id, configVersion, contentHash, envelope.checksum_sha256, bundleJson, now.toISOString());
+          (site_id,device_identity,config_version,content_hash,checksum_sha256,bundle_json,created_at)
+        VALUES(?,?,?,?,?,?,?)
+      `).run(binding.site_id, binding.device_identity, configVersion, contentHash, envelope.checksum_sha256, bundleJson, now.toISOString());
       this.db.prepare(`
-        INSERT INTO offline_alarm_config_current(site_id,revision_id,updated_at)
-        VALUES(?,?,?)
-        ON CONFLICT(site_id) DO UPDATE SET revision_id=excluded.revision_id,updated_at=excluded.updated_at
-      `).run(binding.site_id, Number(inserted.lastInsertRowid), now.toISOString());
+        INSERT INTO offline_alarm_config_current(device_identity,site_id,revision_id,updated_at)
+        VALUES(?,?,?,?)
+        ON CONFLICT(device_identity) DO UPDATE SET
+          site_id=excluded.site_id,revision_id=excluded.revision_id,updated_at=excluded.updated_at
+      `).run(binding.device_identity, binding.site_id, Number(inserted.lastInsertRowid), now.toISOString());
       return { configVersion, checksum: envelope.checksum_sha256, bundleJson };
     })();
   }
