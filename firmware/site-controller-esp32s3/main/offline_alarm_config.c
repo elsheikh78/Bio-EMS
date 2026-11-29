@@ -80,7 +80,13 @@ static bool validate_bundle(const cJSON *bundle) {
         channels[channel] || !cJSON_IsTrue(enabled) ||
         (!cJSON_IsNumber(low) && !cJSON_IsNull(low)) ||
         (!cJSON_IsNumber(high) && !cJSON_IsNull(high)) ||
-        (cJSON_IsNull(low) && cJSON_IsNull(high)) ||
+        (!cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low")) &&
+         !cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low"))) ||
+        (!cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high")) &&
+         !cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high"))) ||
+        (cJSON_IsNull(low) && cJSON_IsNull(high) &&
+         cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low")) &&
+         cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high"))) ||
         !number_value(sensor, "critical_delay_seconds", &critical_delay) || critical_delay > 86400)
       return false;
     channels[channel] = true;
@@ -89,6 +95,7 @@ static bool validate_bundle(const cJSON *bundle) {
                           warning_delay->valuedouble != warning_delay->valueint ||
                           warning_delay->valueint > 86400)) return false;
   }
+  unsigned warning_target_count = 0, critical_target_count = 0;
   const cJSON *target = NULL;
   cJSON_ArrayForEach(target, targets) {
     const char *phone, *recipient;
@@ -105,6 +112,8 @@ static bool validate_bundle(const cJSON *bundle) {
       else return false;
     }
     if (!warning && !critical) return false;
+    if (warning) warning_target_count++;
+    if (critical) critical_target_count++;
   }
   unsigned previous_delay = 0, position = 0;
   const cJSON *step = NULL;
@@ -129,7 +138,8 @@ static bool validate_bundle(const cJSON *bundle) {
   }
   if (cJSON_IsTrue(cJSON_GetObjectItem(failover, "enabled")) &&
       (cJSON_GetArraySize(sensors) == 0 || cJSON_GetArraySize(targets) == 0 ||
-       cJSON_GetArraySize(steps) == 0)) return false;
+       (warning_target_count == 0 && cJSON_GetArraySize(steps) == 0) ||
+       (cJSON_GetArraySize(steps) > 0 && critical_target_count == 0))) return false;
   return true;
 }
 static bool load_active(void) {
