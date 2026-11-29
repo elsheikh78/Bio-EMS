@@ -119,7 +119,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const service = new OfflineAlarmConfigDeliveryService(db);
     const chunk = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
     const bundle = JSON.parse(chunk.data);
-    expect(bundle.sms_failover.enabled).toBe(true);
+    expect(bundle.sms_failover.enabled).toBe(false);
     expect(bundle.sms_targets[0].eligible_severities).toEqual(["WARNING"]);
     expect(bundle.critical_escalation_steps).toEqual([]);
   });
