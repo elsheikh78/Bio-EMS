@@ -85,6 +85,16 @@ static bool save_states(void) {
   if (ok) ok = rename(ALARM_STATE_TEMP, ALARM_STATE_PATH) == 0;
   if (!ok) unlink(ALARM_STATE_TEMP);
   free(json);
+  state_storage_ready = ok;
+  if (!ok) {
+    int64_t log_now = esp_timer_get_time();
+    if (!last_state_write_error_log_us || log_now - last_state_write_error_log_us >= 60000000) {
+      ESP_LOGE("bioems_alarm", "ALARM_STATE_WRITE_FAILED: local SMS failover disabled until SD recovers");
+      last_state_write_error_log_us = log_now;
+    }
+  } else {
+    last_state_write_error_log_us = 0;
+  }
   return ok;
 }
 static bool restore_states(void) {
@@ -190,7 +200,8 @@ bool bioems_alarm_engine_init(const cJSON *bundle) {
   return true;
 }
 static void fill_event(const alarm_state_t *state, const cJSON *sensor, unsigned channel,
-                       double value, int64_t now, bool recovered, bioems_alarm_event_t *event) {
+                       double value, int64_t now, int64_t utc_epoch, bool recovered,
+                       bioems_alarm_event_t *event) {
   memset(event, 0, sizeof(*event));
   event->active = !recovered;
   event->recovered = recovered;
@@ -204,12 +215,15 @@ static void fill_event(const alarm_state_t *state, const cJSON *sensor, unsigned
   event->activated_at_epoch = state->activated_at_epoch;
   event->active_seconds = state->active && now >= state->active_since_us
       ? (unsigned)((now - state->active_since_us) / 1000000) : 0;
+  if (state->active && state->activated_at_epoch > 0 && utc_epoch >= state->activated_at_epoch)
+    event->active_seconds = (unsigned)(utc_epoch - state->activated_at_epoch);
   strlcpy(event->severity, !strncmp(state->condition, "CRITICAL", 8) ? "CRITICAL" : "WARNING",
           sizeof(event->severity));
 }
 bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, int64_t utc_epoch,
                                   bioems_alarm_event_t *event) {
   if (!initialized || !event || channel < 1 || channel > ALARM_CHANNELS) return false;
+  if (!state_storage_ready && !save_states()) return false;
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *sensors = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "sensors") : NULL;
   const cJSON *sensor = NULL, *selected = NULL;
@@ -238,7 +252,7 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
     if (!state->active && !state->pending) return false;
     bool recovered = state->active;
     alarm_state_t previous = *state;
-    if (recovered) fill_event(&previous, selected, channel, value, now, true, event);
+    if (recovered) fill_event(&previous, selected, channel, value, now, utc_epoch, true, event);
     memset(state, 0, sizeof(*state));
     if (!save_states()) {
       *state = previous;
@@ -267,7 +281,7 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
         memset(state, 0, sizeof(*state));
         return false;
       }
-      fill_event(state, selected, channel, value, now, false, event);
+      fill_event(state, selected, channel, value, now, utc_epoch, false, event);
       return true;
     }
     save_states();
@@ -329,7 +343,7 @@ unsigned bioems_alarm_engine_collect_active(int64_t now, int64_t utc_epoch, bioe
       }
     }
     if (!selected) continue;
-    fill_event(state, selected, channel, state->last_value, now, false, &events[count++]);
+    fill_event(state, selected, channel, state->last_value, now, utc_epoch, false, &events[count++]);
   }
   return count;
 }
