@@ -62,7 +62,6 @@ describe("offline-critical controller configuration contract", () => {
     const ack = {
       controller_id: "CTRL-1",
       site_uuid: siteUuid,
-  device_id: "ZC-FW-001",
       config_version: 4,
       checksum_sha256: envelope.checksum_sha256,
       acknowledged_at: "2026-08-24T08:01:00Z",
