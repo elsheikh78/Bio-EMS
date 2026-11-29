@@ -1,58 +1,65 @@
-# SMS Failover Implementation — Working Status
+# SMS Failover Implementation — Branch Status
 
-Branch: `feat/sms-failover-autonomous-main`
+Branch: `feat/sms-failover-autonomous-main`  
+Draft PR: [#325](https://github.com/elsheikh78/Bio-EMS/pull/325)  
+Base: `main` (unchanged)
 
-## Approved behavior
+## Approved end-to-end behavior
 
 - Main evaluates configured Warning and Critical sensor alarms locally.
-- Main sends SMS through its installed SIM800L only after application-level communication with the Platform is unavailable across all enabled transports.
-- Main continues local acquisition and alarm evaluation when both Main and Platform have no Internet.
-- If Main itself stops, the Platform detects the missing heartbeat and emits a separate device-offline notification through the Platform's available notification path.
-- Recovery is explicit and deduplicated.
-- Modem acceptance is not handset delivery confirmation.
+- Main sends SMS through its installed SIM800L only after all enabled Main-to-Platform transports fail authenticated application-level exchange.
+- Main continues acquisition and alarm evaluation while Main and Platform have no Internet.
+- Main retains the last verified/applied alarm configuration and durable alarm/SMS journals across reboot.
+- An ambiguous modem submission is never blindly retried. `MODEM_ACCEPTED` means accepted by modem/network, not confirmed handset delivery.
+- If Main itself stops, its SIM800L cannot transmit. The Platform heartbeat monitor generates STALE/OFFLINE events through Platform notification channels; ONLINE recovery is sent only to recipients who received a prior Main communication alert.
 
-## Repository facts verified before implementation
+## Implemented in this branch
 
-- `firmware/site-controller-esp32s3/main/gsm.c` exposes diagnostics and one explicit SMS operation. Its submission timeout is deliberately not retried because acceptance may have occurred despite a lost response.
-- `firmware/site-controller-esp32s3/main/main.c` acquires SIM-D4 readings and sends telemetry through authenticated HTTPS exchange over Ethernet, Wi-Fi, or BLE. A transport is only successful after a matching authenticated application acknowledgement.
-- The Main currently has no local sensor-threshold alarm engine, no applied offline-SMS recipient/configuration bundle, and no automatic call path from an alarm transition to `bioems_gsm_sms()`.
-- The Backend has an offline alarm evaluator and Local Emergency SMS service, but that service is TypeScript and is not the ESP32 modem driver.
-- The current offline critical configuration contract contains critical escalation steps, but no warning-specific escalation schedule.
-- Device health is derived from last-seen timestamps. Read-time health derivation is not itself an event scheduler and cannot emit a reliable one-time OFFLINE transition.
+### Backend and data model
 
-## Changes made in this branch
+- Added stable `sites.uuid` identity with migration `039`; new Site creation, installation materialization, admin bootstrap and pairing now populate it.
+- Pairing response and authenticated runtime acknowledgement expose the Site UUID to Main.
+- Added migration `040` and `OfflineAlarmConfigDeliveryService`: builds versioned, immutable, checksum-addressed offline alarm/SMS configuration from active sensor thresholds, warning/critical delays, SMS recipient endpoints and critical escalation policy.
+- Added bounded authenticated `alarm_config` chunk delivery through the existing encrypted controller-runtime exchange. Main requests the next byte offset; the server responds only for the authenticated active binding.
+- Configuration includes both Site UUID and controller Device identity. The contract limits Main to 16 sensor channels and 20 SMS recipients. Inactive Site/controller or empty sensor configuration produces a disabled bundle so stale local alarm rules can be cleared.
+- Added Warning eligibility to the existing Backend SMS failover policy and local emergency SMS service. This Backend service is separate from the Main SIM800L path and is not represented as the ESP32 modem driver.
+- Added `DeviceCommunicationMonitor`: derives NEVER_SEEN/ONLINE/STALE/OFFLINE transitions from heartbeat timestamps, creates deduplicated notification events, and suppresses a false ONLINE recovery for a device's first-ever heartbeat.
+- Added Platform delivery for DEVICE_STALE and DEVICE_OFFLINE, cancellation of open communication alerts on recovery, and a warning-priority DEVICE_ONLINE recovery notification to recipients who were previously sent a STALE/OFFLINE message.
+- Controller health schema accepts Main SMS configuration readiness, enabled state, worker readiness, config revision/checksum and outage duration.
 
-- Added a distinct Warning SMS failover decision reason and service-level Warning tests.
-- Extended Backend SMS failover policy to treat active Warning alarms as eligible during primary communication outage, while continuing to reject SMS when primary communication is available.
-- Extended the Backend local emergency SMS service to send active Warning evaluations to configured SMS targets after the configured outage delay. Critical alarms retain their existing escalation-step behavior.
-- Added migration 038 for durable per-Device communication transition state.
-- Added a Platform monitor scheduled every 30 seconds. It derives ONLINE / STALE / OFFLINE using the existing 120-second and 300-second thresholds and persists transitions so repeated polls do not create repeated events.
-- Connected generic DEVICE_STALE / DEVICE_OFFLINE / DEVICE_ONLINE events to the notification escalation orchestrator. OFFLINE produces CRITICAL notifications to configured eligible recipients; ONLINE cancels open device notifications. Existing Main power/storage events with systemHealthId continue through their existing escalation path.
-- Added automated tests for stale/offline/online transitions and notification delivery routing.
-- Updated Hardware Tester source to 0.7.2 and qualification revision HQT-5, adding separate manual checks for Warning/Critical autonomous SMS, reboot/deduplication, and Platform detection when Main itself is powered off.
+### Firmware — Main ESP32-S3
 
-The existing frontend already has Configuration surfaces for sensor thresholds/delays, recipient directory, escalation policies and SMS provider settings. No frontend source has been changed yet. The existing Backend local emergency SMS service is not the ESP32 modem driver and is not, by itself, proof of autonomous Main SMS.
+- Pairing persists Site UUID; authenticated runtime acknowledgement refreshes it for existing installations.
+- Added `offline_alarm_config.c/.h`: authenticated chunk assembly, strict Site/Device/version validation, SHA-256 verification, atomic SD persistence and retention of the last verified configuration if a new transfer is unavailable or invalid.
+- Added `offline_alarm_engine.c/.h`: local WARNING/CRITICAL threshold evaluation, delays, durable active alarm identity, retained UTC activation time, and conservative escalation-delay restart after reboot. Active alarms continue to be processed for escalation even when a sensor poll fails; invalid/missing readings do not clear an active alarm.
+- Added `sms_journal.c/.h`: per-recipient idempotency records on SD. QUEUED becomes NOT_SUBMITTED after reboot; SUBMITTING becomes SUBMISSION_UNKNOWN; MODEM_ACCEPTED and SUBMISSION_UNKNOWN are never resent. Journal corruption fails closed.
+- Added `sms_worker.c/.h`: asynchronous SIM800L send queue, persistent pre-submit journal, bounded pre-submit retries and a primary-transport gate that suppresses queued SMS after an authenticated Platform recovery.
+- Updated GSM API to distinguish NOT_SUBMITTED, SUBMISSION_UNKNOWN and MODEM_ACCEPTED. The existing `gsmtest` command remains a deliberate bench test only.
+- Main reports applied config readiness/revision/checksum, SMS worker readiness and current Platform outage duration in controller health.
 
-## Required remaining implementation
+### Platform UI and Hardware Tester
 
-1. Connect the existing versioned, checksum-verified offline alarm configuration contract to the real controller-runtime exchange and installation/device configuration source. It already models sensor thresholds, warning/critical delays, SMS targets and critical escalation; the missing part is the production delivery path to Main.
-2. Add an authenticated bounded/chunked configuration transfer suitable for the current AES-GCM frame limits; persist only the exact last acknowledged/applied revision on Main. Do not enable autonomous sending without a valid applied configuration.
-3. Add an ESP32-local evaluator using actual SIM-D4 acquisition samples, with deterministic NORMAL/PENDING/ACTIVE/FAULT/RECOVERED transitions and monotonic-time protection.
-4. Persist alarm lifecycle and SMS submission journal across reboot. Distinguish NOT_SUBMITTED, SUBMISSION_UNKNOWN, MODEM_ACCEPTED and delivery-report states. Never blindly retry an ambiguous CMGS submission.
-5. Trigger Main SMS only when every enabled Main-to-Platform transport fails its authenticated application exchange; link state alone is insufficient. Clear outage state only after a valid application acknowledgement.
-6. Add recovery notification and reconnect reconciliation rules without duplicate SMS. Preserve the existing Main sample queue semantics; replayed historical samples must not create new alarms.
-7. Complete customer/System Owner UI status for the exact Main-applied SMS policy revision and recipient routing. Existing threshold, recipient and escalation pages should remain the source of truth; avoid duplicate configuration stores.
-8. Run Backend/frontend/firmware/Tester CI and controlled physical qualification: SIM800L registration and 2G availability, antenna, SIM credit, modem burst current and 4V rail stability, UART interface, full network outage, reboot persistence, and actual handset receipt.
+- System Owner feature page shows Main SMS config readiness, enabled state, worker readiness, applied revision and checksum prefix.
+- Client/site Alarms page shows the same per-Main readiness and current outage duration.
+- Hardware Tester candidate `0.7.2` adds HQT-5 manual checks for Warning/Critical failover, no-SMS-while-Platform-acknowledges, total host-path isolation, recovery, modem ambiguity, reboot deduplication and Platform-side Main OFFLINE detection.
 
-## Architecture decision requiring a controlled documentation update
+## Important boundaries and outstanding work
 
-The existing product decision document describes COM-CELL as the independent LTE/SMS gateway. The current approved implementation task explicitly targets the SIM800L installed in Main for autonomous fallback. This branch uses the installed Main modem for this task and does not make COM-CELL a prerequisite. The broader product architecture decision remains unchanged until separately reviewed.
+1. **No build/test result is claimed.** GitHub Actions/CI status has not yet been verified for the latest head. No ESP-IDF firmware build, backend test suite, frontend build, Windows Tester build or static analysis has been run in a local checkout.
+2. **No physical hardware qualification has been performed.** SIM800L 2G registration/coverage, SIM credit, antenna, UART levels, 4V burst rail, modem transient current, SD persistence, reboot behavior and handset receipt remain HQT-5 tests.
+3. The Main local alarm engine requires a valid, authenticated, applied configuration and writable SD journal. If either is unavailable, autonomous SMS failover is not ready; health reports the readiness state.
+4. The device reports applied configuration via controller-health telemetry after it has verified and persisted the bundle. This is not a separate command/ack protocol; the Platform UI should treat the reported revision/checksum as the evidence of application.
+5. A revoked/unreachable binding cannot receive a new disable configuration while completely offline. The last verified local configuration remains active until communication returns or the binding is cleared locally. This is an inherent offline revocation boundary and must be considered in operational procedures.
+6. Main-side modem acceptance is not handset delivery. A delivery report is not currently implemented; HQT-5 must independently confirm handset receipt.
+7. The broader Product Decision describing COM-CELL as an independent LTE/SMS gateway has not been changed. This implementation task uses the SIM800L already installed in Main and does not make COM-CELL a prerequisite.
+8. No source changes were made directly to `main`; all changes are isolated on this feature branch. The PR remains draft and must not be merged or deployed until tests and HQT-5 acceptance pass.
 
-## Safety and acceptance boundary
+## Files added or materially changed
 
-- No changes are made directly to `main`.
-- No Firmware source has been changed yet; no firmware build or physical hardware test is claimed.
-- Hardware Tester HQT-5 adds evidence requirements only; the SMS failover tests are manual and cannot PASS from a simulated run.
-- `MODEM_ACCEPTED` is not equivalent to delivery to a handset.
-- Platform heartbeat transitions are now source-implemented but remain untested by CI/hardware in this session.
-- Do not deploy this branch as a completed autonomous alarm system until the firmware, applied configuration transfer, frontend status, integration and hardware acceptance items pass.
+- Backend migrations: `039_site_uuid.ts`, `040_offline_alarm_config_revisions.ts`
+- Backend config contract/service/route: `offline-critical-config.contract.ts`, `offline-alarm-config-delivery.service.ts`, `controller-runtime.route.ts`
+- Backend heartbeat/notification: `device-communication-monitor.ts`, `notification-delivery.repository.ts`, `notification-escalation.orchestrator.ts`, `controller-health.route.ts`
+- Firmware: `offline_alarm_config.*`, `offline_alarm_engine.*`, `sms_journal.*`, `sms_worker.*`, `gsm.*`, `main.c`
+- Frontend: `SystemOwnerFeatureSettingsPage.tsx`, `ControllerHealthAlarms.tsx`
+- Tester: `core.py`, `qualification.py`, operating firmware guide and HQT-5 acceptance documentation
+
