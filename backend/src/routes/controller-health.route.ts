@@ -34,6 +34,7 @@ router.get("/status", requirePermission(PERMISSION.ALARM_READ), (_req, res) => {
     return {
       bindingId: row.bindingId, device: row.device, site: row.site,
       smsFailoverConfigReady: health?.smsFailoverConfigReady === true,
+      smsFailoverAlarmStateReady: health?.smsFailoverAlarmStateReady === true,
       smsFailoverEnabled: health?.smsFailoverEnabled === true,
       smsWorkerReady: health?.smsWorkerReady === true,
       smsFailoverJournalReady: health?.smsFailoverJournalReady === true,
