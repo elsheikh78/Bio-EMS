@@ -261,6 +261,17 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
     return recovered;
   }
 
+  if (state->active && strcmp(state->condition, desired) != 0) {
+    alarm_state_t previous = *state;
+    fill_event(&previous, selected, channel, value, now, utc_epoch, true, event);
+    memset(state, 0, sizeof(*state));
+    if (!save_states()) {
+      *state = previous;
+      return false;
+    }
+    return true;
+  }
+
   if (strcmp(state->condition, desired) != 0) {
     memset(state, 0, sizeof(*state));
     state->pending = true;
