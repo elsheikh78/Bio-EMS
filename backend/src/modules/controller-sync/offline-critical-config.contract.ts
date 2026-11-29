@@ -43,6 +43,24 @@ const sensorSchema = z
       sensor.alarm_high === null ||
       sensor.warning_high < sensor.alarm_high,
     { message: "Warning high must be less than critical high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.warning_low == null || sensor.warning_high == null ||
+      sensor.warning_low < sensor.warning_high,
+    { message: "Warning low must be less than warning high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.alarm_low === null || sensor.warning_high == null ||
+      sensor.alarm_low < sensor.warning_high,
+    { message: "Critical low must be less than warning high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.warning_low == null || sensor.alarm_high === null ||
+      sensor.warning_low < sensor.alarm_high,
+    { message: "Warning low must be less than critical high" }
   );
 const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164, eligible_severities: z.array(z.enum(["WARNING", "CRITICAL"])).min(1).max(2).refine((values) => new Set(values).size === values.length) }).strict();
 const stepSchema = z
