@@ -4,6 +4,7 @@
 #include "esp_timer.h"
 #include <stdio.h>
 #include <errno.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -50,6 +51,7 @@ static void make_event_id(char output[33]) {
 }
 static bool save_states(void) {
   cJSON *root = cJSON_CreateObject();
+  if (!root) return false;
   cJSON_AddNumberToObject(root, "config_version", active_config_version);
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
@@ -57,10 +59,12 @@ static bool save_states(void) {
   if (cJSON_IsString(site_uuid)) cJSON_AddStringToObject(root, "site_uuid", site_uuid->valuestring);
   if (cJSON_IsString(device_id)) cJSON_AddStringToObject(root, "device_id", device_id->valuestring);
   cJSON *alarms = cJSON_AddArrayToObject(root, "active_alarms");
+  if (!alarms) { cJSON_Delete(root); return false; }
   for (unsigned channel = 1; channel <= ALARM_CHANNELS; channel++) {
     const alarm_state_t *state = &states[channel];
     if (!state->active) continue;
     cJSON *item = cJSON_CreateObject();
+    if (!item) { cJSON_Delete(root); return false; }
     cJSON_AddNumberToObject(item, "channel", channel);
     cJSON_AddStringToObject(item, "condition", state->condition);
     cJSON_AddStringToObject(item, "sensor_uuid", state->sensor_uuid);
@@ -118,11 +122,24 @@ static bool restore_states(void) {
       const cJSON *event_id = cJSON_GetObjectItemCaseSensitive(item, "event_id");
       const cJSON *activated_at = cJSON_GetObjectItemCaseSensitive(item, "activated_at_epoch");
       const cJSON *last_value = cJSON_GetObjectItemCaseSensitive(item, "last_value");
+      bool valid_condition = cJSON_IsString(condition) &&
+          (!strcmp(condition->valuestring, "CRITICAL_LOW") ||
+           !strcmp(condition->valuestring, "CRITICAL_HIGH") ||
+           !strcmp(condition->valuestring, "WARNING_LOW") ||
+           !strcmp(condition->valuestring, "WARNING_HIGH"));
+      bool valid_event_id = cJSON_IsString(event_id) && strlen(event_id->valuestring) == 32;
+      if (valid_event_id) {
+        for (size_t i = 0; i < 32; i++)
+          if (!((event_id->valuestring[i] >= '0' && event_id->valuestring[i] <= '9') ||
+                (event_id->valuestring[i] >= 'a' && event_id->valuestring[i] <= 'f')))
+            valid_event_id = false;
+      }
       if (!cJSON_IsNumber(channel_item) || channel_item->valueint < 1 ||
-          channel_item->valueint > ALARM_CHANNELS || !cJSON_IsString(condition) ||
-          !cJSON_IsString(sensor_uuid) || !cJSON_IsString(event_id) ||
-          strlen(event_id->valuestring) != 32 || !cJSON_IsNumber(activated_at) ||
-          !cJSON_IsNumber(last_value) || seen[channel_item->valueint]) {
+          channel_item->valueint > ALARM_CHANNELS || !valid_condition ||
+          !cJSON_IsString(sensor_uuid) || strlen(sensor_uuid->valuestring) != 36 ||
+          !valid_event_id || !cJSON_IsNumber(activated_at) || activated_at->valuedouble < 0 ||
+          !cJSON_IsNumber(last_value) || !isfinite(last_value->valuedouble) ||
+          seen[channel_item->valueint]) {
         valid = false;
         break;
       }
