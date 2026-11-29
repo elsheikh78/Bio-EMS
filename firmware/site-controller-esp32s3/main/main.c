@@ -822,7 +822,7 @@ static void report_health(void) {
   if (flushed && !cJSON_GetArraySize(journal)) {
     char *body = cJSON_PrintUnformatted(health);
     if (body)
-      runtime_exchange(binding, "health", body);
+      runtime_exchange(binding, "health", body, NULL);
     free(body);
   }
   cJSON_Delete(journal);
