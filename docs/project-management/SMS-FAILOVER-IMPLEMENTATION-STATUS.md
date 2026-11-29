@@ -49,7 +49,7 @@ Base: `main` (unchanged)
 
 ## Important boundaries and outstanding work
 
-1. **No build/test result is claimed.** GitHub Actions/CI status has not yet been verified for the latest head. No ESP-IDF firmware build, backend test suite, frontend build, Windows Tester build or static analysis has been run in a local checkout.
+1. **CI is currently blocked.** GitHub Actions for candidate commit `226ccb7` were run and the seven workflows concluded `failure`: ESP32-S3 Firmware, CI (Backend/Frontend/Company Cloudflare gates), Windows Manufacturer Tools, Internal Windows Setup, Documentation integrity, Standalone Hardware QC Tester, and Security operations. A rerun of failed jobs also concluded failure. The GitHub connector could not retrieve job logs (404 `BlobNotFound`), so exact root causes are unconfirmed. No build/test pass can be claimed; no local checkout or local build/test was run.
 2. **No physical hardware qualification has been performed.** SIM800L 2G registration/coverage, SIM credit, antenna, UART levels, 4V burst rail, modem transient current, SD persistence, reboot behavior and handset receipt remain HQT-5 tests.
 3. The Main local alarm engine requires a valid, authenticated, applied configuration, writable SD alarm-state journal, and writable SMS idempotency journal. If either is unavailable, autonomous SMS failover is not ready; health reports the readiness state.
 4. The current Main primary-outage delay is 300 seconds (5 minutes) in the config builder; it is a source default, not yet a customer-editable UI setting. Change it only through a reviewed configuration change.
