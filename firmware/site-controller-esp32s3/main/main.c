@@ -29,6 +29,7 @@
 #include "freertos/semphr.h"
 #include "gsm.h"
 #include "offline_queue.h"
+#include "offline_alarm_config.h"
 #include "relay_crypto.h"
 #include "rtc.h"
 #include "runtime_policy.h"
@@ -60,6 +61,7 @@ static int wifi_retry_count;
 static bool wifi_running;
 static esp_netif_t *wifi_netif;
 static const char *active_transport = "offline";
+static int64_t primary_unavailable_since_us;
 
 typedef struct {
   char *data;
@@ -472,10 +474,12 @@ static void clear_binding(void) {
   }
   nvs_commit(handle);
   nvs_close(handle);
+  bioems_alarm_config_clear();
   printf("local binding cleared; backend binding must be revoked separately by System Owner\n");
 }
 
-static bool runtime_exchange(const char *binding, const char *type, const char *body) {
+static bool runtime_exchange(const char *binding, const char *type, const char *body, cJSON **response_out) {
+  if (response_out) *response_out = NULL;
   char active[40], token[65], base[MAX_URL], certificate[MAX_CA_PEM];
   if (!nvs_get_text("binding_id", active, sizeof(active)) || strcmp(binding, active) ||
       !nvs_get_text("tele_token", token, sizeof(token)))
@@ -567,8 +571,17 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       cJSON *ack = cJSON_Parse(decrypted), *received = ack ? cJSON_GetObjectItem(ack, "id") : NULL;
       cJSON *accepted = ack ? cJSON_GetObjectItem(ack, "accepted") : NULL;
       ok = cJSON_IsString(received) && !strcmp(received->valuestring, id) && cJSON_IsTrue(accepted);
+      if (ok && response_out) {
+        *response_out = cJSON_Duplicate(ack, true);
+        if (!*response_out) ok = false;
+      }
       if (ok) {
         active_transport = path == 0 ? "ethernet" : path == 1 ? "wifi" : "bluetooth";
+        primary_unavailable_since_us = 0;
+        const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(ack, "siteUuid");
+        if (cJSON_IsString(site_uuid) && strlen(site_uuid->valuestring) == 36 &&
+            nvs_set_text("site_uuid", site_uuid->valuestring) != ESP_OK)
+          ESP_LOGW(TAG, "SITE_UUID_PERSIST_FAILED");
         runtime_policy_confirm(path == 1);
         runtime_policy_offer(ack);
         cJSON *epoch = cJSON_GetObjectItem(ack, "epoch");
@@ -583,8 +596,10 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       retry_after[path] = ok ? 0 : now + 15000000;
   }
 finish:
-  if (!ok)
+  if (!ok) {
     active_transport = "offline";
+    if (!primary_unavailable_since_us) primary_unavailable_since_us = esp_timer_get_time();
+  }
   free(plain);
   free(encrypted);
   free(response);
@@ -592,7 +607,7 @@ finish:
   return ok;
 }
 static bool send_sample(const char *binding, const char *body) {
-  return runtime_exchange(binding, "sample", body);
+  return runtime_exchange(binding, "sample", body, NULL);
 }
 
 static void replay_samples(void) {
@@ -702,7 +717,7 @@ static void report_health(void) {
   char binding[40];
   if (!nvs_get_text("binding_id", binding, sizeof(binding)))
     return;
-  if (!atomic_load(&clock_trusted) && !runtime_exchange(binding, "status", "{}"))
+  if (!atomic_load(&clock_trusted) && !runtime_exchange(binding, "status", "{}", NULL))
     return;
   unsigned disk = 0;
   bool healthy = storage_ready && bioems_sd_usage(&disk);
@@ -789,7 +804,7 @@ static void report_health(void) {
     cJSON *event = cJSON_GetArrayItem(journal, 0), *owner = cJSON_GetObjectItem(event, "binding");
     char *body = cJSON_PrintUnformatted(cJSON_GetObjectItem(event, "payload"));
     bool accepted = cJSON_IsString(owner) && !strcmp(owner->valuestring, binding) && body &&
-                    runtime_exchange(binding, "health", body);
+                    runtime_exchange(binding, "health", body, NULL);
     free(body);
     if (!accepted) {
       flushed = false;
@@ -815,6 +830,44 @@ static void report_health(void) {
   cJSON_Delete(health);
 }
 
+static void sync_offline_alarm_config(void) {
+  static int64_t retry_at;
+  int64_t now = esp_timer_get_time();
+  if (!storage_ready || !network_ready() || now < retry_at) return;
+  char binding[40], site_uuid[40], device_id[100];
+  if (!nvs_get_text("binding_id", binding, sizeof(binding)) ||
+      !nvs_get_text("site_uuid", site_uuid, sizeof(site_uuid)) ||
+      !nvs_get_text("device_id", device_id, sizeof(device_id))) return;
+  bioems_alarm_config_init(site_uuid, device_id);
+  bool complete = false;
+  for (int chunk_index = 0; chunk_index < 64 && network_ready(); chunk_index++) {
+    char payload[64];
+    snprintf(payload, sizeof(payload), "{\"offset\":%u}", (unsigned)bioems_alarm_config_next_offset());
+    cJSON *ack = NULL;
+    if (!runtime_exchange(binding, "alarm_config", payload, &ack)) {
+      cJSON_Delete(ack);
+      break;
+    }
+    const cJSON *chunk = ack ? cJSON_GetObjectItemCaseSensitive(ack, "offlineAlarmConfigChunk") : NULL;
+    bioems_config_chunk_result_t result = bioems_alarm_config_accept_chunk(chunk);
+    cJSON_Delete(ack);
+    if (result == BIOEMS_CONFIG_CHUNK_REJECTED) {
+      ESP_LOGE(TAG, "OFFLINE_ALARM_CONFIG_REJECTED: last acknowledged configuration retained");
+      bioems_alarm_config_reset_transfer();
+      break;
+    }
+    if (result == BIOEMS_CONFIG_CHUNK_COMPLETE) {
+      complete = true;
+      break;
+    }
+  }
+  retry_at = esp_timer_get_time() + (complete ? 60000000 : 15000000);
+  if (complete && bioems_alarm_config_ready())
+    ESP_LOGI(TAG, "OFFLINE_ALARM_CONFIG_APPLIED: revision=%u", bioems_alarm_config_version());
+  else if (!bioems_alarm_config_ready())
+    ESP_LOGW(TAG, "OFFLINE_ALARM_CONFIG_NOT_READY: no verified applied configuration");
+}
+
 static void sim_poll_task(void *argument) {
   (void)argument;
   while (true) {
@@ -822,6 +875,7 @@ static void sim_poll_task(void *argument) {
     bioems_ble_enable(runtime_policy.bluetooth);
     connect_network();
     report_health();
+    sync_offline_alarm_config();
     char count_text[2] = {0};
     char mask_text[9] = {0};
     int count = nvs_get_text("sim_count", count_text, sizeof(count_text)) ? atoi(count_text) : 0;
@@ -1110,6 +1164,10 @@ void app_main(void) {
   bioems_ble_enable(runtime_policy.bluetooth);
   storage_ready = bioems_sd_mount();
   atomic_store(&queued_records, offline_queue_count());
+  char initial_site_uuid[40] = {0}, initial_device_id[100] = {0};
+  if (storage_ready && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
+      nvs_get_text("device_id", initial_device_id, sizeof(initial_device_id)))
+    bioems_alarm_config_init(initial_site_uuid, initial_device_id);
   if (!storage_ready)
     ESP_LOGW(TAG, "STORAGE_UNAVAILABLE: live delivery only");
   ESP_LOGI(TAG, "BIO-EMS Site Controller boot");
