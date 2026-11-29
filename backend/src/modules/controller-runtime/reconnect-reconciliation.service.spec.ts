@@ -43,10 +43,8 @@ function input() {
   return {
     controller_id: "CTRL-001",
     site_uuid: siteUuid,
-  device_id: "ZC-FW-001",
     effective_config: {
       site_uuid: siteUuid,
-  device_id: "ZC-FW-001",
       config_version: envelope.bundle.config_version,
       checksum_sha256: envelope.checksum_sha256,
     },
