@@ -108,11 +108,17 @@ export const offlineCriticalConfigBundleSchema = z
     const warningThresholds = bundle.sensors.some(
       (sensor) => sensor.warning_low != null || sensor.warning_high != null
     );
+    const criticalThresholds = bundle.sensors.some(
+      (sensor) => sensor.alarm_low !== null || sensor.alarm_high !== null
+    );
     const warningRoute = bundle.sms_targets.some((target) =>
       target.eligible_severities.includes("WARNING")
     );
     const criticalRoute = steps.length > 0;
-    if (bundle.sms_failover.enabled && !((warningThresholds && warningRoute) || criticalRoute))
+    const completeRouting = (!warningThresholds || warningRoute) &&
+      (!criticalThresholds || criticalRoute);
+    if (bundle.sms_failover.enabled &&
+        (!(warningThresholds || criticalThresholds) || !completeRouting))
       context.addIssue({
         code: "custom",
         path: ["sms_failover"],
