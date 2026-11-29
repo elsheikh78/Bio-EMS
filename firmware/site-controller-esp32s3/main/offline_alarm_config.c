@@ -76,18 +76,23 @@ static bool validate_bundle(const cJSON *bundle) {
     const cJSON *enabled = cJSON_GetObjectItemCaseSensitive(sensor, "enabled");
     const cJSON *low = cJSON_GetObjectItemCaseSensitive(sensor, "alarm_low");
     const cJSON *high = cJSON_GetObjectItemCaseSensitive(sensor, "alarm_high");
+    const cJSON *warning_low = cJSON_GetObjectItemCaseSensitive(sensor, "warning_low");
+    const cJSON *warning_high = cJSON_GetObjectItemCaseSensitive(sensor, "warning_high");
     if (!string_value(sensor, "device_id", &device_id) || strcmp(device_id, expected_device_id) ||
         !number_value(sensor, "channel", &channel) || channel < 1 || channel > CONFIG_MAX_SENSORS ||
         channels[channel] || !cJSON_IsTrue(enabled) ||
         (!cJSON_IsNumber(low) && !cJSON_IsNull(low)) ||
         (!cJSON_IsNumber(high) && !cJSON_IsNull(high)) ||
-        (!cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low")) &&
-         !cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low"))) ||
-        (!cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high")) &&
-         !cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high"))) ||
+        (!cJSON_IsNumber(warning_low) && !cJSON_IsNull(warning_low)) ||
+        (!cJSON_IsNumber(warning_high) && !cJSON_IsNull(warning_high)) ||
         (cJSON_IsNull(low) && cJSON_IsNull(high) &&
-         cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low")) &&
-         cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high"))) ||
+         cJSON_IsNull(warning_low) && cJSON_IsNull(warning_high)) ||
+        (cJSON_IsNumber(low) && cJSON_IsNumber(high) && low->valuedouble >= high->valuedouble) ||
+        (cJSON_IsNumber(low) && cJSON_IsNumber(warning_low) && low->valuedouble >= warning_low->valuedouble) ||
+        (cJSON_IsNumber(warning_high) && cJSON_IsNumber(high) && warning_high->valuedouble >= high->valuedouble) ||
+        (cJSON_IsNumber(warning_low) && cJSON_IsNumber(warning_high) && warning_low->valuedouble >= warning_high->valuedouble) ||
+        (cJSON_IsNumber(low) && cJSON_IsNumber(warning_high) && low->valuedouble >= warning_high->valuedouble) ||
+        (cJSON_IsNumber(warning_low) && cJSON_IsNumber(high) && warning_low->valuedouble >= high->valuedouble) ||
         !number_value(sensor, "critical_delay_seconds", &critical_delay) || critical_delay > 86400)
       return false;
     channels[channel] = true;
