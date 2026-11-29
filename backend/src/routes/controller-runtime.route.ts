@@ -12,13 +12,14 @@ import {
 } from "../modules/controller-runtime/relay-crypto";
 
 import { NetworkSettingsStore } from "../modules/controller-runtime/network-settings";
+import { OfflineAlarmConfigDeliveryService } from "../modules/controller-runtime/offline-alarm-config-delivery.service";
 
 const router = Router();
 const pending = new Map<string, Promise<unknown>>();
 const requestSchema = z
   .object({
     id: z.string().regex(/^[a-f0-9]{32}$/),
-    type: z.enum(["sample", "health", "status"]),
+    type: z.enum(["sample", "health", "status", "alarm_config"]),
     payload: z.unknown(),
   })
   .strict();
@@ -54,6 +55,13 @@ router.post(
         );
       else if (message.type === "health")
         new ControllerHealthService().accept(envelope.binding, message.payload);
+      const offlineAlarmConfigChunk =
+        message.type === "alarm_config"
+          ? new OfflineAlarmConfigDeliveryService(sqlite, 400).getChunk(
+              envelope.binding,
+              z.object({ offset: z.number().int().min(0).max(1_000_000) }).strict().parse(message.payload).offset
+            )
+          : undefined;
       return encryptRelay(
         envelope.binding,
         {
@@ -61,6 +69,7 @@ router.post(
           accepted,
           ...new FeaturePolicyStore().get(envelope.binding),
           wifiConfig: new NetworkSettingsStore().credentials(envelope.binding),
+          ...(offlineAlarmConfigChunk ? { offlineAlarmConfigChunk } : {}),
           epoch: Math.floor(Date.now() / 1000),
         },
         key
