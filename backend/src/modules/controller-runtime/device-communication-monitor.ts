@@ -35,7 +35,8 @@ export class DeviceCommunicationMonitor {
           .get(device.id) as StateRow | undefined;
 
         if (previous?.status === next) continue;
-        if (!previous && next === "ONLINE") {
+        if ((!previous || previous.status === "NEVER_SEEN" || previous.status === "NOT_OPERATIONAL") &&
+            next === "ONLINE") {
           this.saveState(device, next, now);
           continue;
         }
