@@ -16,8 +16,10 @@ const sensorSchema = z
     critical_delay_seconds: z.number().int().min(0).max(86_400),
   })
   .strict()
-  .refine((sensor) => sensor.alarm_low !== null || sensor.alarm_high !== null, {
-    message: "At least one critical threshold is required",
+  .refine((sensor) =>
+    sensor.alarm_low !== null || sensor.alarm_high !== null ||
+    sensor.warning_low != null || sensor.warning_high != null, {
+    message: "At least one Warning or Critical threshold is required",
   })
   .refine(
     (sensor) =>
@@ -100,11 +102,18 @@ export const offlineCriticalConfigBundleSchema = z
         path: ["critical_escalation_steps"],
         message: "Unknown step target",
       });
-    if (bundle.sms_failover.enabled && (bundle.sms_targets.length === 0 || steps.length === 0))
+    const warningThresholds = bundle.sensors.some(
+      (sensor) => sensor.warning_low != null || sensor.warning_high != null
+    );
+    const warningRoute = bundle.sms_targets.some((target) =>
+      target.eligible_severities.includes("WARNING")
+    );
+    const criticalRoute = steps.length > 0;
+    if (bundle.sms_failover.enabled && !((warningThresholds && warningRoute) || criticalRoute))
       context.addIssue({
         code: "custom",
         path: ["sms_failover"],
-        message: "Enabled failover requires targets and steps",
+        message: "Enabled failover requires a configured Warning route or Critical escalation route",
       });
   });
 
