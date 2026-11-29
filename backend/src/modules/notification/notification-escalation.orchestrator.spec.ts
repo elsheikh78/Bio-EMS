@@ -98,6 +98,48 @@ describe("NotificationEscalationOrchestrator", () => {
     });
     expect(orchestrator.tick(new Date("2026-08-31T12:05:00Z"))).toBe(4);
   });
+  it("notifies configured recipients when a Main becomes OFFLINE and cancels them on ONLINE recovery", () => {
+    const get = vi.fn().mockReturnValue({ id: 17, site_id: 2 });
+    const offline = {
+      ...triggered,
+      id: 31,
+      eventType: "DEVICE_OFFLINE" as const,
+      sourceType: "DEVICE" as const,
+      sourceId: "ZC-FW-001",
+      payload: { communicationStatus: "OFFLINE", severity: "CRITICAL" },
+    };
+    const online = {
+      ...offline,
+      id: 32,
+      eventType: "DEVICE_ONLINE" as const,
+      payload: { communicationStatus: "ONLINE" },
+    };
+    const events = { listPending: vi.fn().mockReturnValue([offline]), markConsumed: vi.fn() };
+    const deliveries = { create: vi.fn().mockReturnValue({ created: true }), cancelOpenForSource: vi.fn() };
+    const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }]) };
+    const orchestrator = new NotificationEscalationOrchestrator(
+      { prepare: () => ({ get }) } as never,
+      events as never,
+      deliveries as never,
+      {} as never,
+      recipients as never
+    );
+    expect(orchestrator.tick(new Date("2026-11-29T12:00:00.000Z"))).toBe(4);
+    expect(recipients.resolveEligible).toHaveBeenCalledWith(2, "SMS", "CRITICAL");
+    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({
+      notification_event_id: 31,
+      site_id: 2,
+      recipient_id: 4,
+      channel: "SMS",
+      severity: "CRITICAL",
+      idempotency_key: "device:17:31:4:SMS",
+    }));
+    expect(events.markConsumed).toHaveBeenCalledWith(31, "2026-11-29T12:00:00.000Z");
+    events.listPending.mockReturnValue([online]);
+    expect(orchestrator.tick(new Date("2026-11-29T12:01:00.000Z"))).toBe(0);
+    expect(deliveries.cancelOpenForSource).toHaveBeenCalledWith("DEVICE", "ZC-FW-001", "2026-11-29T12:01:00.000Z");
+  });
+
   it("creates only configured due deliveries and remains idempotent", () => {
     const database = {
       prepare: vi.fn().mockReturnValue({
