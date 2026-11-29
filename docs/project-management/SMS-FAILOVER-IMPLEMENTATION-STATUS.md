@@ -43,6 +43,10 @@ Base: `main` (unchanged)
 - Client/site Alarms page shows the same per-Main readiness, journal occupancy and current outage duration.
 - Hardware Tester candidate `0.7.2` adds HQT-5 manual checks for Warning/Critical failover, no-SMS-while-Platform-acknowledges, total host-path isolation, recovery, modem ambiguity, reboot deduplication, journal corruption/capacity fail-closed behavior and Platform-side Main OFFLINE detection.
 
+## Scope exclusions
+
+- The separate Company Cloudflare Viewer was not changed: it is not the Main alarm-configuration or notification-delivery control plane. The failover path is implemented in the Backend runtime service, the System Owner/Client Platform surfaces, and Main firmware.
+
 ## Important boundaries and outstanding work
 
 1. **No build/test result is claimed.** GitHub Actions/CI status has not yet been verified for the latest head. No ESP-IDF firmware build, backend test suite, frontend build, Windows Tester build or static analysis has been run in a local checkout.
