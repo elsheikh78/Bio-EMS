@@ -50,6 +50,7 @@ export interface Migration {
 }
 
 import { migration037 } from "./migrations/037_controller_network_settings";
+import { migration038 } from "./migrations/038_device_communication_state";
 
 const migrations: Migration[] = [
   migration001,
@@ -89,6 +90,7 @@ const migrations: Migration[] = [
   migration035,
   migration036,
   migration037,
+  migration038,
 ];
 
 export function runMigrations(
