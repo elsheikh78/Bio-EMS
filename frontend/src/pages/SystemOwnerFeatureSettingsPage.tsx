@@ -117,6 +117,11 @@ export function SystemOwnerFeatureSettingsPage() {
     ["mains", "Main supply present", "التغذية الرئيسية متاحة"],
     ["batteryLow", "Backup battery low", "انخفاض البطارية الاحتياطية"],
     ["policyError", "Settings fault", "خطأ الإعدادات"],
+    ["smsFailoverConfigReady", "SMS Failover configuration verified", "تم التحقق من إعدادات SMS Failover"],
+    ["smsFailoverEnabled", "Autonomous Main SMS Failover enabled", "إرسال SMS التلقائي من Main مفعّل"],
+    ["smsWorkerReady", "SIM800L SMS worker ready", "وحدة إرسال SIM800L جاهزة"],
+    ["smsFailoverConfigVersion", "Applied SMS policy revision", "إصدار سياسة SMS المطبق"],
+    ["primaryOutageSeconds", "Platform communication outage (seconds)", "مدة انقطاع الاتصال بالمنصة بالثواني"],
   ];
   const save = async () => {
     if (!data) return;
@@ -231,7 +236,8 @@ export function SystemOwnerFeatureSettingsPage() {
                       {selected.receivedAt ?? "—"}
                     </Typography>
                     {health ? (
-                      healthFields
+                      <>
+                      {healthFields
                         .filter(
                           ([key]) =>
                             key in health &&
@@ -259,6 +265,12 @@ export function SystemOwnerFeatureSettingsPage() {
                                   : "—"}
                           </Typography>
                         ))
+                      {typeof health.smsFailoverConfigChecksum === "string" && (
+                        <Typography variant="body2">
+                          {ar ? "بصمة إعدادات SMS" : "SMS configuration checksum"}: {health.smsFailoverConfigChecksum.slice(0, 16)}…
+                        </Typography>
+                      )}
+                      </>
                     ) : (
                       <Typography>
                         {ar
