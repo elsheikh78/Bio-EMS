@@ -45,7 +45,7 @@ export type SmsFailoverResult =
   | { status: "SENT"; idempotencyKey: string; receipt: SmsGatewayReceipt }
   | { status: "FAILED"; idempotencyKey: string };
 
-const e164Schema = z.string().regex(/^\\+[1-9]\\d{7,14}$/);
+const e164Schema = z.string().regex(/^\+[1-9]\d{7,14}$/);
 
 export function assertE164Recipient(recipient: string): void {
   if (!e164Schema.safeParse(recipient).success) {
