@@ -13,9 +13,10 @@ typedef struct {
   char event_id[33];
   unsigned channel;
   unsigned active_seconds;
+  int64_t activated_at_epoch;
   double value_celsius;
 } bioems_alarm_event_t;
 
 bool bioems_alarm_engine_init(const cJSON *bundle);
 bool bioems_alarm_engine_evaluate(unsigned channel, double value_celsius,
-                                  int64_t monotonic_us, bioems_alarm_event_t *event);
+                                  int64_t monotonic_us, int64_t utc_epoch, bioems_alarm_event_t *event);
