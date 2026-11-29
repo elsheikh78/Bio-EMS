@@ -27,7 +27,7 @@ export class DeviceCommunicationMonitor {
 
     this.db.transaction(() => {
       for (const device of devices) {
-        if (device.status !== "active" || device.activated !== 1) continue;
+        if (device.status !== "active" || device.activated !== 1 || device.id === undefined) continue;
         result.inspected += 1;
         const next = deriveCommunicationStatus(device, now) as CommunicationState;
         const previous = this.db
