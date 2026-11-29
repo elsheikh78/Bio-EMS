@@ -120,6 +120,9 @@ export function SystemOwnerFeatureSettingsPage() {
     ["smsFailoverConfigReady", "SMS Failover configuration verified", "تم التحقق من إعدادات SMS Failover"],
     ["smsFailoverEnabled", "Autonomous Main SMS Failover enabled", "إرسال SMS التلقائي من Main مفعّل"],
     ["smsWorkerReady", "SIM800L SMS worker ready", "وحدة إرسال SIM800L جاهزة"],
+    ["smsFailoverJournalReady", "SMS journal ready", "سجل رسائل SMS جاهز"],
+    ["smsFailoverJournalRecords", "SMS journal records", "سجلات رسائل SMS"],
+    ["smsFailoverJournalCapacity", "SMS journal capacity", "السعة القصوى لسجل SMS"],
     ["smsFailoverConfigVersion", "Applied SMS policy revision", "إصدار سياسة SMS المطبق"],
     ["primaryOutageSeconds", "Platform communication outage (seconds)", "مدة انقطاع الاتصال بالمنصة بالثواني"],
   ];
