@@ -60,7 +60,7 @@ static bool validate_bundle(const cJSON *bundle) {
   if (!number_value(bundle, "contract_version", &contract) || contract != 1 ||
       !number_value(bundle, "config_version", &version) || !version ||
       !string_value(bundle, "site_uuid", &site_uuid) || strcmp(site_uuid, expected_site_uuid) ||
-      !cJSON_IsArray(sensors) || cJSON_GetArraySize(sensors) < 1 ||
+      !cJSON_IsArray(sensors) ||
       cJSON_GetArraySize(sensors) > CONFIG_MAX_SENSORS ||
       !cJSON_IsObject(failover) || !cJSON_IsBool(cJSON_GetObjectItem(failover, "enabled")) ||
       !number_value(failover, "primary_unavailable_after_seconds", &contract) || !contract ||
