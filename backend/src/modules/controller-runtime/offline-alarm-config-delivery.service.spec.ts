@@ -9,7 +9,7 @@ function database() {
   db.pragma("foreign_keys=ON");
   db.exec(`
     CREATE TABLE sites(id INTEGER PRIMARY KEY,uuid TEXT,code TEXT,active INTEGER);
-    CREATE TABLE devices(id INTEGER PRIMARY KEY,device_id TEXT,site_id INTEGER);
+    CREATE TABLE devices(id INTEGER PRIMARY KEY,device_id TEXT,site_id INTEGER,status TEXT,activated INTEGER);
     CREATE TABLE device_platform_bindings(
       platform_binding_id TEXT PRIMARY KEY,device_identity TEXT,site_code TEXT,status TEXT
     );
@@ -32,7 +32,7 @@ function database() {
       recipient_role TEXT,channels_json TEXT
     );
     INSERT INTO sites VALUES(1,'e70cb67a-0ab0-4e57-ac61-d6142990ca37','SITE1',1);
-    INSERT INTO devices VALUES(1,'CTRL1',1);
+    INSERT INTO devices VALUES(1,'CTRL1',1,'active',1);
     INSERT INTO device_platform_bindings VALUES(
       '11111111-1111-4111-8111-111111111111','CTRL1','SITE1','ACTIVE'
     );
@@ -92,6 +92,16 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const updated = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:06:00Z"));
     expect(updated.config_version).toBe(2);
     expect(updated.checksum_sha256).not.toBe(first.checksum_sha256);
+  });
+
+  it("sends a disabled bundle when the Site or controller is inactive", () => {
+    db = database();
+    const service = new OfflineAlarmConfigDeliveryService(db);
+    db.prepare("UPDATE sites SET active=0 WHERE id=1").run();
+    const inactive = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
+    expect(inactive.available).toBe(true);
+    const bundle = JSON.parse(inactive.data);
+    expect(bundle).toMatchObject({ sensors: [], sms_failover: { enabled: false }, sms_targets: [], critical_escalation_steps: [] });
   });
 
   it("fails closed when the binding or effective alarm sensors are missing", () => {
