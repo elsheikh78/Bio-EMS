@@ -50,7 +50,7 @@ page('04-gsm-interface.svg','MAIN / SIM800L 2G UART','Q1 inverter is REQUIRED wi
 'External GSM antenna only through verified RF path; do not also fit the spring antenna blindly.',
 'RST/DTR/RING/audio left unconnected for awake bench profile. Verify actual breakout power-on circuit.',
 'Commands: gsmdiag; gsmtest +international-number. One REAL SMS; acceptance is not delivery.',
-'No automatic SMS alarms or GPRS fallback implemented. Do not treat this as a commissioned alarm system.'
+'SMS failover candidate: HQT-5 + real hardware qualification required before commissioning.'
 ])
 # Layout is deliberately separate from electrical connections.
 a=['<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000">','<rect width="1400" height="1000" fill="white"/>',txt(40,50,'BIO-EMS | Installation layout / not to scale',30),txt(40,90,'Use electrical sheets 01–04 for connections. Positions are an arrangement, not a drilling template.',18)]
