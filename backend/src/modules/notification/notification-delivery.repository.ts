@@ -217,9 +217,7 @@ export class NotificationDeliveryRepository {
     severity: "WARNING" | "CRITICAL";
   }> {
     return this.database.prepare(
-      `SELECT site_id,recipient_id,channel,
-        CASE MAX(CASE severity WHEN 'CRITICAL' THEN 2 ELSE 1 END)
-          WHEN 2 THEN 'CRITICAL' ELSE 'WARNING' END AS severity
+      `SELECT site_id,recipient_id,channel,'WARNING' AS severity
        FROM notification_deliveries
        WHERE status IN ('SENT','DELIVERED') AND notification_event_id IN (
          SELECT id FROM notification_events
