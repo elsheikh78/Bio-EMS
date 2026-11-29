@@ -101,8 +101,9 @@ describe("OfflineAlarmConfigDeliveryService", () => {
       available: false, reason: "CONFIGURATION_NOT_READY", done: true,
     });
     db.prepare("UPDATE sensors SET enabled=0 WHERE id=1").run();
-    expect(service.getChunk("11111111-1111-4111-8111-111111111111", 0)).toMatchObject({
-      available: false, reason: "CONFIGURATION_NOT_READY",
-    });
+    const disabled = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
+    expect(disabled.available).toBe(true);
+    const bundle = JSON.parse(disabled.data);
+    expect(bundle).toMatchObject({ sensors: [], sms_failover: { enabled: false }, sms_targets: [], critical_escalation_steps: [] });
   });
 });
