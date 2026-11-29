@@ -118,6 +118,7 @@ export function SystemOwnerFeatureSettingsPage() {
     ["batteryLow", "Backup battery low", "انخفاض البطارية الاحتياطية"],
     ["policyError", "Settings fault", "خطأ الإعدادات"],
     ["smsFailoverConfigReady", "SMS Failover configuration verified", "تم التحقق من إعدادات SMS Failover"],
+    ["smsFailoverAlarmStateReady", "Local alarm state persistence ready", "حفظ حالة الإنذارات المحلية جاهز"],
     ["smsFailoverEnabled", "Autonomous Main SMS Failover enabled", "إرسال SMS التلقائي من Main مفعّل"],
     ["smsWorkerReady", "SIM800L SMS worker ready", "وحدة إرسال SIM800L جاهزة"],
     ["smsFailoverJournalReady", "SMS journal ready", "سجل رسائل SMS جاهز"],
