@@ -83,7 +83,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
 
   it("keeps config version stable until the effective inputs change", () => {
     db = database();
-    const service = new OfflineAlarmConfigDeliveryService(db);
+    const service = new OfflineAlarmConfigDeliveryService(db, 4096);
     const first = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:00:00Z"));
     const second = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:05:00Z"));
     expect(second.config_version).toBe(first.config_version);
