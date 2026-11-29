@@ -12,6 +12,7 @@ function bundle(configVersion: number, siteUuid = SITE_UUID) {
     contract_version: 1 as const,
     config_version: configVersion,
     site_uuid: siteUuid,
+    device_id: "BIO-CTRL-001",
     issued_at: "2026-08-31T15:29:00Z",
     sensors: [
       {
