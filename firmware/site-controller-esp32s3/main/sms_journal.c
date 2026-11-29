@@ -1,0 +1,175 @@
+#include "sms_journal.h"
+#include "cJSON.h"
+#include "gsm_protocol.h"
+#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define SMS_JOURNAL_DIR "/sdcard/biosms"
+#define SMS_KEY_LENGTH 64
+#define SMS_MESSAGE_MAX 160
+
+static bool opened;
+
+static bool valid_key(const char *key) {
+  if (!key || strlen(key) != SMS_KEY_LENGTH) return false;
+  for (size_t i = 0; i < SMS_KEY_LENGTH; i++)
+    if (!((key[i] >= '0' && key[i] <= '9') || (key[i] >= 'a' && key[i] <= 'f'))) return false;
+  return true;
+}
+static void path_for(char *path, size_t size, const char *key, bool temporary) {
+  snprintf(path, size, "%s/%s.%s", SMS_JOURNAL_DIR, key, temporary ? "tmp" : "json");
+}
+static const char *status_name(bioems_sms_journal_status_t status) {
+  switch (status) {
+    case BIOEMS_SMS_JOURNAL_QUEUED: return "QUEUED";
+    case BIOEMS_SMS_JOURNAL_SUBMITTING: return "SUBMITTING";
+    case BIOEMS_SMS_JOURNAL_NOT_SUBMITTED: return "NOT_SUBMITTED";
+    case BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN: return "SUBMISSION_UNKNOWN";
+    case BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED: return "MODEM_ACCEPTED";
+  }
+  return "SUBMISSION_UNKNOWN";
+}
+static bioems_sms_journal_status_t parse_status(const char *status) {
+  if (!strcmp(status, "QUEUED")) return BIOEMS_SMS_JOURNAL_QUEUED;
+  if (!strcmp(status, "SUBMITTING")) return BIOEMS_SMS_JOURNAL_SUBMITTING;
+  if (!strcmp(status, "NOT_SUBMITTED")) return BIOEMS_SMS_JOURNAL_NOT_SUBMITTED;
+  if (!strcmp(status, "MODEM_ACCEPTED")) return BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED;
+  return BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN;
+}
+static cJSON *read_record(const char *key) {
+  char path[160];
+  path_for(path, sizeof(path), key, false);
+  FILE *file = fopen(path, "rb");
+  if (!file) return NULL;
+  char data[1024];
+  size_t length = fread(data, 1, sizeof(data) - 1, file);
+  bool complete = !ferror(file) && feof(file);
+  fclose(file);
+  if (!complete) return NULL;
+  data[length] = 0;
+  return cJSON_Parse(data);
+}
+static bool write_record(const char *key, const cJSON *record) {
+  char path[160], temporary[160];
+  path_for(path, sizeof(path), key, false);
+  path_for(temporary, sizeof(temporary), key, true);
+  char *json = cJSON_PrintUnformatted(record);
+  if (!json) return false;
+  FILE *file = fopen(temporary, "wb");
+  bool ok = file && fwrite(json, 1, strlen(json), file) == strlen(json) &&
+      fflush(file) == 0 && fsync(fileno(file)) == 0;
+  if (file && fclose(file) != 0) ok = false;
+  if (ok) ok = rename(temporary, path) == 0;
+  if (!ok) unlink(temporary);
+  free(json);
+  return ok;
+}
+static bool set_status(cJSON *record, bioems_sms_journal_status_t status) {
+  cJSON_ReplaceItemInObject(record, "status", cJSON_CreateString(status_name(status)));
+  cJSON_ReplaceItemInObject(record, "updated_at_us",
+                            cJSON_CreateNumber((double)esp_timer_get_time()));
+  return true;
+}
+
+bool bioems_sms_journal_open(void) {
+  opened = false;
+  struct stat info;
+  if (mkdir(SMS_JOURNAL_DIR, 0700) != 0 &&
+      (stat(SMS_JOURNAL_DIR, &info) != 0 || !S_ISDIR(info.st_mode))) return false;
+  DIR *directory = opendir(SMS_JOURNAL_DIR);
+  if (!directory) return false;
+  struct dirent *entry;
+  while ((entry = readdir(directory))) {
+    size_t length = strlen(entry->d_name);
+    if (length != SMS_KEY_LENGTH + 5 || strcmp(entry->d_name + SMS_KEY_LENGTH, ".json")) continue;
+    char key[SMS_KEY_LENGTH + 1];
+    memcpy(key, entry->d_name, SMS_KEY_LENGTH);
+    key[SMS_KEY_LENGTH] = 0;
+    if (!valid_key(key)) continue;
+    cJSON *record = read_record(key);
+    cJSON *status = record ? cJSON_GetObjectItemCaseSensitive(record, "status") : NULL;
+    if (cJSON_IsString(status) &&
+        (!strcmp(status->valuestring, "SUBMITTING") || !strcmp(status->valuestring, "QUEUED"))) {
+      set_status(record, !strcmp(status->valuestring, "SUBMITTING")
+                             ? BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN
+                             : BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+      write_record(key, record);
+    }
+    cJSON_Delete(record);
+  }
+  closedir(directory);
+  opened = true;
+  return true;
+}
+
+bool bioems_sms_journal_queue(const char *key, const char *recipient_uuid,
+                             const char *phone, const char *message) {
+  if (!opened || !valid_key(key) || !recipient_uuid || strlen(recipient_uuid) != 36 ||
+      !gsm_phone_valid(phone) || !gsm_message_valid(message) || strlen(message) > SMS_MESSAGE_MAX)
+    return false;
+  cJSON *record = read_record(key);
+  if (record) {
+    cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
+    cJSON *attempts = cJSON_GetObjectItemCaseSensitive(record, "attempts");
+    if (!cJSON_IsString(status) || !cJSON_IsNumber(attempts) ||
+        (strcmp(status->valuestring, "NOT_SUBMITTED") != 0) || attempts->valueint >= 3) {
+      cJSON_Delete(record);
+      return false;
+    }
+    set_status(record, BIOEMS_SMS_JOURNAL_QUEUED);
+    bool ok = write_record(key, record);
+    cJSON_Delete(record);
+    return ok;
+  }
+  record = cJSON_CreateObject();
+  if (!record) return false;
+  cJSON_AddStringToObject(record, "idempotency_key", key);
+  cJSON_AddStringToObject(record, "recipient_uuid", recipient_uuid);
+  cJSON_AddStringToObject(record, "phone", phone);
+  cJSON_AddStringToObject(record, "message", message);
+  cJSON_AddStringToObject(record, "status", "QUEUED");
+  cJSON_AddNumberToObject(record, "attempts", 0);
+  cJSON_AddNumberToObject(record, "updated_at_us", (double)esp_timer_get_time());
+  bool ok = write_record(key, record);
+  cJSON_Delete(record);
+  return ok;
+}
+
+bool bioems_sms_journal_start(const char *key, char *phone, size_t phone_size,
+                              char *message, size_t message_size) {
+  if (!opened || !valid_key(key) || !phone || !message) return false;
+  cJSON *record = read_record(key);
+  if (!record) return false;
+  cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
+  cJSON *attempts = cJSON_GetObjectItemCaseSensitive(record, "attempts");
+  cJSON *phone_item = cJSON_GetObjectItemCaseSensitive(record, "phone");
+  cJSON *message_item = cJSON_GetObjectItemCaseSensitive(record, "message");
+  bool valid = cJSON_IsString(status) && !strcmp(status->valuestring, "QUEUED") &&
+      cJSON_IsNumber(attempts) && attempts->valueint < 3 &&
+      cJSON_IsString(phone_item) && cJSON_IsString(message_item) &&
+      strlen(phone_item->valuestring) < phone_size && strlen(message_item->valuestring) < message_size;
+  if (valid) {
+    strcpy(phone, phone_item->valuestring);
+    strcpy(message, message_item->valuestring);
+    cJSON_ReplaceItemInObject(record, "attempts", cJSON_CreateNumber(attempts->valueint + 1));
+    set_status(record, BIOEMS_SMS_JOURNAL_SUBMITTING);
+    valid = write_record(key, record);
+  }
+  cJSON_Delete(record);
+  return valid;
+}
+
+bool bioems_sms_journal_finish(const char *key, bioems_sms_journal_status_t status) {
+  if (!opened || !valid_key(key) || status == BIOEMS_SMS_JOURNAL_QUEUED ||
+      status == BIOEMS_SMS_JOURNAL_SUBMITTING) return false;
+  cJSON *record = read_record(key);
+  if (!record) return false;
+  set_status(record, status);
+  bool ok = write_record(key, record);
+  cJSON_Delete(record);
+  return ok;
+}
+bool bioems_sms_journal_ready(void) { return opened; }
