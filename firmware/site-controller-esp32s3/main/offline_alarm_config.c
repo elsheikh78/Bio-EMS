@@ -177,7 +177,9 @@ static bool load_active(void) {
       number_value(wrapper, "config_version", &version) && version &&
       hash_matches(bundle_json, checksum);
   cJSON *bundle = valid ? cJSON_Parse(bundle_json) : NULL;
-  valid = valid && bundle && validate_bundle(bundle);
+  unsigned bundle_version = 0;
+  valid = valid && bundle && validate_bundle(bundle) &&
+      number_value(bundle, "config_version", &bundle_version) && bundle_version == version;
   if (valid) {
     cJSON_Delete(active_bundle);
     active_bundle = bundle;
