@@ -69,6 +69,7 @@ static bool validate_bundle(const cJSON *bundle) {
       !cJSON_IsArray(steps) || cJSON_GetArraySize(steps) > CONFIG_MAX_STEPS)
     return false;
   bool channels[CONFIG_MAX_SENSORS + 1] = {0};
+  unsigned warning_threshold_count = 0, critical_threshold_count = 0;
   const cJSON *sensor = NULL;
   cJSON_ArrayForEach(sensor, sensors) {
     unsigned channel = 0, critical_delay = 0;
@@ -90,6 +91,10 @@ static bool validate_bundle(const cJSON *bundle) {
         !number_value(sensor, "critical_delay_seconds", &critical_delay) || critical_delay > 86400)
       return false;
     channels[channel] = true;
+    if (cJSON_IsNumber(low) || cJSON_IsNumber(high)) critical_threshold_count++;
+    if (cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_low")) ||
+        cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(sensor, "warning_high")))
+      warning_threshold_count++;
     const cJSON *warning_delay = cJSON_GetObjectItemCaseSensitive(sensor, "warning_delay_seconds");
     if (warning_delay && (!cJSON_IsNumber(warning_delay) || warning_delay->valueint < 0 ||
                           warning_delay->valuedouble != warning_delay->valueint ||
@@ -138,8 +143,10 @@ static bool validate_bundle(const cJSON *bundle) {
   }
   if (cJSON_IsTrue(cJSON_GetObjectItem(failover, "enabled")) &&
       (cJSON_GetArraySize(sensors) == 0 || cJSON_GetArraySize(targets) == 0 ||
-       (warning_target_count == 0 && cJSON_GetArraySize(steps) == 0) ||
-       (cJSON_GetArraySize(steps) > 0 && critical_target_count == 0))) return false;
+       (warning_threshold_count == 0 && critical_threshold_count == 0) ||
+       (warning_threshold_count > 0 && warning_target_count == 0) ||
+       (critical_threshold_count > 0 &&
+        (cJSON_GetArraySize(steps) == 0 || critical_target_count == 0)))) return false;
   return true;
 }
 static bool load_active(void) {
