@@ -111,19 +111,28 @@ describe("offline alarm evaluator", () => {
     });
   });
 
-  it("maps acquisition failures to sensor fault and resets alarm timing", () => {
+  it("reports sensor fault without discarding an active alarm lifecycle", () => {
     const evaluator = new OfflineAlarmEvaluator();
     evaluateAt(evaluator, "2026-08-31T17:00:00Z", 1.5);
-    const disconnected = cycle("2026-08-31T17:00:10Z", null, "DISCONNECTED");
+    const active = evaluateAt(evaluator, "2026-08-31T17:00:30Z", 1.5);
+    expect(active.phase).toBe("ACTIVE");
+    const disconnected = cycle("2026-08-31T17:00:40Z", null, "DISCONNECTED");
     const fault = evaluator.evaluate(bundle, disconnected)[0];
-    const pendingAgain = evaluateAt(evaluator, "2026-08-31T17:00:11Z", 1.5);
+    const stillActive = evaluateAt(evaluator, "2026-08-31T17:00:41Z", 1.5);
 
     expect(fault).toMatchObject({
       condition: "SENSOR_FAULT",
       phase: "FAULT",
       value_celsius: null,
+      first_observed_at: "2026-08-31T17:00:00Z",
+      activated_at: "2026-08-31T17:00:30Z",
     });
-    expect(pendingAgain.first_observed_at).toBe("2026-08-31T17:00:11Z");
+    expect(stillActive).toMatchObject({
+      condition: "CRITICAL_LOW",
+      phase: "ACTIVE",
+      first_observed_at: "2026-08-31T17:00:00Z",
+      activated_at: "2026-08-31T17:00:30Z",
+    });
   });
 
   it("rejects identity mismatch and non-monotonic time", () => {
