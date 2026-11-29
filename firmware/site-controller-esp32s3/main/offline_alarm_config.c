@@ -127,7 +127,8 @@ static bool validate_bundle(const cJSON *bundle) {
     previous_delay = delay;
   }
   if (cJSON_IsTrue(cJSON_GetObjectItem(failover, "enabled")) &&
-      (cJSON_GetArraySize(targets) == 0 || cJSON_GetArraySize(steps) == 0)) return false;
+      (cJSON_GetArraySize(sensors) == 0 || cJSON_GetArraySize(targets) == 0 ||
+       cJSON_GetArraySize(steps) == 0)) return false;
   return true;
 }
 static bool load_active(void) {
