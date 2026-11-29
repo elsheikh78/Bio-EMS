@@ -54,6 +54,23 @@ describe("SmsFailoverService", () => {
     expect(send.mock.calls[0][0].idempotencyKey).not.toContain(request.recipient);
   });
 
+  it("sends an eligible WARNING alarm through the failover gateway", async () => {
+    const warningEvent: NotificationEventInput = {
+      ...criticalEvent,
+      deduplicationKey: "alarm:13:warning",
+      payload: { severity: "WARNING", sensorId: 8 },
+    };
+    await expect(service.attempt({
+      event: warningEvent,
+      primaryCommunication: "UNAVAILABLE",
+      recipient: "+201001234567",
+    })).resolves.toMatchObject({ status: "SENT" });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      event: warningEvent,
+      recipient: "+201001234567",
+    }));
+  });
+
   it("fails closed before the gateway when an eligible recipient is not E.164", async () => {
     await expect(
       service.attempt({
