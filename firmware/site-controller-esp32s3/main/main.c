@@ -1005,7 +1005,9 @@ static void sim_poll_task(void *argument) {
                    (double)sample.tenths_celsius[probe] / 10.0);
           bioems_alarm_event_t alarm_event;
           if (bioems_alarm_engine_evaluate(channel, (double)sample.tenths_celsius[probe] / 10.0,
-                                           esp_timer_get_time(), &alarm_event) &&
+                                           esp_timer_get_time(),
+                                           atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
+                                           &alarm_event) &&
               cycle_alarm_count < sizeof(cycle_alarm_events) / sizeof(cycle_alarm_events[0]))
             cycle_alarm_events[cycle_alarm_count++] = alarm_event;
           int written = snprintf(readings + used, sizeof(readings) - used,
