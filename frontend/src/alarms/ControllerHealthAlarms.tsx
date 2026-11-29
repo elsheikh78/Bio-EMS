@@ -56,7 +56,10 @@ export function ControllerHealthAlarms({
         </Alert>
       )}
       {(smsStatus.data ?? []).map((item) => {
-        const healthy = item.smsFailoverConfigReady && (!item.smsFailoverEnabled || item.smsWorkerReady);
+        const journalHealthy = item.smsFailoverJournalReady &&
+          item.smsFailoverJournalRecords < item.smsFailoverJournalCapacity;
+        const healthy = item.smsFailoverConfigReady &&
+          (!item.smsFailoverEnabled || (item.smsWorkerReady && journalHealthy));
         const severity = !item.reportedAt ? "info" : healthy ? "success" : "warning";
         return (
           <Alert severity={severity} key={item.bindingId}>
