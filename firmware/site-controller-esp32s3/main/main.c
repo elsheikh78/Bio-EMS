@@ -962,8 +962,7 @@ static void enqueue_alarm_sms_target(const bioems_alarm_event_t *event, const cJ
   else
     snprintf(message, sizeof(message), "BIO-EMS %s CH%u %.1fC %s EVT%.8s",
              event->severity, event->channel, event->value_celsius, timestamp, event->event_id);
-  if (!bioems_sms_worker_enqueue(key, uuid->valuestring, phone->valuestring, message))
-    ESP_LOGW(TAG, "SMS_FAILOVER_NOT_QUEUED: event=%.8s recipient=%.8s", event->event_id, uuid->valuestring);
+  bioems_sms_worker_enqueue(key, uuid->valuestring, phone->valuestring, message);
 }
 
 static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
