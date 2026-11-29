@@ -7,6 +7,7 @@ export type PrimaryCommunicationState = (typeof PRIMARY_COMMUNICATION_STATES)[nu
 export const SMS_FAILOVER_REASONS = {
   PRIMARY_AVAILABLE: "PRIMARY_AVAILABLE",
   CRITICAL_ALARM_DURING_OUTAGE: "CRITICAL_ALARM_DURING_OUTAGE",
+  WARNING_ALARM_DURING_OUTAGE: "WARNING_ALARM_DURING_OUTAGE",
   DEVICE_OFFLINE_DURING_OUTAGE: "DEVICE_OFFLINE_DURING_OUTAGE",
   EVENT_NOT_ELIGIBLE: "EVENT_NOT_ELIGIBLE",
 } as const;
@@ -44,7 +45,7 @@ export type SmsFailoverResult =
   | { status: "SENT"; idempotencyKey: string; receipt: SmsGatewayReceipt }
   | { status: "FAILED"; idempotencyKey: string };
 
-const e164Schema = z.string().regex(/^\+[1-9]\d{7,14}$/);
+const e164Schema = z.string().regex(/^\\+[1-9]\\d{7,14}$/);
 
 export function assertE164Recipient(recipient: string): void {
   if (!e164Schema.safeParse(recipient).success) {
