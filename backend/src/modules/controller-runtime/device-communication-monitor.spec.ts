@@ -58,6 +58,17 @@ describe("DeviceCommunicationMonitor", () => {
     expect(types).toEqual([{event_type:"DEVICE_OFFLINE"},{event_type:"DEVICE_ONLINE"}]);
   });
 
+  it("does not send an ONLINE recovery notification for the first-ever heartbeat", () => {
+    db = database();
+    db.prepare("UPDATE devices SET last_seen_at=NULL WHERE id=1").run();
+    const monitor = new DeviceCommunicationMonitor(db);
+    monitor.tick(new Date("2026-11-29T10:00:00.000Z"));
+    db.prepare("UPDATE devices SET last_seen_at=? WHERE id=1").run("2026-11-29T10:10:00.000Z");
+    expect(monitor.tick(new Date("2026-11-29T10:10:01.000Z")).events).toBe(0);
+    expect(db.prepare("SELECT status FROM device_communication_state").get()).toEqual({status:"ONLINE"});
+    expect(db.prepare("SELECT * FROM notification_events").all()).toHaveLength(0);
+  });
+
   it("does not generate offline alerts for devices that have never checked in", () => {
     db = database();
     db.prepare("UPDATE devices SET last_seen_at=NULL WHERE id=1").run();
