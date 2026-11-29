@@ -22,7 +22,7 @@ Device provisioning and installation discovery remain platform operations.
 
 ## Operating firmware upload
 
-Tab **6 Operating firmware** installs bundled Main pilot.10 and Nano bench.2 directly
+Tab **6 Operating firmware** installs bundled Main pilot.11 and Nano bench.2 directly
 over USB, including both classic 57600 and new 115200 Nano bootloaders. No platform,
 Arduino IDE, internet or commissioning is required for the integrated bench path.
 The Windows package must contain both firmware manifests and the runtime tools.
@@ -158,7 +158,7 @@ Arduino IDE dependency on the operator PC.
 ## 0.4.0 integrated Main -> RS485 -> Nano -> four probes
 Select `Main + Nano / 4 sensors via RS485`, the expected SIM address (1–4),
 and the Main USB-UART COM port. The freshness gap must be at least 20 seconds.
-Both boards must already have the governed operating firmware: Main pilot.10,
+Both boards must already have the governed operating firmware: Main pilot.11,
 Nano bench.2. Do not use the isolated QC sketches. Use tab 6 to install operating firmware; tab 5 only flashes isolated QC images. No platform login is
 needed for integrated acquisition. Disconnect Nano USB during RS485 operation.
 Confirm the approved supply and USB power path before connecting Main USB.
@@ -185,3 +185,7 @@ Qualification metrics retain the former numeric gates: `sensor_cables` needs
 `unexplained_reboots = 0` and `unrecovered_faults = 0`. Enter these in Metrics JSON.
 Missing/invalid metrics cannot be saved as PASS; out-of-limit values are recorded
 as FAIL. These are operator-entered measurements, not automatically read counters.
+
+
+## 0.7.2 SMS Failover candidate / HQT-5
+The SMS Failover feature branch adds manual HQT-5 acceptance for local Warning/Critical alarms, authenticated Platform-path loss, SIM800L submission outcomes, recovery, reboot deduplication, persistent journal integrity/capacity, and Platform-side Main OFFLINE notification. These are manual hardware checks; `gsmtest` alone is not evidence of automatic failover. Do not record PASS without a real Main, SIM800L, SIM/network, SD card, 4V burst supply and handset evidence.
