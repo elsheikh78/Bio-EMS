@@ -33,6 +33,11 @@ static void sms_task(void *argument) {
       continue;
     }
     if (!bioems_sms_journal_start(job.key)) continue;
+    if (atomic_load(&primary_available)) {
+      bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+      memset(&job, 0, sizeof(job));
+      continue;
+    }
     bioems_gsm_sms_result_t result = bioems_gsm_sms_result(job.phone, job.message);
     bioems_sms_journal_status_t status =
       result == BIOEMS_GSM_MODEM_ACCEPTED ? BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED :
