@@ -70,6 +70,17 @@ describe("local emergency SMS failover", () => {
     expect(result[0]?.status).toBe("SENT");
     expect(sent).toHaveLength(1);
     expect(sent[0]?.recipient).toBe("+201001234567");
+    expect(sent[0]?.message).toContain("CRITICAL");
+  });
+
+  it("sends an active warning alarm to configured SMS targets after the outage threshold", async () => {
+    const { service, sent } = harness();
+    service.setPrimaryTransportAvailable(false, "2026-08-31T17:00:00Z");
+    const warning = { ...alarm, condition: "WARNING_HIGH" as const };
+    const result = await service.process(bundle, warning, "2026-08-31T17:06:00Z");
+    expect(result[0]?.status).toBe("SENT");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.message).toContain("WARNING");
   });
 
   it("suppresses duplicate local sends for the same alarm and escalation step", async () => {
@@ -81,11 +92,10 @@ describe("local emergency SMS failover", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("does not send warning, pending, or fault evaluations", async () => {
+  it("does not send pending or sensor-fault evaluations", async () => {
     const { service, sent } = harness();
     service.setPrimaryTransportAvailable(false, "2026-08-31T17:00:00Z");
     for (const evaluation of [
-      { ...alarm, condition: "WARNING_HIGH" as const },
       { ...alarm, phase: "PENDING" as const },
       { ...alarm, condition: "SENSOR_FAULT" as const, phase: "FAULT" as const },
     ]) {
