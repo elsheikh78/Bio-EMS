@@ -487,13 +487,13 @@ export class InstallationService {
         owned?.id ??
         Number(
           this.database
-            .prepare(`INSERT INTO sites(code,name,location,timezone) VALUES(?,?,?,?)`)
-            .run(site.code, site.name, site.location ?? null, site.timezone).lastInsertRowid
+            .prepare(`INSERT INTO sites(uuid,code,name,location,timezone) VALUES(?,?,?,?,?)`)
+            .run(randomUUID(), site.code, site.name, site.location ?? null, site.timezone).lastInsertRowid
         );
       if (owned)
         this.database
-          .prepare(`UPDATE sites SET name=?,location=?,timezone=? WHERE id=?`)
-          .run(site.name, site.location ?? null, site.timezone, siteId);
+          .prepare(`UPDATE sites SET uuid=COALESCE(uuid,?),name=?,location=?,timezone=? WHERE id=?`)
+          .run(randomUUID(), site.name, site.location ?? null, site.timezone, siteId);
       else
         this.database
           .prepare(
