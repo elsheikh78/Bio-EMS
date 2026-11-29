@@ -48,11 +48,12 @@ Base: `main` (unchanged)
 1. **No build/test result is claimed.** GitHub Actions/CI status has not yet been verified for the latest head. No ESP-IDF firmware build, backend test suite, frontend build, Windows Tester build or static analysis has been run in a local checkout.
 2. **No physical hardware qualification has been performed.** SIM800L 2G registration/coverage, SIM credit, antenna, UART levels, 4V burst rail, modem transient current, SD persistence, reboot behavior and handset receipt remain HQT-5 tests.
 3. The Main local alarm engine requires a valid, authenticated, applied configuration and writable SD journal. If either is unavailable, autonomous SMS failover is not ready; health reports the readiness state.
-4. The device reports applied configuration via controller-health telemetry after it has verified and persisted the bundle. This is not a separate command/ack protocol; the Platform UI should treat the reported revision/checksum as the evidence of application.
-5. A revoked/unreachable binding cannot receive a new disable configuration while completely offline. The last verified local configuration remains active until communication returns or the binding is cleared locally. This is an inherent offline revocation boundary and must be considered in operational procedures.
-6. Main-side modem acceptance is not handset delivery. A delivery report is not currently implemented; HQT-5 must independently confirm handset receipt.
-7. The broader Product Decision describing COM-CELL as an independent LTE/SMS gateway has not been changed. This implementation task uses the SIM800L already installed in Main and does not make COM-CELL a prerequisite.
-8. No source changes were made directly to `main`; all changes are isolated on this feature branch. The PR remains draft and must not be merged or deployed until tests and HQT-5 acceptance pass.
+4. The current Main primary-outage delay is 300 seconds (5 minutes) in the config builder; it is a source default, not yet a customer-editable UI setting. Change it only through a reviewed configuration change.
+5. The device reports applied configuration via controller-health telemetry after it has verified and persisted the bundle. This is not a separate command/ack protocol; the Platform UI should treat the reported revision/checksum as the evidence of application.
+6. A revoked/unreachable binding cannot receive a new disable configuration while completely offline. The last verified local configuration remains active until communication returns or the binding is cleared locally. This is an inherent offline revocation boundary and must be considered in operational procedures.
+7. Main-side modem acceptance is not handset delivery. A delivery report is not currently implemented; HQT-5 must independently confirm handset receipt.
+8. The broader Product Decision describing COM-CELL as an independent LTE/SMS gateway has not been changed. This implementation task uses the SIM800L already installed in Main and does not make COM-CELL a prerequisite.
+9. No source changes were made directly to `main`; all changes are isolated on this feature branch. The PR remains draft and must not be merged or deployed until tests and HQT-5 acceptance pass.
 
 ## Files added or materially changed
 
