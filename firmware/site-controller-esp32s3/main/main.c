@@ -479,6 +479,7 @@ static void clear_binding(void) {
   nvs_commit(handle);
   nvs_close(handle);
   bioems_alarm_config_clear();
+  bioems_alarm_engine_clear();
   printf("local binding cleared; backend binding must be revoked separately by System Owner\n");
 }
 
