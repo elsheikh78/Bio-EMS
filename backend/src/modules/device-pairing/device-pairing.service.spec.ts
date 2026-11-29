@@ -20,6 +20,12 @@ describe("DevicePairingService", () => {
         uuid TEXT NOT NULL UNIQUE,
         status TEXT NOT NULL
       );
+      CREATE TABLE sites (
+        id INTEGER PRIMARY KEY,
+        uuid TEXT NOT NULL,
+        code TEXT NOT NULL UNIQUE
+      );
+      INSERT INTO sites VALUES(1,'e70cb67a-0ab0-4e57-ac61-d6142990ca37','MANIAL');
       CREATE TABLE platform_installation_revisions (
         id INTEGER PRIMARY KEY,
         installation_id INTEGER NOT NULL,
@@ -131,6 +137,7 @@ describe("DevicePairingService", () => {
     expect(claimed.installation_id).toBe("11111111-1111-4111-8111-111111111111");
     expect(claimed.device_id).toBe("CTRL-001");
     expect(claimed.site_code).toBe("MANIAL");
+    expect(claimed.site_uuid).toBe("e70cb67a-0ab0-4e57-ac61-d6142990ca37");
     expect(claimed.configuration).toMatchObject({
       revision: 3,
       checksum: "a".repeat(64),
