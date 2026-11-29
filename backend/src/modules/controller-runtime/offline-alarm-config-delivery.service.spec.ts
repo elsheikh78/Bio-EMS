@@ -88,6 +88,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const second = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:05:00Z"));
     expect(second.config_version).toBe(first.config_version);
     expect(second.checksum_sha256).toBe(first.checksum_sha256);
+    expect(JSON.parse(second.data).issued_at).toBe(JSON.parse(first.data).issued_at);
     db.prepare("UPDATE sensors SET warning_high=6 WHERE id=1").run();
     const updated = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:06:00Z"));
     expect(updated.config_version).toBe(2);
