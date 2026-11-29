@@ -15,7 +15,7 @@ One ESP32-S3 Main, one Nano SIM-D4, four independent DS18B20 channels. Power sup
 
 This document contains exact named-terminal schedules for the supported bench interfaces, with conditional and held circuits explicitly identified. It is NOT a fully qualified assembly reference. No physical measurements, continuity check, or energisation test was performed. Host protocol/calendar/offline-queue tests and a full ESP-IDF v5.5.5 ESP32-S3 build passed; CI is tracked in PR #304. No dimensional drilling template is supplied.
 
-Firmware target: 0.1.0-pilot.7. RS485/SD/Ethernet pin assignments are retained; DS3231 UTC restore and explicit SIM800L bench commands are now implemented. This is still a bench engineering reference: code tests do not certify the actual assembly. Autonomous SMS alarm/fallback policy is NOT implemented. Source and drawings must be reviewed together.
+Historical wiring reference; current firmware target is 0.1.0-pilot.11. RS485/SD/Ethernet and SIM800L pin assignments remain unchanged. The SMS Failover feature branch adds the local alarm/config/journal path; this is source-only and does not certify the actual assembly. HQT-5 must qualify the 4V burst rail, modem registration, antenna, offline alarms and handset receipt.
 
 ## Identification
 PS1 = existing S-72-24, 24V/3A supply.
@@ -209,7 +209,7 @@ RST, DTR, RING and audio terminals remain unconnected in this awake bench profil
 
 Antenna: external GSM 850/900/1800/1900MHz antenna, 50-ohm matching RF cable and bulkhead. Confirm miniature connector type on the real PCB. Use ONE intended antenna path; do not connect the spring antenna and external path simultaneously without checking board RF routing. NET pad is not general ground. Actual 2G registration is a commissioning test, not guaranteed by the drawing.
 
-Commands at the existing USB console: `rtc`, `gsmdiag`, `gsmtest +<country-number>`. The last sends one real fixed English bench SMS; it can cost credit. Success means accepted by modem/network, not delivery. Ambiguous submissions are not automatically retried. No recipient is stored and no unattended SMS is generated.
+Commands at the existing USB console: `rtc`, `gsmdiag`, `gsmtest +<country-number>`. The last sends one real fixed English bench SMS; it can cost credit. Success means accepted by modem/network, not delivery. `gsmtest` does not store a recipient. Automatic SMS recipients and alarm thresholds are delivered separately in the authenticated, versioned offline configuration; Main retains the last verified configuration. Ambiguous submissions are recorded as UNKNOWN and are not automatically retried.
 
 ## 7. Box installation plan
 MAIN: PS1 inside separated mains compartment; insulated fixed barrier and covered mains terminals remain finger-safe when electronics compartment is open. Mains inlet, fuse, switch, protective earth and wire/clearance selection are for a qualified electrician based on actual PS1 ratings and enclosure. No mains wiring on solderless breadboard. This document does not supply an approved mains termination schedule.
@@ -226,7 +226,7 @@ Final box sizes and drilling positions require actual expansion-base dimensions 
 - Verify HW519 levels/direction, LS1 waveform margins, common reference and termination.
 - Confirm sensor wire mapping and separate pullups; flash correct Nano image.
 - Test individual channels, RS485 scan, SD read/write and Ethernet when acquired.
-- Build matching pilot.7 firmware; run `rtc`, cold boot battery restore, `gsmdiag` and explicit `gsmtest` on actual hardware.
+- Build matching pilot.11 firmware; run `rtc`, cold boot battery restore, `gsmdiag` and explicit `gsmtest` on actual hardware.
 - Validate GSM UART matching and 4V burst supply; external antenna and SIM registration.
 - Inspect continuity/polarity/shorts and isolation before any energisation; record measured results.
 - Do not connect external 5V board power and USB concurrently until power-path behaviour is verified.
