@@ -264,7 +264,7 @@ export function SystemOwnerFeatureSettingsPage() {
                                   ? `${health[key]}`
                                   : "—"}
                           </Typography>
-                        ))
+                        ))}
                       {typeof health.smsFailoverConfigChecksum === "string" && (
                         <Typography variant="body2">
                           {ar ? "بصمة إعدادات SMS" : "SMS configuration checksum"}: {health.smsFailoverConfigChecksum.slice(0, 16)}…
