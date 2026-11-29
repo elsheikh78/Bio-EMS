@@ -8,7 +8,6 @@
 #include <string.h>
 
 #define GSM_UART UART_NUM_2
-// UART setup is lazy; only the serial command task calls these entry points.
 static SemaphoreHandle_t mutex;
 #if CONFIG_BIOEMS_GSM_ENABLED
 static bool installed;
@@ -40,9 +39,6 @@ static bool init_locked(void) {
 #endif
 }
 static bool lock(void) {
-  // Modem entry points are called ONLY from the serial command task.
-  // Lazy allocation therefore cannot race with polling/network tasks.
-  if (!mutex) mutex = xSemaphoreCreateMutex();
   return mutex && xSemaphoreTake(mutex, pdMS_TO_TICKS(1000)) == pdTRUE;
 }
 static bool write_all(const char *data, size_t len) {
@@ -70,7 +66,6 @@ static bool command(const char *cmd, gsm_response_t *response, int timeout) {
 static bool prepare(void) {
   if (!init_locked()) return false;
   gsm_response_t r;
-  // ESC cancels an abandoned CMGS editor after an ambiguous previous timeout.
   if (!write_all("\x1b\r", 2)) return false;
   vTaskDelay(pdMS_TO_TICKS(200));
   bool awake=false;
@@ -79,6 +74,13 @@ static bool prepare(void) {
     command("AT+CMGF=1\r", &r, 1000) &&
     command("AT+CSCS=\"GSM\"\r", &r, 1000) &&
     command("AT+CNMI=0,0,0,0,0\r", &r, 1000);
+}
+bool bioems_gsm_init(void) {
+  if (!mutex) mutex = xSemaphoreCreateMutex();
+  if (!mutex || xSemaphoreTake(mutex, pdMS_TO_TICKS(1500)) != pdTRUE) return false;
+  bool ok = init_locked();
+  xSemaphoreGive(mutex);
+  return ok;
 }
 bool bioems_gsm_diagnostics(void) {
   if (!lock()) return false;
@@ -89,26 +91,42 @@ bool bioems_gsm_diagnostics(void) {
     "NOT READY: check power, UART circuit, antenna, SIM/PIN and 2G registration");
   return ok;
 }
-bool bioems_gsm_sms(const char *phone, const char *message) {
-  if (!gsm_phone_valid(phone) || !gsm_message_valid(message) || !lock()) return false;
+bioems_gsm_sms_result_t bioems_gsm_sms_result(const char *phone, const char *message) {
+  if (!gsm_phone_valid(phone) || !gsm_message_valid(message) || !lock())
+    return BIOEMS_GSM_NOT_SUBMITTED;
   gsm_response_t r;
-  bool ok = prepare() && command("AT+CREG?\r", &r, 2000) && r.registered;
-  if (ok) {
+  bioems_gsm_sms_result_t result = BIOEMS_GSM_NOT_SUBMITTED;
+  bool ready = prepare() && command("AT+CREG?\r", &r, 2000) && r.registered;
+  if (ready) {
     char cmd[48];
     snprintf(cmd, sizeof(cmd), "AT+CMGS=\"%s\"\r", phone);
     uart_flush_input(GSM_UART);
     memset(&r, 0, sizeof(r));
-    ok = write_all(cmd, strlen(cmd)) && wait_reply(&r, 5000, true);
-    if (ok) {
-      memset(&r, 0, sizeof(r));
-      ok = write_all(message, strlen(message)) && write_all("\x1a", 1) &&
-        wait_reply(&r, 60000, false) && r.sms_reference;
+    bool prompt = write_all(cmd, strlen(cmd)) && wait_reply(&r, 5000, true);
+    if (prompt) {
+      bool text_written = write_all(message, strlen(message));
+      bool submit_written = text_written && write_all("\x1a", 1);
+      if (!text_written) {
+        write_all("\x1b\r", 2);
+        result = BIOEMS_GSM_NOT_SUBMITTED;
+      } else if (!submit_written) {
+        result = BIOEMS_GSM_SUBMISSION_UNKNOWN;
+      } else if (wait_reply(&r, 60000, false) && r.sms_reference) {
+        result = BIOEMS_GSM_MODEM_ACCEPTED;
+      } else {
+        result = BIOEMS_GSM_SUBMISSION_UNKNOWN;
+        write_all("\x1b\r", 2);
+      }
     }
-    // No retry after submission: acceptance may be lost with the serial response.
-    if (!ok) write_all("\x1b\r", 2);
   }
   xSemaphoreGive(mutex);
-  printf("GSM SMS: %s\n", ok ? "ACCEPTED (delivery not confirmed)" :
-    "FAILED OR UNKNOWN (not retried)");
-  return ok;
+  printf("GSM SMS: %s\n", result == BIOEMS_GSM_MODEM_ACCEPTED
+    ? "MODEM_ACCEPTED (handset delivery not confirmed)"
+    : result == BIOEMS_GSM_SUBMISSION_UNKNOWN
+      ? "SUBMISSION_UNKNOWN (not retried)"
+      : "NOT_SUBMITTED");
+  return result;
+}
+bool bioems_gsm_sms(const char *phone, const char *message) {
+  return bioems_gsm_sms_result(phone, message) == BIOEMS_GSM_MODEM_ACCEPTED;
 }
