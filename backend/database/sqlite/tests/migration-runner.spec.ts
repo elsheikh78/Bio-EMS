@@ -131,10 +131,15 @@ describe("SQLite migrations", () => {
   });
 
   it("adds stable Site UUIDs to existing rows and is idempotent", () => {
+    database.prepare("INSERT INTO sites(id,code,name,uuid) VALUES(1,'SITE-1','Test Site',NULL)").run();
     migration039.up(database);
+    const first = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as {uuid:string};
     migration039.up(database);
+    const second = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as {uuid:string};
     const columns = database.prepare("PRAGMA table_info(sites)").all() as Array<{name:string}>;
     expect(columns.map((column) => column.name)).toContain("uuid");
+    expect(first.uuid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second.uuid).toBe(first.uuid);
   });
 
   it("creates immutable offline alarm config revision storage", () => {
