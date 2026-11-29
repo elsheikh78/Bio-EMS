@@ -310,7 +310,7 @@ void bioems_alarm_engine_clear(void) {
 
 bool bioems_alarm_engine_ready(void) { return initialized && state_storage_ready; }
 
-unsigned bioems_alarm_engine_collect_active(int64_t now, bioems_alarm_event_t *events,
+unsigned bioems_alarm_engine_collect_active(int64_t now, int64_t utc_epoch, bioems_alarm_event_t *events,
                                             unsigned capacity) {
   if (!initialized || !events || !capacity) return 0;
   if (!state_storage_ready && !save_states()) return 0;
