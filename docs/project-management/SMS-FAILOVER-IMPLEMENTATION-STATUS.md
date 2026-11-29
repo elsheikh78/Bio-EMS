@@ -9,7 +9,7 @@ Base: `main` (unchanged)
 - Main evaluates configured Warning and Critical sensor alarms locally.
 - Main sends SMS through its installed SIM800L only after all enabled Main-to-Platform transports fail authenticated application-level exchange.
 - Main continues acquisition and alarm evaluation while Main and Platform have no Internet.
-- Main retains the last verified/applied alarm configuration and durable alarm/SMS journals across reboot.
+- Main retains the last verified/applied alarm configuration and durable alarm/SMS journals across reboot. Main-side alarm recovery SMS is sent only to recipients whose corresponding alert is already recorded MODEM_ACCEPTED; an UNKNOWN or never-submitted alert does not generate a recovery SMS.
 - An ambiguous modem submission is never blindly retried. `MODEM_ACCEPTED` means accepted by modem/network, not confirmed handset delivery.
 - If Main itself stops, its SIM800L cannot transmit. The Platform heartbeat monitor generates STALE/OFFLINE events through Platform notification channels; ONLINE recovery is sent only to recipients who received a prior Main communication alert.
 
@@ -35,7 +35,7 @@ Base: `main` (unchanged)
 - Added `sms_journal.c/.h`: per-recipient idempotency records on SD. QUEUED becomes NOT_SUBMITTED after reboot; SUBMITTING becomes SUBMISSION_UNKNOWN; MODEM_ACCEPTED and SUBMISSION_UNKNOWN are never resent. Journal corruption fails closed.
 - Added `sms_worker.c/.h`: asynchronous SIM800L send queue, persistent pre-submit journal, bounded pre-submit retries and a primary-transport gate that suppresses queued SMS after an authenticated Platform recovery.
 - Updated GSM API to distinguish NOT_SUBMITTED, SUBMISSION_UNKNOWN and MODEM_ACCEPTED. The existing `gsmtest` command remains a deliberate bench test only.
-- Main reports applied config readiness/revision/checksum, SMS worker readiness and current Platform outage duration in controller health.
+- Main reports applied config readiness/revision/checksum, local alarm-state persistence readiness, SMS worker readiness, SMS journal readiness/occupancy and current Platform outage duration in controller health.
 
 ### Platform UI and Hardware Tester
 
@@ -51,11 +51,11 @@ Base: `main` (unchanged)
 
 1. **No build/test result is claimed.** GitHub Actions/CI status has not yet been verified for the latest head. No ESP-IDF firmware build, backend test suite, frontend build, Windows Tester build or static analysis has been run in a local checkout.
 2. **No physical hardware qualification has been performed.** SIM800L 2G registration/coverage, SIM credit, antenna, UART levels, 4V burst rail, modem transient current, SD persistence, reboot behavior and handset receipt remain HQT-5 tests.
-3. The Main local alarm engine requires a valid, authenticated, applied configuration and writable SD journal. If either is unavailable, autonomous SMS failover is not ready; health reports the readiness state.
+3. The Main local alarm engine requires a valid, authenticated, applied configuration, writable SD alarm-state journal, and writable SMS idempotency journal. If either is unavailable, autonomous SMS failover is not ready; health reports the readiness state.
 4. The current Main primary-outage delay is 300 seconds (5 minutes) in the config builder; it is a source default, not yet a customer-editable UI setting. Change it only through a reviewed configuration change.
 5. The device reports applied configuration via controller-health telemetry after it has verified and persisted the bundle. This is not a separate command/ack protocol; the Platform UI should treat the reported revision/checksum as the evidence of application.
 6. A revoked/unreachable binding cannot receive a new disable configuration while completely offline. The last verified local configuration remains active until communication returns or the binding is cleared locally. This is an inherent offline revocation boundary and must be considered in operational procedures.
-7. Main-side modem acceptance is not handset delivery. A delivery report is not currently implemented; HQT-5 must independently confirm handset receipt.
+7. Main-side modem acceptance is not handset delivery. A delivery report is not currently implemented; HQT-5 must independently confirm handset receipt. If Platform communication recovers, Platform-side alarm replay/reconciliation and DEVICE_ONLINE recovery remain the authoritative network recovery path.
 8. The broader Product Decision describing COM-CELL as an independent LTE/SMS gateway has not been changed. This implementation task uses the SIM800L already installed in Main and does not make COM-CELL a prerequisite.
 9. No source changes were made directly to `main`; all changes are isolated on this feature branch. The PR remains draft and must not be merged or deployed until tests and HQT-5 acceptance pass.
 
