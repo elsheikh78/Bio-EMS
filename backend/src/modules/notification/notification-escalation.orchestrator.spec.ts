@@ -119,7 +119,7 @@ describe("NotificationEscalationOrchestrator", () => {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
       listNotifiedRecipientsForDevice: vi.fn().mockReturnValue([
-        { site_id: 2, recipient_id: 4, channel: "SMS", severity: "CRITICAL" },
+        { site_id: 2, recipient_id: 4, channel: "SMS", severity: "WARNING" },
       ]),
     };
     const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }]) };
@@ -150,7 +150,7 @@ describe("NotificationEscalationOrchestrator", () => {
       site_id: 2,
       recipient_id: 4,
       channel: "SMS",
-      severity: "CRITICAL",
+      severity: "WARNING",
       idempotency_key: "device-recovery:32:4:SMS",
     }));
   });
