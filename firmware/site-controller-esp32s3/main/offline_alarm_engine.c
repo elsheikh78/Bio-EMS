@@ -31,6 +31,7 @@ static alarm_state_t states[ALARM_CHANNELS + 1];
 static unsigned active_config_version;
 static bool initialized;
 static bool state_storage_ready;
+static int64_t last_state_write_error_log_us;
 
 static bool number_or_null(const cJSON *object, const char *key, double *value) {
   const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
