@@ -1,0 +1,205 @@
+#include "offline_alarm_engine.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define ALARM_STATE_PATH "/sdcard/biosms/alarm_state.json"
+#define ALARM_STATE_TEMP "/sdcard/biosms/alarm_state.tmp"
+#define ALARM_CHANNELS 16
+
+typedef struct {
+  bool active;
+  bool pending;
+  char condition[32];
+  char sensor_uuid[37];
+  char event_id[33];
+  int64_t pending_since_us;
+  int64_t active_since_us;
+} alarm_state_t;
+
+static alarm_state_t states[ALARM_CHANNELS + 1];
+static unsigned active_config_version;
+static bool initialized;
+
+static bool number_or_null(const cJSON *object, const char *key, double *value) {
+  const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
+  if (cJSON_IsNumber(item)) {
+    *value = item->valuedouble;
+    return true;
+  }
+  return false;
+}
+static unsigned delay_for(const cJSON *sensor, bool critical) {
+  const cJSON *item = cJSON_GetObjectItemCaseSensitive(
+      sensor, critical ? "critical_delay_seconds" : "warning_delay_seconds");
+  return cJSON_IsNumber(item) && item->valueint >= 0 ? (unsigned)item->valueint : 0;
+}
+static void make_event_id(char output[33]) {
+  uint32_t random[4];
+  esp_fill_random(random, sizeof(random));
+  snprintf(output, 33, "%08lx%08lx%08lx%08lx", (unsigned long)random[0],
+           (unsigned long)random[1], (unsigned long)random[2], (unsigned long)random[3]);
+}
+static bool save_states(void) {
+  cJSON *root = cJSON_CreateObject();
+  cJSON_AddNumberToObject(root, "config_version", active_config_version);
+  cJSON *alarms = cJSON_AddArrayToObject(root, "active_alarms");
+  for (unsigned channel = 1; channel <= ALARM_CHANNELS; channel++) {
+    const alarm_state_t *state = &states[channel];
+    if (!state->active) continue;
+    cJSON *item = cJSON_CreateObject();
+    cJSON_AddNumberToObject(item, "channel", channel);
+    cJSON_AddStringToObject(item, "condition", state->condition);
+    cJSON_AddStringToObject(item, "sensor_uuid", state->sensor_uuid);
+    cJSON_AddStringToObject(item, "event_id", state->event_id);
+    cJSON_AddItemToArray(alarms, item);
+  }
+  char *json = cJSON_PrintUnformatted(root);
+  cJSON_Delete(root);
+  FILE *file = json ? fopen(ALARM_STATE_TEMP, "wb") : NULL;
+  bool ok = file && fwrite(json, 1, strlen(json), file) == strlen(json) &&
+      fflush(file) == 0 && fsync(fileno(file)) == 0;
+  if (file && fclose(file) != 0) ok = false;
+  if (ok) ok = rename(ALARM_STATE_TEMP, ALARM_STATE_PATH) == 0;
+  if (!ok) unlink(ALARM_STATE_TEMP);
+  free(json);
+  return ok;
+}
+static void restore_states(void) {
+  FILE *file = fopen(ALARM_STATE_PATH, "rb");
+  if (!file) return;
+  char json[4096];
+  size_t length = fread(json, 1, sizeof(json) - 1, file);
+  bool complete = !ferror(file) && feof(file);
+  fclose(file);
+  if (!complete) return;
+  json[length] = 0;
+  cJSON *root = cJSON_Parse(json);
+  const cJSON *version = root ? cJSON_GetObjectItemCaseSensitive(root, "config_version") : NULL;
+  const cJSON *alarms = root ? cJSON_GetObjectItemCaseSensitive(root, "active_alarms") : NULL;
+  if (cJSON_IsNumber(version) && version->valueint == (int)active_config_version &&
+      cJSON_IsArray(alarms)) {
+    const cJSON *item = NULL;
+    cJSON_ArrayForEach(item, alarms) {
+      const cJSON *channel_item = cJSON_GetObjectItemCaseSensitive(item, "channel");
+      const cJSON *condition = cJSON_GetObjectItemCaseSensitive(item, "condition");
+      const cJSON *sensor_uuid = cJSON_GetObjectItemCaseSensitive(item, "sensor_uuid");
+      const cJSON *event_id = cJSON_GetObjectItemCaseSensitive(item, "event_id");
+      if (!cJSON_IsNumber(channel_item) || channel_item->valueint < 1 ||
+          channel_item->valueint > ALARM_CHANNELS || !cJSON_IsString(condition) ||
+          !cJSON_IsString(sensor_uuid) || !cJSON_IsString(event_id) ||
+          strlen(event_id->valuestring) != 32) continue;
+      alarm_state_t *state = &states[channel_item->valueint];
+      state->active = true;
+      strlcpy(state->condition, condition->valuestring, sizeof(state->condition));
+      strlcpy(state->sensor_uuid, sensor_uuid->valuestring, sizeof(state->sensor_uuid));
+      strlcpy(state->event_id, event_id->valuestring, sizeof(state->event_id));
+      // Monotonic time is boot-relative. Restart escalation delay conservatively after reboot.
+      state->active_since_us = esp_timer_get_time();
+    }
+  }
+  cJSON_Delete(root);
+}
+bool bioems_alarm_engine_init(const cJSON *bundle) {
+  const cJSON *version = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "config_version") : NULL;
+  const cJSON *sensors = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "sensors") : NULL;
+  if (!cJSON_IsNumber(version) || version->valueint <= 0 || !cJSON_IsArray(sensors)) return false;
+  if (initialized && active_config_version == (unsigned)version->valueint) return true;
+  memset(states, 0, sizeof(states));
+  active_config_version = (unsigned)version->valueint;
+  initialized = true;
+  restore_states();
+  return save_states();
+}
+static void fill_event(const alarm_state_t *state, const cJSON *sensor, unsigned channel,
+                       double value, int64_t now, bool recovered, bioems_alarm_event_t *event) {
+  memset(event, 0, sizeof(*event));
+  event->active = !recovered;
+  event->recovered = recovered;
+  strlcpy(event->condition, state->condition, sizeof(event->condition));
+  strlcpy(event->sensor_uuid, state->sensor_uuid, sizeof(event->sensor_uuid));
+  strlcpy(event->event_id, state->event_id, sizeof(event->event_id));
+  const cJSON *device = cJSON_GetObjectItemCaseSensitive(sensor, "device_id");
+  if (cJSON_IsString(device)) strlcpy(event->device_id, device->valuestring, sizeof(event->device_id));
+  event->channel = channel;
+  event->value_celsius = value;
+  event->active_seconds = state->active && now >= state->active_since_us
+      ? (unsigned)((now - state->active_since_us) / 1000000) : 0;
+  strlcpy(event->severity, !strncmp(state->condition, "CRITICAL", 8) ? "CRITICAL" : "WARNING",
+          sizeof(event->severity));
+}
+bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
+                                  bioems_alarm_event_t *event) {
+  if (!initialized || !event || channel < 1 || channel > ALARM_CHANNELS) return false;
+  const cJSON *bundle = bioems_alarm_config_bundle();
+  const cJSON *sensors = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "sensors") : NULL;
+  const cJSON *sensor = NULL, *selected = NULL;
+  cJSON_ArrayForEach(sensor, sensors) {
+    const cJSON *configured_channel = cJSON_GetObjectItemCaseSensitive(sensor, "channel");
+    if (cJSON_IsNumber(configured_channel) && configured_channel->valueint == (int)channel) {
+      selected = sensor;
+      break;
+    }
+  }
+  if (!selected) return false;
+  double alarm_low = 0, alarm_high = 0, warning_low = 0, warning_high = 0;
+  bool has_alarm_low = number_or_null(selected, "alarm_low", &alarm_low);
+  bool has_alarm_high = number_or_null(selected, "alarm_high", &alarm_high);
+  bool has_warning_low = number_or_null(selected, "warning_low", &warning_low);
+  bool has_warning_high = number_or_null(selected, "warning_high", &warning_high);
+  char desired[32] = "NORMAL";
+  bool critical = false;
+  if (has_alarm_high && value >= alarm_high) { strcpy(desired, "CRITICAL_HIGH"); critical = true; }
+  else if (has_alarm_low && value <= alarm_low) { strcpy(desired, "CRITICAL_LOW"); critical = true; }
+  else if (has_warning_high && value >= warning_high) strcpy(desired, "WARNING_HIGH");
+  else if (has_warning_low && value <= warning_low) strcpy(desired, "WARNING_LOW");
+
+  alarm_state_t *state = &states[channel];
+  if (!strcmp(desired, "NORMAL")) {
+    if (!state->active && !state->pending) return false;
+    if (state->active) fill_event(state, selected, channel, value, now, true, event);
+    memset(state, 0, sizeof(*state));
+    save_states();
+    return event->recovered;
+  }
+
+  if (strcmp(state->condition, desired) != 0) {
+    memset(state, 0, sizeof(*state));
+    state->pending = true;
+    strlcpy(state->condition, desired, sizeof(state->condition));
+    const cJSON *sensor_uuid = cJSON_GetObjectItemCaseSensitive(selected, "sensor_uuid");
+    if (!cJSON_IsString(sensor_uuid)) return false;
+    strlcpy(state->sensor_uuid, sensor_uuid->valuestring, sizeof(state->sensor_uuid));
+    state->pending_since_us = now;
+    unsigned delay = delay_for(selected, critical);
+    if (delay == 0) {
+      state->pending = false;
+      state->active = true;
+      state->active_since_us = now;
+      make_event_id(state->event_id);
+      save_states();
+      fill_event(state, selected, channel, value, now, false, event);
+      return true;
+    }
+    save_states();
+    return false;
+  }
+  if (state->pending) {
+    unsigned delay = delay_for(selected, critical);
+    if (now < state->pending_since_us ||
+        (uint64_t)(now - state->pending_since_us) < (uint64_t)delay * 1000000) return false;
+    state->pending = false;
+    state->active = true;
+    state->active_since_us = now;
+    make_event_id(state->event_id);
+    save_states();
+  }
+  if (state->active) {
+    fill_event(state, selected, channel, value, now, false, event);
+    return true;
+  }
+  return false;
+}
