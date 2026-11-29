@@ -19,13 +19,13 @@ Base: `main` (unchanged)
 
 - Added stable `sites.uuid` identity with migration `039`; new Site creation, installation materialization, admin bootstrap and pairing now populate it.
 - Pairing response and authenticated runtime acknowledgement expose the Site UUID to Main.
-- Added migration `040` and `OfflineAlarmConfigDeliveryService`: builds versioned, immutable, checksum-addressed offline alarm/SMS configuration from active sensor thresholds, warning/critical delays, SMS recipient endpoints and critical escalation policy.
+- Added migration `040` and `OfflineAlarmConfigDeliveryService`: builds per-controller versioned, immutable, checksum-addressed offline alarm/SMS configuration from active sensor thresholds (including Warning-only sensors), warning/critical delays, SMS recipient endpoints and critical escalation policy.
 - Added bounded authenticated `alarm_config` chunk delivery through the existing encrypted controller-runtime exchange. Main requests the next byte offset; the server responds only for the authenticated active binding.
 - Configuration includes both Site UUID and controller Device identity. The contract limits Main to 16 sensor channels and 20 SMS recipients. Inactive Site/controller or empty sensor configuration produces a disabled bundle so stale local alarm rules can be cleared.
 - Added Warning eligibility to the existing Backend SMS failover policy and local emergency SMS service. This Backend service is separate from the Main SIM800L path and is not represented as the ESP32 modem driver.
 - Added `DeviceCommunicationMonitor`: derives NEVER_SEEN/ONLINE/STALE/OFFLINE transitions from heartbeat timestamps, creates deduplicated notification events, and suppresses a false ONLINE recovery for a device's first-ever heartbeat.
 - Added Platform delivery for DEVICE_STALE and DEVICE_OFFLINE, cancellation of open communication alerts on recovery, and a warning-priority DEVICE_ONLINE recovery notification to recipients who were previously sent a STALE/OFFLINE message.
-- Controller health schema accepts Main SMS configuration readiness, enabled state, worker readiness, config revision/checksum and outage duration.
+- Controller health schema accepts Main SMS configuration readiness, enabled state, worker and journal readiness, journal occupancy/capacity, config revision/checksum and outage duration.
 
 ### Firmware — Main ESP32-S3
 
@@ -39,9 +39,9 @@ Base: `main` (unchanged)
 
 ### Platform UI and Hardware Tester
 
-- System Owner feature page shows Main SMS config readiness, enabled state, worker readiness, applied revision and checksum prefix.
-- Client/site Alarms page shows the same per-Main readiness and current outage duration.
-- Hardware Tester candidate `0.7.2` adds HQT-5 manual checks for Warning/Critical failover, no-SMS-while-Platform-acknowledges, total host-path isolation, recovery, modem ambiguity, reboot deduplication and Platform-side Main OFFLINE detection.
+- System Owner feature page shows Main SMS config readiness, enabled state, worker/journal readiness, journal occupancy, applied revision and checksum prefix.
+- Client/site Alarms page shows the same per-Main readiness, journal occupancy and current outage duration.
+- Hardware Tester candidate `0.7.2` adds HQT-5 manual checks for Warning/Critical failover, no-SMS-while-Platform-acknowledges, total host-path isolation, recovery, modem ambiguity, reboot deduplication, journal corruption/capacity fail-closed behavior and Platform-side Main OFFLINE detection.
 
 ## Important boundaries and outstanding work
 
