@@ -93,12 +93,20 @@ bool bioems_sms_journal_open(void) {
     if (!valid_key(key)) continue;
     cJSON *record = read_record(key);
     cJSON *status = record ? cJSON_GetObjectItemCaseSensitive(record, "status") : NULL;
-    if (cJSON_IsString(status) &&
-        (!strcmp(status->valuestring, "SUBMITTING") || !strcmp(status->valuestring, "QUEUED"))) {
+    if (!record || !cJSON_IsString(status)) {
+      cJSON_Delete(record);
+      closedir(directory);
+      return false;
+    }
+    if (!strcmp(status->valuestring, "SUBMITTING") || !strcmp(status->valuestring, "QUEUED")) {
       set_status(record, !strcmp(status->valuestring, "SUBMITTING")
                              ? BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN
                              : BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
-      write_record(key, record);
+      if (!write_record(key, record)) {
+        cJSON_Delete(record);
+        closedir(directory);
+        return false;
+      }
     }
     cJSON_Delete(record);
   }
@@ -113,6 +121,12 @@ bool bioems_sms_journal_queue(const char *key, const char *recipient_uuid,
       !gsm_phone_valid(phone) || !gsm_message_valid(message) || strlen(message) > SMS_MESSAGE_MAX)
     return false;
   cJSON *record = read_record(key);
+  if (!record) {
+    char path[160];
+    struct stat info;
+    path_for(path, sizeof(path), key, false);
+    if (stat(path, &info) == 0) return false;
+  }
   if (record) {
     cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
     cJSON *attempts = cJSON_GetObjectItemCaseSensitive(record, "attempts");
