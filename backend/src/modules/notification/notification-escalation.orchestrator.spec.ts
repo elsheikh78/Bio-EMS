@@ -29,6 +29,7 @@ describe("NotificationEscalationOrchestrator", () => {
     const deliveries = {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
+      cancelOpenForDeviceCommunication: vi.fn(),
     };
     const policies = { resolveDue: vi.fn() };
     const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }, { id: 5 }]) };
@@ -77,6 +78,7 @@ describe("NotificationEscalationOrchestrator", () => {
     const deliveries = {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
+      cancelOpenForDeviceCommunication: vi.fn(),
     };
     const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }]) };
     const orchestrator = new NotificationEscalationOrchestrator(
@@ -118,6 +120,7 @@ describe("NotificationEscalationOrchestrator", () => {
     const deliveries = {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
+      cancelOpenForDeviceCommunication: vi.fn(),
       listNotifiedRecipientsForDevice: vi.fn().mockReturnValue([
         { site_id: 2, recipient_id: 4, channel: "SMS", severity: "WARNING" },
       ]),
@@ -144,7 +147,7 @@ describe("NotificationEscalationOrchestrator", () => {
     events.listPending.mockReturnValue([online]);
     deliveries.create.mockClear();
     expect(orchestrator.tick(new Date("2026-11-29T12:01:00.000Z"))).toBe(1);
-    expect(deliveries.cancelOpenForSource).toHaveBeenCalledWith("DEVICE", "ZC-FW-001", "2026-11-29T12:01:00.000Z");
+    expect(deliveries.cancelOpenForDeviceCommunication).toHaveBeenCalledWith("ZC-FW-001", "2026-11-29T12:01:00.000Z");
     expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({
       notification_event_id: 32,
       site_id: 2,
@@ -165,6 +168,7 @@ describe("NotificationEscalationOrchestrator", () => {
     const deliveries = {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
+      cancelOpenForDeviceCommunication: vi.fn(),
     };
     const policies = {
       resolveDue: vi
