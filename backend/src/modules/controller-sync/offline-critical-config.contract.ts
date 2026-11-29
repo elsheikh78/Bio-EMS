@@ -95,8 +95,11 @@ export const offlineCriticalConfigBundleSchema = z
         path: ["critical_escalation_steps"],
         message: "Step delays must be non-decreasing",
       });
-    const knownTargets = new Set(targetIds);
-    if (steps.some((step) => !knownTargets.has(step.recipient_uuid)))
+    const knownTargets = new Map(bundle.sms_targets.map((target) => [target.recipient_uuid, target]));
+    if (steps.some((step) =>
+      !knownTargets.has(step.recipient_uuid) ||
+      !knownTargets.get(step.recipient_uuid)!.eligible_severities.includes("CRITICAL")
+    ))
       context.addIssue({
         code: "custom",
         path: ["critical_escalation_steps"],
