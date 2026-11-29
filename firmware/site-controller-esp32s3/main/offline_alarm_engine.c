@@ -20,6 +20,7 @@ typedef struct {
   char event_id[33];
   int64_t pending_since_us;
   int64_t active_since_us;
+  int64_t activated_at_epoch;
 } alarm_state_t;
 
 static alarm_state_t states[ALARM_CHANNELS + 1];
@@ -57,6 +58,7 @@ static bool save_states(void) {
     cJSON_AddStringToObject(item, "condition", state->condition);
     cJSON_AddStringToObject(item, "sensor_uuid", state->sensor_uuid);
     cJSON_AddStringToObject(item, "event_id", state->event_id);
+    cJSON_AddNumberToObject(item, "activated_at_epoch", (double)state->activated_at_epoch);
     cJSON_AddItemToArray(alarms, item);
   }
   char *json = cJSON_PrintUnformatted(root);
@@ -89,10 +91,11 @@ static void restore_states(void) {
       const cJSON *condition = cJSON_GetObjectItemCaseSensitive(item, "condition");
       const cJSON *sensor_uuid = cJSON_GetObjectItemCaseSensitive(item, "sensor_uuid");
       const cJSON *event_id = cJSON_GetObjectItemCaseSensitive(item, "event_id");
+      const cJSON *activated_at = cJSON_GetObjectItemCaseSensitive(item, "activated_at_epoch");
       if (!cJSON_IsNumber(channel_item) || channel_item->valueint < 1 ||
           channel_item->valueint > ALARM_CHANNELS || !cJSON_IsString(condition) ||
           !cJSON_IsString(sensor_uuid) || !cJSON_IsString(event_id) ||
-          strlen(event_id->valuestring) != 32) continue;
+          strlen(event_id->valuestring) != 32 || !cJSON_IsNumber(activated_at)) continue;
       const cJSON *configured = NULL, *configured_sensors = cJSON_GetObjectItemCaseSensitive(
           bioems_alarm_config_bundle(), "sensors");
       bool still_configured = false;
@@ -111,6 +114,7 @@ static void restore_states(void) {
       strlcpy(state->event_id, event_id->valuestring, sizeof(state->event_id));
       // Monotonic time is boot-relative. Restart escalation delay conservatively after reboot.
       state->active_since_us = esp_timer_get_time();
+      state->activated_at_epoch = (int64_t)activated_at->valuedouble;
     }
   }
   cJSON_Delete(root);
@@ -142,12 +146,13 @@ static void fill_event(const alarm_state_t *state, const cJSON *sensor, unsigned
   if (cJSON_IsString(device)) strlcpy(event->device_id, device->valuestring, sizeof(event->device_id));
   event->channel = channel;
   event->value_celsius = value;
+  event->activated_at_epoch = state->activated_at_epoch;
   event->active_seconds = state->active && now >= state->active_since_us
       ? (unsigned)((now - state->active_since_us) / 1000000) : 0;
   strlcpy(event->severity, !strncmp(state->condition, "CRITICAL", 8) ? "CRITICAL" : "WARNING",
           sizeof(event->severity));
 }
-bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
+bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, int64_t utc_epoch,
                                   bioems_alarm_event_t *event) {
   if (!initialized || !event || channel < 1 || channel > ALARM_CHANNELS) return false;
   const cJSON *bundle = bioems_alarm_config_bundle();
@@ -200,6 +205,7 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
       state->pending = false;
       state->active = true;
       state->active_since_us = now;
+      state->activated_at_epoch = utc_epoch;
       make_event_id(state->event_id);
       if (!save_states()) {
         memset(state, 0, sizeof(*state));
@@ -218,6 +224,7 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
     state->pending = false;
     state->active = true;
     state->active_since_us = now;
+    state->activated_at_epoch = utc_epoch;
     make_event_id(state->event_id);
     if (!save_states()) {
       state->active = false;
