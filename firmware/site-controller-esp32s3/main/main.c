@@ -1004,8 +1004,6 @@ static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
 static void sim_poll_task(void *argument) {
   (void)argument;
   while (true) {
-    bioems_alarm_event_t cycle_alarm_events[16];
-    unsigned cycle_alarm_count = 0;
     runtime_policy_check_rollback();
     bioems_ble_enable(runtime_policy.bluetooth);
     connect_network();
@@ -1036,9 +1034,8 @@ static void sim_poll_task(void *argument) {
           if (bioems_alarm_engine_evaluate(channel, (double)sample.tenths_celsius[probe] / 10.0,
                                            esp_timer_get_time(),
                                            atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
-                                           &alarm_event) && alarm_event.recovered &&
-              cycle_alarm_count < sizeof(cycle_alarm_events) / sizeof(cycle_alarm_events[0]))
-            cycle_alarm_events[cycle_alarm_count++] = alarm_event;
+                                           &alarm_event) && alarm_event.recovered)
+            process_local_alarm_sms(&alarm_event);
           int written = snprintf(readings + used, sizeof(readings) - used,
                                  "%s{\"channel\":%d,\"value\":%.1f}", used ? "," : "", channel,
                                  (double)sample.tenths_celsius[probe] / 10.0);
@@ -1058,8 +1055,6 @@ static void sim_poll_task(void *argument) {
         sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
     for (unsigned i = 0; i < active_alarm_count; i++)
       process_local_alarm_sms(&active_alarm_events[i]);
-    for (unsigned i = 0; i < cycle_alarm_count; i++)
-      process_local_alarm_sms(&cycle_alarm_events[i]);
     if (runtime_policy.wifi && wifi_events &&
         !(xEventGroupGetBits(wifi_events) & WIFI_CONNECTED_BIT))
       esp_wifi_connect();
