@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define ALARM_STATE_PATH "/sdcard/biosms/alarm_state.json"
@@ -115,6 +116,10 @@ static void restore_states(void) {
   cJSON_Delete(root);
 }
 bool bioems_alarm_engine_init(const cJSON *bundle) {
+  struct stat directory_info;
+  if (mkdir("/sdcard/biosms", 0700) != 0 &&
+      (stat("/sdcard/biosms", &directory_info) != 0 || !S_ISDIR(directory_info.st_mode)))
+    return false;
   const cJSON *version = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "config_version") : NULL;
   const cJSON *sensors = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "sensors") : NULL;
   if (!cJSON_IsNumber(version) || version->valueint <= 0 || !cJSON_IsArray(sensors)) return false;
