@@ -286,7 +286,8 @@ static bool persist_pairing_response(const char *body) {
       configured_device ? cJSON_GetObjectItemCaseSensitive(configured_device, "mappings") : NULL;
 
   bool valid = cJSON_IsString(binding) && cJSON_IsString(installation) && cJSON_IsString(device) &&
-               cJSON_IsString(site) && cJSON_IsString(telemetry) && cJSON_IsString(heartbeat) &&
+               cJSON_IsString(site) && cJSON_IsString(site_uuid) && strlen(site_uuid->valuestring) == 36 &&
+               cJSON_IsString(telemetry) && cJSON_IsString(heartbeat) &&
                cJSON_IsNumber(revision) && cJSON_IsString(checksum);
   valid = valid && cJSON_IsString(telemetry_token) && strlen(telemetry_token->valuestring) == 64;
   if (sim_modules &&
@@ -320,6 +321,7 @@ static bool persist_pairing_response(const char *body) {
             nvs_set_text("install_id", installation->valuestring) == ESP_OK &&
             nvs_set_text("device_id", device->valuestring) == ESP_OK &&
             nvs_set_text("site_code", site->valuestring) == ESP_OK &&
+            nvs_set_text("site_uuid", site_uuid->valuestring) == ESP_OK &&
             nvs_set_text("tele_topic", telemetry->valuestring) == ESP_OK &&
             nvs_set_text("heart_topic", heartbeat->valuestring) == ESP_OK &&
             nvs_set_text("config_rev", revision_text) == ESP_OK &&
@@ -462,7 +464,7 @@ static void clear_binding(void) {
   if (nvs_open("bioems", NVS_READWRITE, &handle) != ESP_OK)
     return;
   const char *keys[] = {
-      "binding_id",  "tele_token", "install_id", "device_id",   "site_code", "tele_topic",
+      "binding_id",  "tele_token", "install_id", "device_id",   "site_code", "site_uuid", "tele_topic",
       "heart_topic", "config_rev", "config_sha", "bind_schema", "sim_count", "sim_mask",
   };
   for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
