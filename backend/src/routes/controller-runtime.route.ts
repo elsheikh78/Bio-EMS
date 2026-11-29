@@ -36,7 +36,7 @@ router.post(
          JOIN sites s ON s.id=d.site_id AND s.code=b.site_code
          WHERE b.platform_binding_id=? AND b.status='ACTIVE'`
       )
-      .get(envelope.binding) as { key: string } | undefined;
+      .get(envelope.binding) as { key: string; site_uuid: string } | undefined;
     if (!row?.key) return res.status(401).json({ code: "CONTROLLER_UNAUTHORIZED" });
     const key = Buffer.from(row.key, "hex");
     let message: z.infer<typeof requestSchema>;
