@@ -51,6 +51,11 @@ static void make_event_id(char output[33]) {
 static bool save_states(void) {
   cJSON *root = cJSON_CreateObject();
   cJSON_AddNumberToObject(root, "config_version", active_config_version);
+  const cJSON *bundle = bioems_alarm_config_bundle();
+  const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
+  const cJSON *device_id = cJSON_GetObjectItemCaseSensitive(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(bundle, "sensors"), 0), "device_id");
+  if (cJSON_IsString(site_uuid)) cJSON_AddStringToObject(root, "site_uuid", site_uuid->valuestring);
+  if (cJSON_IsString(device_id)) cJSON_AddStringToObject(root, "device_id", device_id->valuestring);
   cJSON *alarms = cJSON_AddArrayToObject(root, "active_alarms");
   for (unsigned channel = 1; channel <= ALARM_CHANNELS; channel++) {
     const alarm_state_t *state = &states[channel];
@@ -86,8 +91,25 @@ static bool restore_states(void) {
   json[length] = 0;
   cJSON *root = cJSON_Parse(json);
   const cJSON *version = root ? cJSON_GetObjectItemCaseSensitive(root, "config_version") : NULL;
+  const cJSON *saved_site = root ? cJSON_GetObjectItemCaseSensitive(root, "site_uuid") : NULL;
+  const cJSON *saved_device = root ? cJSON_GetObjectItemCaseSensitive(root, "device_id") : NULL;
   const cJSON *alarms = root ? cJSON_GetObjectItemCaseSensitive(root, "active_alarms") : NULL;
+  const cJSON *bundle = bioems_alarm_config_bundle();
+  const cJSON *current_site = cJSON_GetObjectItemCaseSensitive(bundle, "site_uuid");
+  const cJSON *sensors = cJSON_GetObjectItemCaseSensitive(bundle, "sensors");
+  const cJSON *first_sensor = cJSON_GetArrayItem(sensors, 0);
+  const cJSON *current_device = cJSON_GetObjectItemCaseSensitive(first_sensor, "device_id");
   bool valid = cJSON_IsNumber(version) && cJSON_IsArray(alarms);
+  if (valid && (!cJSON_IsString(saved_site) || !cJSON_IsString(saved_device) ||
+      !cJSON_IsString(current_site) || !cJSON_IsString(current_device))) {
+    cJSON_Delete(root);
+    return false;
+  }
+  if (valid && (strcmp(saved_site->valuestring, current_site->valuestring) ||
+                strcmp(saved_device->valuestring, current_device->valuestring))) {
+    cJSON_Delete(root);
+    return true;
+  }
   bool seen[ALARM_CHANNELS + 1] = {0};
   if (valid) {
     const cJSON *item = NULL;
@@ -256,6 +278,14 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
     return true;
   }
   return false;
+}
+
+void bioems_alarm_engine_clear(void) {
+  memset(states, 0, sizeof(states));
+  active_config_version = 0;
+  initialized = false;
+  unlink(ALARM_STATE_PATH);
+  unlink(ALARM_STATE_TEMP);
 }
 
 unsigned bioems_alarm_engine_collect_active(int64_t now, bioems_alarm_event_t *events,
