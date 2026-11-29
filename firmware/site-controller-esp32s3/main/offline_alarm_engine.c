@@ -207,10 +207,10 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
   bool has_warning_high = number_or_null(selected, "warning_high", &warning_high);
   char desired[32] = "NORMAL";
   bool critical = false;
-  if (has_alarm_high && value >= alarm_high) { strcpy(desired, "CRITICAL_HIGH"); critical = true; }
-  else if (has_alarm_low && value <= alarm_low) { strcpy(desired, "CRITICAL_LOW"); critical = true; }
-  else if (has_warning_high && value >= warning_high) strcpy(desired, "WARNING_HIGH");
+  if (has_alarm_low && value <= alarm_low) { strcpy(desired, "CRITICAL_LOW"); critical = true; }
   else if (has_warning_low && value <= warning_low) strcpy(desired, "WARNING_LOW");
+  else if (has_alarm_high && value >= alarm_high) { strcpy(desired, "CRITICAL_HIGH"); critical = true; }
+  else if (has_warning_high && value >= warning_high) strcpy(desired, "WARNING_HIGH");
 
   alarm_state_t *state = &states[channel];
   if (!strcmp(desired, "NORMAL")) {
