@@ -2,6 +2,7 @@
 #include "offline_alarm_config.h"
 #include "esp_random.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 #include <stdio.h>
 #include <errno.h>
 #include <math.h>
@@ -29,6 +30,7 @@ typedef struct {
 static alarm_state_t states[ALARM_CHANNELS + 1];
 static unsigned active_config_version;
 static bool initialized;
+static bool state_storage_ready;
 
 static bool number_or_null(const cJSON *object, const char *key, double *value) {
   const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, key);
@@ -181,6 +183,7 @@ bool bioems_alarm_engine_init(const cJSON *bundle) {
   memset(states, 0, sizeof(states));
   active_config_version = (unsigned)version->valueint;
   initialized = false;
+  state_storage_ready = false;
   if (!restore_states() || !save_states()) return false;
   initialized = true;
   return true;
@@ -299,13 +302,17 @@ void bioems_alarm_engine_clear(void) {
   memset(states, 0, sizeof(states));
   active_config_version = 0;
   initialized = false;
+  state_storage_ready = false;
   unlink(ALARM_STATE_PATH);
   unlink(ALARM_STATE_TEMP);
 }
 
+bool bioems_alarm_engine_ready(void) { return initialized && state_storage_ready; }
+
 unsigned bioems_alarm_engine_collect_active(int64_t now, bioems_alarm_event_t *events,
                                             unsigned capacity) {
   if (!initialized || !events || !capacity) return 0;
+  if (!state_storage_ready && !save_states()) return 0;
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *sensors = bundle ? cJSON_GetObjectItemCaseSensitive(bundle, "sensors") : NULL;
   unsigned count = 0;
