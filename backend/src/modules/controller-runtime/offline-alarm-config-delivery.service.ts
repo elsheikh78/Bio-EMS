@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { sqlite } from "../../../database/sqlite/client";
-import {
-  createConfigDeliveryEnvelope,
-  type OfflineCriticalConfigBundle,
-} from "../controller-sync/offline-critical-config.contract";
+import { createConfigDeliveryEnvelope } from "../controller-sync/offline-critical-config.contract";
 
 interface BindingSiteRow {
   device_identity: string;
