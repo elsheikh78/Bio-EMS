@@ -78,7 +78,7 @@ export class NotificationEscalationOrchestrator {
   ): number {
     if (event.eventType === "DEVICE_ONLINE") {
       const previouslyNotified = this.deliveries.listNotifiedRecipientsForDevice(event.sourceId);
-      this.deliveries.cancelOpenForSource("DEVICE", event.sourceId, now.toISOString());
+      this.deliveries.cancelOpenForDeviceCommunication(event.sourceId, now.toISOString());
       let recovered = 0;
       for (const recipient of previouslyNotified) {
         if (this.deliveries.create({
@@ -109,7 +109,7 @@ export class NotificationEscalationOrchestrator {
 
     const severity = event.eventType === "DEVICE_OFFLINE" ? "CRITICAL" : "WARNING";
     if (severity === "CRITICAL") {
-      this.deliveries.cancelOpenForSource("DEVICE", event.sourceId, now.toISOString());
+      this.deliveries.cancelOpenForDeviceCommunication(event.sourceId, now.toISOString());
     }
     let created = 0;
     for (const channel of ["WHATSAPP", "TELEGRAM", "EMAIL", "SMS"] as const) {
