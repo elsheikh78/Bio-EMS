@@ -63,6 +63,13 @@ describe("SQLite migrations", () => {
         id INTEGER PRIMARY KEY,
         device_id TEXT
       );
+
+      CREATE TABLE sites (
+        id INTEGER PRIMARY KEY,
+        code TEXT UNIQUE,
+        name TEXT,
+        uuid TEXT
+      );
     `);
   });
 
