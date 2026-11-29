@@ -42,7 +42,7 @@ const sensorSchema = z
       sensor.warning_high < sensor.alarm_high,
     { message: "Warning high must be less than critical high" }
   );
-const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164, eligible_severities: z.array(z.enum(["WARNING", "CRITICAL"])).min(1).max(2) }).strict();
+const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164, eligible_severities: z.array(z.enum(["WARNING", "CRITICAL"])).min(1).max(2).refine((values) => new Set(values).size === values.length) }).strict();
 const stepSchema = z
   .object({
     position: z.number().int().positive(),
@@ -64,7 +64,7 @@ export const offlineCriticalConfigBundleSchema = z
         primary_unavailable_after_seconds: z.number().int().positive().max(86_400),
       })
       .strict(),
-    sms_targets: z.array(targetSchema).max(100),
+    sms_targets: z.array(targetSchema).max(20),
     critical_escalation_steps: z.array(stepSchema).max(20),
   })
   .strict()
