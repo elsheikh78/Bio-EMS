@@ -92,6 +92,25 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const updated = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:06:00Z"));
     expect(updated.config_version).toBe(2);
     expect(updated.checksum_sha256).not.toBe(first.checksum_sha256);
+    db.prepare("UPDATE sensors SET warning_high=7 WHERE id=1").run();
+    const reverted = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:07:00Z"));
+    expect(reverted.config_version).toBe(3);
+    expect(reverted.checksum_sha256).toBe(first.checksum_sha256);
+  });
+
+  it("delivers a Warning-only configuration without requiring Critical escalation steps", () => {
+    db = database();
+    db.prepare("UPDATE sensors SET alarm_low=NULL,alarm_high=NULL,warning_low=3,warning_high=7 WHERE id=1").run();
+    db.prepare("UPDATE escalation_policies SET status='inactive' WHERE id=1").run();
+    db.prepare("UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1").run();
+    const service = new OfflineAlarmConfigDeliveryService(db);
+    const chunk = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
+    expect(chunk.available).toBe(true);
+    const bundle = JSON.parse(chunk.data);
+    expect(bundle.sms_failover.enabled).toBe(true);
+    expect(bundle.sensors).toHaveLength(1);
+    expect(bundle.sensors[0]).toMatchObject({ alarm_low: null, alarm_high: null, warning_low: 3, warning_high: 7 });
+    expect(bundle.critical_escalation_steps).toEqual([]);
   });
 
   it("sends a disabled bundle when the Site or controller is inactive", () => {
