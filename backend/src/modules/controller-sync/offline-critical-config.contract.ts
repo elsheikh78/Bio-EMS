@@ -56,6 +56,7 @@ export const offlineCriticalConfigBundleSchema = z
     contract_version: z.literal(1),
     config_version: z.number().int().positive(),
     site_uuid: z.string().uuid(),
+    device_id: z.string().trim().min(1).max(100),
     issued_at: z.iso.datetime({ offset: true }),
     sensors: z.array(sensorSchema).max(16),
     sms_failover: z
