@@ -1,16 +1,16 @@
-# BIO-EMS Hardware Tester 0.7.0
+# BIO-EMS Hardware Tester 0.7.2
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-## 0.7.0 Main resilience qualification
+## 0.7.2 SMS Failover qualification
 
-New runs use HQT-3 (21 steps), including Ethernet/Wi-Fi/BLE failover, System Owner policy/rollback and critical power/storage alarms. Operating Main is pilot.10 and requires the matching backend. These three added checks require manual linked evidence; they do not establish physical acceptance. Earlier frozen run plans are preserved.
+New qualification runs use HQT-5, including independent manual acceptance steps for autonomous SIM800L Warning/Critical failover, duplicate suppression and reboot persistence, and Platform-side Main OFFLINE detection/recovery. These checks require an authorized recipient, the exact applied alarm configuration, actual modem/network evidence and separate handset receipt confirmation. `MODEM ACCEPTED` is not handset delivery. An ambiguous submission remains UNKNOWN and must not be blindly retried. Earlier frozen qualification plans are preserved.
 
 ## Current standalone qualification
 
 Hardware qualification has moved out of the System Owner platform. Tab **7
-Qualification guide** contains the HQT-3 21-step procedure. Choose **Hardware
+Qualification guide** contains the HQT-5 procedure. Choose **Hardware
 qualification / staged checklist** to record ordered manual evidence with linked
 acquisition run IDs. Missing steps block PASS; the previous step must pass first.
 The frozen plan is included in the report. Sensor, cable and RS485 acquisitions
@@ -142,7 +142,7 @@ operator PC remain physical acceptance; source/CI PASS does not establish these.
 ## Operating diagnostics and Rev B alignment
 Use `Main + 1 SIM / Rev B` for the current integrated assembly: this requires RTC evidence and explicit 2G bench SMS evidence; the unfitted central UPS is outside this selected scope. Legacy records keep their original frozen checks. Existing SQLite records are preserved.
 
-The new **Capture Main pilot.9 USB diagnostics** (retained button label; verify the reported pilot.10 runtime identity) button records status, storage, rtc, simscan and gsmdiag output into the active manual run and PDF ledger. It uses the operational firmware without reflashing or platform login. It never sends an SMS, pairs, changes credentials or changes the clock. Confirm the USB/external-power path before connecting; COM opening can reset a board. Review the reported firmware identity yourself. Capture timeout/missing output does not establish a pass. Actual receipt, rail measurements, RTC cold-boot retention, SD replay, network delivery and endurance still need recorded physical evidence.
+The new **Capture Main pilot.9 USB diagnostics** (retained button label; verify the reported operating runtime identity) button records status, storage, rtc, simscan and gsmdiag output into the active manual run and PDF ledger. It uses the operational firmware without reflashing or platform login. It never sends an SMS, pairs, changes credentials or changes the clock. Confirm the USB/external-power path before connecting; COM opening can reset a board. Review the reported firmware identity yourself. Capture timeout/missing output does not establish a pass. Actual receipt, rail measurements, RTC cold-boot retention, SD replay, network delivery and endurance still need recorded physical evidence.
 
 The isolated sensor sketch remains `qc-sensors-0.1.0` because its wire protocol has not changed. It replaces the operational firmware and requires disconnecting SD from GPIO4; restore the governed pilot.10 firmware after using it. Do not use this isolated sketch as integrated Main firmware.
 
