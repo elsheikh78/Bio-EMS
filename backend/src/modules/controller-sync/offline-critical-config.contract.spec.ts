@@ -57,6 +57,22 @@ describe("offline-critical controller configuration contract", () => {
       })
     ).toThrow();
   });
+  it("allows Warning-only sensors and recipients without a Critical escalation schedule", () => {
+    const warningOnly = {
+      ...bundle,
+      sensors: [{
+        ...bundle.sensors[0],
+        warning_low: 3,
+        warning_high: 7,
+        alarm_low: null,
+        alarm_high: null,
+        critical_delay_seconds: 0,
+      }],
+      sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567", eligible_severities: ["WARNING"] }],
+      critical_escalation_steps: [],
+    };
+    expect(createConfigDeliveryEnvelope(warningOnly).bundle.sms_failover.enabled).toBe(true);
+  });
   it("distinguishes current, stale, rejected, mismatched, and ahead acknowledgements", () => {
     const envelope = createConfigDeliveryEnvelope(bundle);
     const ack = {
