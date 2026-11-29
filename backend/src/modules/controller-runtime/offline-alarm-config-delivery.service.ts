@@ -108,7 +108,7 @@ export class OfflineAlarmConfigDeliveryService {
       WHERE r.site_id=? AND r.status='active' AND e.channel='SMS'
       ORDER BY r.id
     `).all(binding.site_id) as RecipientRow[];
-    if (recipients.length > 100) throw new RangeError("More than 100 active SMS recipients; reduce the configured recipient set");
+    if (recipients.length > 20) throw new RangeError("More than 20 active SMS recipients; reduce the configured recipient set");
     const smsTargets = recipients.map((recipient) => ({
       recipient_uuid: recipient.recipient_uuid,
       sms_address: recipient.sms_address,
