@@ -15,3 +15,4 @@ bool bioems_sms_journal_queue(const char *idempotency_key, const char *recipient
 bool bioems_sms_journal_start(const char *idempotency_key);
 bool bioems_sms_journal_finish(const char *idempotency_key, bioems_sms_journal_status_t status);
 bool bioems_sms_journal_ready(void);
+bool bioems_sms_journal_get_status(const char *idempotency_key, bioems_sms_journal_status_t *status);
