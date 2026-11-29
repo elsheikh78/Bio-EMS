@@ -84,6 +84,20 @@ describe("local emergency SMS failover", () => {
     expect(sent[0]?.message).toContain("WARNING");
   });
 
+  it("does not send Warning to recipients configured only for Critical", async () => {
+    const { service, sent } = harness();
+    service.setPrimaryTransportAvailable(false, "2026-08-31T17:00:00Z");
+    const criticalOnly = {
+      ...bundle,
+      sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567", eligible_severities: ["CRITICAL"] as Array<"WARNING" | "CRITICAL"> }],
+      critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: recipientUuid }],
+    };
+    const warning = { ...alarm, condition: "WARNING_HIGH" as const };
+    const result = await service.process(criticalOnly, warning, "2026-08-31T17:06:00Z");
+    expect(result[0]?.status).toBe("NOT_ELIGIBLE");
+    expect(sent).toHaveLength(0);
+  });
+
   it("suppresses duplicate local sends for the same alarm and escalation step", async () => {
     const { service, sent } = harness();
     service.setPrimaryTransportAvailable(false, "2026-08-31T17:00:00Z");
