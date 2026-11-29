@@ -1,6 +1,6 @@
 # BIO-EMS ESP32-S3 Site Controller Firmware — Pilot Pairing v1
 
-> Integrated pilot.10 / merged PR #316: runtime failover, BLE relay, durable sample receipts and owner policy/health exchange are described in [the current resilience guide](../../docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md). Dated hardware sections retain their evidence dates; current commissioning and identity instructions below reflect pilot.10. Software/build evidence is recorded in PROJECT_STATE.md; physical acceptance remains open.
+> Integrated pilot.11 / merged PR #316: runtime failover, BLE relay, durable sample receipts and owner policy/health exchange are described in [the current resilience guide](../../docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md). Dated hardware sections retain their evidence dates; current commissioning and identity instructions below reflect pilot.11. Software/build evidence is recorded in PROJECT_STATE.md; physical acceptance remains open.
 
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
@@ -8,13 +8,13 @@
 
 ## Current operating/testing boundary — 31 October 2026
 
-Tester 0.7.0 flashes isolated QC in tab 5 and restores operating pilot.10 in tab 6; tab 7 records HQT-3 with 21 ordered checks for new runs. Main uses one shared 9600 RS485 bus. Automated integrated Tester acquisition observes one selected Nano/four probes. Physical acceptance remains open. The pilot firmware sends live/replay samples over HTTPS through the device telemetry bridge; native MQTT topic configuration does not prove native MQTT publishing. HTTPS endpoint-name checking is required in this candidate. Provisioning verifies the controlled certificate SAN against the configured DNS/IP origin before flashing; existing installations need the coordinated rollout in docs/security/MAIN-TLS-ENDPOINT-IDENTITY-WORK-PACKAGE.md.
+Merged Tester 0.7.0 flashes isolated QC in tab 5 and restores operating pilot.11 in tab 6. The SMS Failover candidate Tester 0.7.2 adds HQT-5 manual checks; they require a real SIM800L and Main/Platform isolation test. Main uses one shared 9600 RS485 bus. Automated integrated Tester acquisition observes one selected Nano/four probes. Physical acceptance remains open. The pilot firmware sends live/replay samples over HTTPS through the device telemetry bridge; native MQTT topic configuration does not prove native MQTT publishing. HTTPS endpoint-name checking is required in this candidate. Provisioning verifies the controlled certificate SAN against the configured DNS/IP origin before flashing; existing installations need the coordinated rollout in docs/security/MAIN-TLS-ENDPOINT-IDENTITY-WORK-PACKAGE.md.
 
 See [hardware/firmware guide](../../docs/current/HARDWARE-AND-FIRMWARE.md) and [security findings](../../docs/audit/2026-10-28/FINDINGS.md). Older sections below retain their dated boundary.
 
 ## 30 September hardware integration boundary
 
-This source is the ESP32-S3 pairing/provisioning foundation and now includes the bench-candidate MAIN-16/SIM-D4 Modbus polling, mapping and USB scan path. That acquisition path and the separate SIM-D4 Nano firmware are not physically qualified; integrated SIM800L fallback also remains open. Wi-Fi bootstrap instructions below do not prove the proposed Ethernet bench path. Record exact source SHA and firmware manifest; shared firmware version alone does not identify a binary.
+This source is the ESP32-S3 pairing/provisioning foundation and includes the MAIN-16/SIM-D4 Modbus polling, mapping and USB scan path. The SMS Failover feature branch adds local Warning/Critical evaluation, verified alarm-config transfer, persistent event/SMS journals and automatic SIM800L submission. None of these new SMS paths is physically qualified; SIM800L rail, registration, antenna and handset receipt remain HQT-5 acceptance items. Wi-Fi bootstrap instructions below do not prove the proposed Ethernet bench path. Record exact source SHA and firmware manifest; shared firmware version alone does not identify a binary.
 
 Status: **Pilot firmware foundation. Not Production device-trust evidence.**
 
@@ -22,7 +22,7 @@ Status: **Pilot firmware foundation. Not Production device-trust evidence.**
 
 One firmware build is used across the Pilot fleet:
 
-- firmware version: `0.1.0-pilot.10`;
+- firmware version: `0.1.0-pilot.11`;
 - MQTT protocol version: `1.3`;
 - binding schema version: `1`.
 
@@ -184,7 +184,7 @@ See [behavior, limits and deployment](../../docs/current/SD-OFFLINE-REPLAY.md) a
 [central battery, four-SIM topology and wiring](../../docs/hardware/MAIN-CENTRAL-BATTERY-AND-SD-2026-10-18.md).
 This is source implementation, not physical qualification or a guaranteed backup duration.
 
-## pilot.9 RTC and GSM bench wiring
-See [the dated hardware reference](../../docs/hardware/MAIN-SIM-WIRING-REFERENCE-2026-10-20.md) for exact terminal schedules and commissioning holds. DS3231 uses SDA8/SCL9 at 3.3V. SIM800L UART2 uses TX14 through the specified 1k/5.6k divider, RX21 through the specified NPN inverter; RX inversion defaults on. Do not substitute direct wiring. Modem VCC is a separate 4V burst-capable supply. `rtc` inspects commissioning/UTC, `gsmdiag` checks registration, and `gsmtest +<international-number>` sends one real bench SMS. There is no autonomous alarm/fallback SMS policy in this revision. No physical hardware tests have been performed by the build.
+## pilot.11 RTC, GSM bench and autonomous SMS failover candidate
+See [the dated hardware reference](../../docs/hardware/MAIN-SIM-WIRING-REFERENCE-2026-10-20.md) for exact terminal schedules and commissioning holds. DS3231 uses SDA8/SCL9 at 3.3V. SIM800L UART2 uses TX14 through the specified 1k/5.6k divider, RX21 through the specified NPN inverter; RX inversion defaults on. Do not substitute direct wiring. Modem VCC is a separate 4V burst-capable supply. `rtc` inspects commissioning/UTC, `gsmdiag` checks registration, and `gsmtest +<international-number>` sends one deliberate bench SMS. The feature branch adds automatic SMS only from a verified, applied offline alarm configuration after all authenticated Platform paths fail. The persistent journal distinguishes NOT_SUBMITTED, SUBMISSION_UNKNOWN and MODEM_ACCEPTED; ambiguous CMGS results are never blindly retried. No physical hardware tests have been performed by the build.
 
-Central backup topology, supervision inputs, SD limits and physical acceptance: [battery and SD design](../../docs/hardware/MAIN-CENTRAL-BATTERY-AND-SD-2026-10-18.md). New Main health incidents are local-only; cloud Viewer export and autonomous GSM alarm fallback are not implemented.
+Central backup topology, supervision inputs, SD limits and physical acceptance: [battery and SD design](../../docs/hardware/MAIN-CENTRAL-BATTERY-AND-SD-2026-10-18.md). New Main health incidents remain locally journaled; the feature branch reports SMS configuration readiness and applied revision to the Platform. Cloud Viewer export remains separate.
