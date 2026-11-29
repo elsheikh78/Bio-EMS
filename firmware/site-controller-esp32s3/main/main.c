@@ -767,19 +767,21 @@ static void report_health(void) {
   else
     cJSON_AddNullToObject(health, "storageUsedPercent");
   cJSON_AddNumberToObject(health, "queued", offline_queue_count());
-  cJSON_AddBoolToObject(health, "smsFailoverConfigReady", local_alarm_engine_ready);
+  cJSON_AddBoolToObject(health, "smsFailoverConfigReady",
+      local_alarm_engine_ready && bioems_alarm_engine_ready());
   const cJSON *alarm_bundle = bioems_alarm_config_bundle();
   const cJSON *sms_policy = alarm_bundle ? cJSON_GetObjectItemCaseSensitive(alarm_bundle, "sms_failover") : NULL;
   cJSON_AddBoolToObject(health, "smsFailoverEnabled",
-      local_alarm_engine_ready && cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
+      local_alarm_engine_ready && bioems_alarm_engine_ready() &&
+      cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
   cJSON_AddBoolToObject(health, "smsWorkerReady", bioems_sms_worker_ready());
   cJSON_AddBoolToObject(health, "smsFailoverJournalReady", bioems_sms_journal_ready());
   cJSON_AddNumberToObject(health, "smsFailoverJournalRecords", bioems_sms_journal_count());
   cJSON_AddNumberToObject(health, "smsFailoverJournalCapacity", bioems_sms_journal_capacity());
   cJSON_AddNumberToObject(health, "smsFailoverConfigVersion",
-      local_alarm_engine_ready ? bioems_alarm_config_version() : 0);
+      local_alarm_engine_ready && bioems_alarm_engine_ready() ? bioems_alarm_config_version() : 0);
   const char *config_checksum = bioems_alarm_config_checksum();
-  if (local_alarm_engine_ready && config_checksum && config_checksum[0])
+  if (local_alarm_engine_ready && bioems_alarm_engine_ready() && config_checksum && config_checksum[0])
     cJSON_AddStringToObject(health, "smsFailoverConfigChecksum", config_checksum);
   else
     cJSON_AddNullToObject(health, "smsFailoverConfigChecksum");
@@ -967,7 +969,8 @@ static void enqueue_alarm_sms_target(const bioems_alarm_event_t *event, const cJ
 
 static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
   if (!event || (!event->active && !event->recovered) || !bioems_alarm_config_ready() ||
-      !bioems_sms_worker_ready() || !primary_unavailable_since_us) return;
+      !bioems_alarm_engine_ready() || !bioems_sms_worker_ready() ||
+      !primary_unavailable_since_us) return;
   const cJSON *bundle = bioems_alarm_config_bundle();
   const cJSON *policy = cJSON_GetObjectItemCaseSensitive(bundle, "sms_failover");
   const cJSON *targets = cJSON_GetObjectItemCaseSensitive(bundle, "sms_targets");
