@@ -8,6 +8,7 @@ const bundle: OfflineCriticalConfigBundle = {
   contract_version: 1,
   config_version: 9,
   site_uuid: "e70cb67a-0ab0-4e57-ac61-d6142990ca37",
+  device_id: "ZC-FW-001",
   issued_at: "2026-08-31T17:00:00Z",
   sensors: [
     {
