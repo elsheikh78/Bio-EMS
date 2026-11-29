@@ -1286,7 +1286,9 @@ void app_main(void) {
   storage_ready = bioems_sd_mount();
   atomic_store(&queued_records, offline_queue_count());
   char initial_site_uuid[40] = {0}, initial_device_id[100] = {0};
-  bool sms_worker_ready = storage_ready && bioems_sms_worker_init();
+  bool gsm_ready = bioems_gsm_init();
+  if (!gsm_ready) ESP_LOGW(TAG, "GSM_MODEM_NOT_INITIALIZED");
+  bool sms_worker_ready = storage_ready && gsm_ready && bioems_sms_worker_init();
   if (!sms_worker_ready)
     ESP_LOGW(TAG, "SMS_FAILOVER_WORKER_NOT_READY: verify SD journal, SIM800L UART and modem build setting");
   if (storage_ready && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
