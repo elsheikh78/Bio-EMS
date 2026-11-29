@@ -17,6 +17,7 @@ type SmsFailoverStatus = {
   device: string;
   site: string;
   smsFailoverConfigReady: boolean;
+  smsFailoverAlarmStateReady: boolean;
   smsFailoverEnabled: boolean;
   smsWorkerReady: boolean;
   smsFailoverJournalReady: boolean;
@@ -59,12 +60,14 @@ export function ControllerHealthAlarms({
         const journalHealthy = item.smsFailoverJournalReady &&
           item.smsFailoverJournalRecords < item.smsFailoverJournalCapacity;
         const healthy = item.smsFailoverConfigReady &&
-          (!item.smsFailoverEnabled || (item.smsWorkerReady && journalHealthy));
+          (!item.smsFailoverEnabled ||
+            (item.smsFailoverAlarmStateReady && item.smsWorkerReady && journalHealthy));
         const severity = !item.reportedAt ? "info" : healthy ? "success" : "warning";
         return (
           <Alert severity={severity} key={item.bindingId}>
             <strong>{item.site}/{item.device}</strong> — 
             {language === "ar" ? "الإعداد مطبق" : "Config applied"}: {item.smsFailoverConfigReady ? "YES" : "NO"}; 
+            {language === "ar" ? "حفظ حالة الإنذار" : "Alarm state"}: {item.smsFailoverAlarmStateReady ? "READY" : "NOT READY"}; 
             {language === "ar" ? "التفعيل" : "Enabled"}: {item.smsFailoverEnabled ? "YES" : "NO"}; 
             SMS worker: {item.smsWorkerReady ? "READY" : "NOT READY"}; 
             {language === "ar" ? "السجل" : "Journal"}: {item.smsFailoverJournalReady ? item.smsFailoverJournalRecords + "/" + item.smsFailoverJournalCapacity : "NOT READY"}; 
