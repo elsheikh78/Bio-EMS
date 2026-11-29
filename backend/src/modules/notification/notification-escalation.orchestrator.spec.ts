@@ -115,7 +115,13 @@ describe("NotificationEscalationOrchestrator", () => {
       payload: { communicationStatus: "ONLINE" },
     };
     const events = { listPending: vi.fn().mockReturnValue([offline]), markConsumed: vi.fn() };
-    const deliveries = { create: vi.fn().mockReturnValue({ created: true }), cancelOpenForSource: vi.fn() };
+    const deliveries = {
+      create: vi.fn().mockReturnValue({ created: true }),
+      cancelOpenForSource: vi.fn(),
+      listNotifiedRecipientsForDevice: vi.fn().mockReturnValue([
+        { site_id: 2, recipient_id: 4, channel: "SMS", severity: "CRITICAL" },
+      ]),
+    };
     const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }]) };
     const orchestrator = new NotificationEscalationOrchestrator(
       { prepare: () => ({ get }) } as never,
@@ -136,8 +142,17 @@ describe("NotificationEscalationOrchestrator", () => {
     }));
     expect(events.markConsumed).toHaveBeenCalledWith(31, "2026-11-29T12:00:00.000Z");
     events.listPending.mockReturnValue([online]);
-    expect(orchestrator.tick(new Date("2026-11-29T12:01:00.000Z"))).toBe(0);
+    deliveries.create.mockClear();
+    expect(orchestrator.tick(new Date("2026-11-29T12:01:00.000Z"))).toBe(1);
     expect(deliveries.cancelOpenForSource).toHaveBeenCalledWith("DEVICE", "ZC-FW-001", "2026-11-29T12:01:00.000Z");
+    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({
+      notification_event_id: 32,
+      site_id: 2,
+      recipient_id: 4,
+      channel: "SMS",
+      severity: "CRITICAL",
+      idempotency_key: "device-recovery:32:4:SMS",
+    }));
   });
 
   it("creates only configured due deliveries and remains idempotent", () => {
