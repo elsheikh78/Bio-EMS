@@ -1,6 +1,14 @@
 #pragma once
 #include <stdbool.h>
+
+typedef enum {
+  BIOEMS_GSM_NOT_SUBMITTED = 0,
+  BIOEMS_GSM_MODEM_ACCEPTED = 1,
+  BIOEMS_GSM_SUBMISSION_UNKNOWN = 2
+} bioems_gsm_sms_result_t;
+
+bool bioems_gsm_init(void);
 bool bioems_gsm_diagnostics(void);
-// Success means modem/network accepted the message, NOT handset delivery.
-// On ambiguous timeout it is not automatically resent (duplicate SMS risk).
+bioems_gsm_sms_result_t bioems_gsm_sms_result(const char *phone, const char *message);
+// Compatibility wrapper for explicit bench command; true means modem/network acceptance only.
 bool bioems_gsm_sms(const char *phone, const char *message);
