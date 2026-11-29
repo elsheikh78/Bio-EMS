@@ -12,6 +12,17 @@ type HealthAlarm = {
   status: string;
   trigger_time: string;
 };
+type SmsFailoverStatus = {
+  bindingId: string;
+  device: string;
+  site: string;
+  smsFailoverConfigReady: boolean;
+  smsFailoverEnabled: boolean;
+  smsWorkerReady: boolean;
+  smsFailoverConfigVersion: number | null;
+  primaryOutageSeconds: number;
+  reportedAt: string | null;
+};
 export function ControllerHealthAlarms({
   canAcknowledge,
 }: {
@@ -26,8 +37,35 @@ export function ControllerHealthAlarms({
     queryFn: () => protectedRequest<HealthAlarm[]>("/controller-health"),
     refetchInterval: 10000,
   });
+  const smsStatus = useQuery({
+    queryKey: ["controller-sms-failover-status"],
+    queryFn: () => protectedRequest<SmsFailoverStatus[]>("/controller-health/status"),
+    refetchInterval: 10000,
+  });
   return (
     <Stack spacing={1}>
+      <Typography variant="h6">
+        {language === "ar" ? "حالة SMS Failover على أجهزة Main" : "Main SMS Failover status"}
+      </Typography>
+      {smsStatus.isError && (
+        <Alert severity="warning">
+          {language === "ar" ? "تعذر تحميل حالة SMS Failover" : "SMS Failover status could not be loaded"}
+        </Alert>
+      )}
+      {(smsStatus.data ?? []).map((item) => {
+        const healthy = item.smsFailoverConfigReady && (!item.smsFailoverEnabled || item.smsWorkerReady);
+        const severity = !item.reportedAt ? "info" : healthy ? "success" : "warning";
+        return (
+          <Alert severity={severity} key={item.bindingId}>
+            <strong>{item.site}/{item.device}</strong> — 
+            {language === "ar" ? "الإعداد مطبق" : "Config applied"}: {item.smsFailoverConfigReady ? "YES" : "NO"}; 
+            {language === "ar" ? "التفعيل" : "Enabled"}: {item.smsFailoverEnabled ? "YES" : "NO"}; 
+            SIM800L: {item.smsWorkerReady ? "READY" : "NOT READY"}; 
+            {language === "ar" ? "الإصدار" : "Revision"}: {item.smsFailoverConfigVersion ?? "—"}
+            {item.primaryOutageSeconds > 0 ? "; " + (language === "ar" ? "انقطاع" : "Outage") + ": " + item.primaryOutageSeconds + "s" : ""}
+          </Alert>
+        );
+      })}
       <Typography variant="h6">
         {language === "ar"
           ? "إنذارات الكهرباء والتخزين — أولوية قصوى"
