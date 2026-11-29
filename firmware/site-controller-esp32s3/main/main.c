@@ -1056,8 +1056,8 @@ static void sim_poll_task(void *argument) {
     replay_samples();
     bioems_alarm_event_t active_alarm_events[16];
     unsigned active_alarm_count = bioems_alarm_engine_collect_active(
-        esp_timer_get_time(), active_alarm_events,
-        sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
+        esp_timer_get_time(), atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
+        active_alarm_events, sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
     for (unsigned i = 0; i < active_alarm_count; i++)
       process_local_alarm_sms(&active_alarm_events[i]);
     if (runtime_policy.wifi && wifi_events &&
