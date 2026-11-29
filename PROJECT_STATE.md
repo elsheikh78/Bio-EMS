@@ -10,7 +10,7 @@ A consolidated English Word working document was prepared in the conversation:
 `BIO-EMS_MAIN_Full_System_Wiring_Schedule_Rev0.3_DRAFT.docx`.
 Its repository-readable engineering record is [MAIN full-system wiring schedule and review checkpoint](docs/hardware/MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md).
 
-**Status: ENGINEERING REVIEW DRAFT — NOT RELEASED FOR ENERGISING.** The record consolidates the 5 November Rev 0.2 folded-RS485 design, the 24 November component checkpoint, and the retained peripheral pin schedule. It does not qualify the actual wiring or close any hardware acceptance gate. Initial SIM commissioning remains SIM1 only. No firmware, software, GPIO, protocol, or platform changes are authorized.
+**Status: ENGINEERING REVIEW DRAFT — NOT RELEASED FOR ENERGISING.** The record consolidates the 5 November Rev 0.2 folded-RS485 design, the 24 November component checkpoint, and the retained peripheral pin schedule. It does not qualify the actual wiring or close any hardware acceptance gate. Initial SIM commissioning remains SIM1 only. This hardware schedule does not authorize changes outside its scope. A separate, explicit SMS Failover authorization permits only the changes on `feat/sms-failover-autonomous-main`; it does not alter this hardware/pin design.
 
 The review checkpoint explicitly records unresolved cross-document/interface details rather than silently choosing between them:
 - The older peripheral reference describes an LS1 four-channel level converter between ESP32 GPIO17/18 and HW-519 logic terminals; the 24 November HW-519 R4 checkpoint describes direct UART intent but holds the actual R4 logic supply/levels for verification. Do not wire the UART or select a supply voltage until the exact R4/LS1 topology is physically reconciled.
@@ -85,7 +85,7 @@ Whenever this project resumes for status, testing, a setup/release download, dep
 
 ### Other implementation and production holds
 
-Autonomous Main GSM/SIM800L alarm fallback remains **NOT IMPLEMENTED**, not a failed or passed test; explicit modem diagnostics/SMS remain separate. A dedicated implementation and acceptance package is required before claiming independent alerts during total host-link loss. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
+Autonomous Main GSM/SIM800L Warning/Critical alarm failover is now implemented as a **source candidate** on `feat/sms-failover-autonomous-main`: authenticated versioned configuration, local alarm evaluation, persistent event/SMS journals, modem acceptance states, and an asynchronous SIM800L worker. Platform-side heartbeat transitions now create STALE/OFFLINE notifications and ONLINE recovery deliveries. This candidate is not merged, built, flashed, or physically qualified; HQT-5 must pass before any release or commercial acceptance. Explicit `gsmtest` remains only a bench test. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
 
 ## Historical integrated security baseline — 29 October 2026
 
@@ -119,8 +119,8 @@ PR #314 merged the integration-status documentation. The earlier statement that 
 | Historical audit candidate | `d151b1f3aba42e4c5d0ad0b34696c71db2cb7cfc`, PR #311, open at audit |
 | Product source / backend / release manifest | `0.20.0` |
 | Latest published tagged source release | `v0.20.0`, published 7 September 2026; not a release of the merged October changes |
-| Current Hardware Tester | `0.7.0` (PR #316) |
-| Main / Nano operating firmware | `0.1.0-pilot.10` / `0.1.0-bench.2` (PR #316) |
+| Current merged Hardware Tester | `0.7.0` (PR #316); SMS Failover candidate `0.7.2` (PR #325 draft) |
+| Main / Nano operating firmware | `0.1.0-pilot.11` / `0.1.0-bench.2` (PR #316 baseline) |
 | Company / customer mobile app source | Separate apps, each `0.1.0` |
 | Current installed binaries / matching live Worker | Not inspected in this audit |
 
@@ -138,7 +138,7 @@ All new hardware qualification belongs to standalone Tester, currently 0.7.0. Sy
 
 Tester includes isolated QC flash, separate operating firmware flash and a 21-step HQT-3 qualification checklist. Nano classic uses 57600 for upload; new bootloader uses 115200; QC runtime uses 115200. Operating Main/Nano bus uses 9600 8N1. Main has **one shared RS485 bus and up to four unique Nano addresses**, four channels each. The automated integrated scope observes **one selected Nano/four probes**. Independent full-population evidence is still required for sixteen probes.
 
-SD buffering/replay, RTC commissioning/retention and explicit GSM diagnostic/SMS commands exist in firmware. Autonomous controller GSM alarm fallback is **not implemented**. Power rail limits must come from the approved design/component specification; Tester does not supply a universally approved power tolerance. Device PKI/mTLS, Secure Boot, Flash Encryption and final commercial protection remain deferred requirements rather than proven production controls.
+SD buffering/replay, RTC commissioning/retention and explicit GSM diagnostic/SMS commands exist in firmware. The SMS Failover candidate adds the autonomous local alarm/SIM800L path, but remains unbuilt and physically unqualified on its feature branch. Power rail limits must come from the approved design/component specification; Tester does not supply a universally approved power tolerance. Device PKI/mTLS, Secure Boot, Flash Encryption and final commercial protection remain deferred requirements rather than proven production controls.
 
 ## Field, deployment and acceptance evidence
 
