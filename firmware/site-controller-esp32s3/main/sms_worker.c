@@ -5,6 +5,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include <string.h>
+#include <stdatomic.h>
 
 #define SMS_QUEUE_DEPTH 20
 #define SMS_PHONE_SIZE 20
@@ -19,12 +20,18 @@ typedef struct {
 
 static QueueHandle_t queue;
 static bool ready;
+static atomic_bool primary_available;
 
 static void sms_task(void *argument) {
   (void)argument;
   sms_job_t job;
   while (true) {
     if (xQueueReceive(queue, &job, portMAX_DELAY) != pdTRUE) continue;
+    if (atomic_load(&primary_available)) {
+      bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+      memset(&job, 0, sizeof(job));
+      continue;
+    }
     if (!bioems_sms_journal_start(job.key)) continue;
     bioems_gsm_sms_result_t result = bioems_gsm_sms_result(job.phone, job.message);
     bioems_sms_journal_status_t status =
@@ -46,11 +53,15 @@ bool bioems_sms_worker_init(void) {
     queue = NULL;
     return false;
   }
+  atomic_store(&primary_available, true);
   ready = true;
   return true;
 }
 
 bool bioems_sms_worker_ready(void) { return ready; }
+void bioems_sms_worker_set_primary_available(bool available) {
+  atomic_store(&primary_available, available);
+}
 
 bool bioems_sms_worker_enqueue(const char *key, const char *recipient_uuid,
                                const char *phone, const char *message) {
