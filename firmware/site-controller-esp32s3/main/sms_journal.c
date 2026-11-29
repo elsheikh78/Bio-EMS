@@ -168,4 +168,14 @@ bool bioems_sms_journal_finish(const char *key, bioems_sms_journal_status_t stat
   cJSON_Delete(record);
   return ok;
 }
+bool bioems_sms_journal_get_status(const char *key, bioems_sms_journal_status_t *status_out) {
+  if (!opened || !valid_key(key) || !status_out) return false;
+  cJSON *record = read_record(key);
+  if (!record) return false;
+  cJSON *status = cJSON_GetObjectItemCaseSensitive(record, "status");
+  bool ok = cJSON_IsString(status);
+  if (ok) *status_out = parse_status(status->valuestring);
+  cJSON_Delete(record);
+  return ok;
+}
 bool bioems_sms_journal_ready(void) { return opened; }
