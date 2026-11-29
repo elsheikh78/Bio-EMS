@@ -20,11 +20,19 @@ export function evaluateSmsFailover(
     };
   }
 
-  if (event.eventType === "ALARM_TRIGGERED" && event.payload.severity === "CRITICAL") {
-    return {
-      eligible: true,
-      reason: SMS_FAILOVER_REASONS.CRITICAL_ALARM_DURING_OUTAGE,
-    };
+  if (event.eventType === "ALARM_TRIGGERED") {
+    if (event.payload.severity === "CRITICAL") {
+      return {
+        eligible: true,
+        reason: SMS_FAILOVER_REASONS.CRITICAL_ALARM_DURING_OUTAGE,
+      };
+    }
+    if (event.payload.severity === "WARNING") {
+      return {
+        eligible: true,
+        reason: SMS_FAILOVER_REASONS.WARNING_ALARM_DURING_OUTAGE,
+      };
+    }
   }
 
   return { eligible: false, reason: SMS_FAILOVER_REASONS.EVENT_NOT_ELIGIBLE };
