@@ -216,3 +216,5 @@ bool bioems_sms_journal_get_status(const char *key, bioems_sms_journal_status_t 
   return ok;
 }
 bool bioems_sms_journal_ready(void) { return opened; }
+unsigned bioems_sms_journal_count(void) { return opened ? record_count : 0; }
+unsigned bioems_sms_journal_capacity(void) { return SMS_JOURNAL_MAX_RECORDS; }
