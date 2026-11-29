@@ -17,6 +17,7 @@ export const healthSchema = z
     mains: z.boolean().nullable(),
     batteryLow: z.boolean().nullable(),
     smsFailoverConfigReady: z.boolean().optional(),
+    smsFailoverAlarmStateReady: z.boolean().optional(),
     smsFailoverEnabled: z.boolean().optional(),
     smsWorkerReady: z.boolean().optional(),
     smsFailoverJournalReady: z.boolean().optional(),
