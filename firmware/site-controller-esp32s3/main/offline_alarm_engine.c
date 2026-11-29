@@ -1,4 +1,5 @@
 #include "offline_alarm_engine.h"
+#include "offline_alarm_config.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include <stdio.h>
@@ -80,8 +81,7 @@ static void restore_states(void) {
   cJSON *root = cJSON_Parse(json);
   const cJSON *version = root ? cJSON_GetObjectItemCaseSensitive(root, "config_version") : NULL;
   const cJSON *alarms = root ? cJSON_GetObjectItemCaseSensitive(root, "active_alarms") : NULL;
-  if (cJSON_IsNumber(version) && version->valueint == (int)active_config_version &&
-      cJSON_IsArray(alarms)) {
+  if (cJSON_IsNumber(version) && cJSON_IsArray(alarms)) {
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, alarms) {
       const cJSON *channel_item = cJSON_GetObjectItemCaseSensitive(item, "channel");
@@ -92,6 +92,17 @@ static void restore_states(void) {
           channel_item->valueint > ALARM_CHANNELS || !cJSON_IsString(condition) ||
           !cJSON_IsString(sensor_uuid) || !cJSON_IsString(event_id) ||
           strlen(event_id->valuestring) != 32) continue;
+      const cJSON *configured = NULL, *configured_sensors = cJSON_GetObjectItemCaseSensitive(
+          bioems_alarm_config_bundle(), "sensors");
+      bool still_configured = false;
+      cJSON_ArrayForEach(configured, configured_sensors) {
+        const cJSON *configured_channel = cJSON_GetObjectItemCaseSensitive(configured, "channel");
+        const cJSON *configured_uuid = cJSON_GetObjectItemCaseSensitive(configured, "sensor_uuid");
+        if (cJSON_IsNumber(configured_channel) && configured_channel->valueint == channel_item->valueint &&
+            cJSON_IsString(configured_uuid) && !strcmp(configured_uuid->valuestring, sensor_uuid->valuestring))
+          still_configured = true;
+      }
+      if (!still_configured) continue;
       alarm_state_t *state = &states[channel_item->valueint];
       state->active = true;
       strlcpy(state->condition, condition->valuestring, sizeof(state->condition));
@@ -160,10 +171,15 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
   alarm_state_t *state = &states[channel];
   if (!strcmp(desired, "NORMAL")) {
     if (!state->active && !state->pending) return false;
-    if (state->active) fill_event(state, selected, channel, value, now, true, event);
+    bool recovered = state->active;
+    alarm_state_t previous = *state;
+    if (recovered) fill_event(&previous, selected, channel, value, now, true, event);
     memset(state, 0, sizeof(*state));
-    save_states();
-    return event->recovered;
+    if (!save_states()) {
+      *state = previous;
+      return false;
+    }
+    return recovered;
   }
 
   if (strcmp(state->condition, desired) != 0) {
@@ -180,7 +196,10 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
       state->active = true;
       state->active_since_us = now;
       make_event_id(state->event_id);
-      save_states();
+      if (!save_states()) {
+        memset(state, 0, sizeof(*state));
+        return false;
+      }
       fill_event(state, selected, channel, value, now, false, event);
       return true;
     }
@@ -195,7 +214,13 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now,
     state->active = true;
     state->active_since_us = now;
     make_event_id(state->event_id);
-    save_states();
+    if (!save_states()) {
+      state->active = false;
+      state->pending = true;
+      state->pending_since_us = now;
+      state->event_id[0] = 0;
+      return false;
+    }
   }
   if (state->active) {
     fill_event(state, selected, channel, value, now, false, event);
