@@ -98,7 +98,7 @@ export class OfflineAlarmConfigDeliveryService {
         AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL)
       ORDER BY sensors.channel
     `).all(binding.device_identity, binding.site_id) as SensorRow[];
-    if (sensors.length === 0 || sensors.length > 16) return null;
+    if (sensors.length > 16) return null;
 
     const recipients = this.db.prepare(`
       SELECT r.uuid AS recipient_uuid,e.address AS sms_address,
@@ -109,7 +109,7 @@ export class OfflineAlarmConfigDeliveryService {
       ORDER BY r.id
     `).all(binding.site_id) as RecipientRow[];
     if (recipients.length > 20) throw new RangeError("More than 20 active SMS recipients; reduce the configured recipient set");
-    const smsTargets = recipients.map((recipient) => ({
+    const smsTargets = sensors.length === 0 ? [] : recipients.map((recipient) => ({
       recipient_uuid: recipient.recipient_uuid,
       sms_address: recipient.sms_address,
       eligible_severities: JSON.parse(recipient.eligible_severities_json) as Array<"WARNING" | "CRITICAL">,
@@ -142,7 +142,7 @@ export class OfflineAlarmConfigDeliveryService {
     if (orderedSteps.length > 20)
       throw new RangeError("More than 20 distinct critical SMS escalation targets; simplify the escalation policy");
 
-    const criticalSteps = orderedSteps.map((step, index) => ({
+    const criticalSteps = sensors.length === 0 ? [] : orderedSteps.map((step, index) => ({
       position: index + 1,
       delay_seconds: step.delay_seconds,
       recipient_uuid: step.recipient_uuid,
