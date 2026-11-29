@@ -307,7 +307,7 @@ bool bioems_alarm_engine_evaluate(unsigned channel, double value, int64_t now, i
   }
   if (state->active) {
     state->last_value = value;
-    fill_event(state, selected, channel, value, now, false, event);
+    fill_event(state, selected, channel, value, now, utc_epoch, false, event);
     return true;
   }
   return false;
