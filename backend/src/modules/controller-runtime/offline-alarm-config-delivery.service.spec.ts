@@ -128,7 +128,14 @@ describe("OfflineAlarmConfigDeliveryService", () => {
       new Date("2026-11-29T12:07:00Z")
     );
     expect(reverted.config_version).toBe(3);
-    expect(reverted.checksum_sha256).toBe(first.checksum_sha256);
+    expect(reverted.checksum_sha256).not.toBe(first.checksum_sha256);
+    const firstContentHash = db
+      .prepare("SELECT content_hash FROM offline_alarm_config_revisions WHERE device_identity=? AND config_version=1")
+      .get("CTRL1") as { content_hash: string };
+    const revertedContentHash = db
+      .prepare("SELECT content_hash FROM offline_alarm_config_revisions WHERE device_identity=? AND config_version=3")
+      .get("CTRL1") as { content_hash: string };
+    expect(revertedContentHash.content_hash).toBe(firstContentHash.content_hash);
   });
 
   it("delivers a Warning-only configuration without requiring Critical escalation steps", () => {
