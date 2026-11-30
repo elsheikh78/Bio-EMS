@@ -277,6 +277,7 @@ static bool persist_pairing_response(const char *body) {
   const cJSON *installation = cJSON_GetObjectItemCaseSensitive(root, "installation_id");
   const cJSON *device = cJSON_GetObjectItemCaseSensitive(root, "device_id");
   const cJSON *site = cJSON_GetObjectItemCaseSensitive(root, "site_code");
+  const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(root, "site_uuid");
   const cJSON *mqtt = cJSON_GetObjectItemCaseSensitive(root, "mqtt");
   const cJSON *telemetry = mqtt ? cJSON_GetObjectItemCaseSensitive(mqtt, "telemetry_topic") : NULL;
   const cJSON *heartbeat = mqtt ? cJSON_GetObjectItemCaseSensitive(mqtt, "heartbeat_topic") : NULL;
