@@ -164,7 +164,7 @@ export class OfflineAlarmConfigDeliveryService {
           })
           .filter(
             (target) =>
-              /^\\+[1-9]\\d{7,14}$/.test(target.sms_address) &&
+              /^\+[1-9]\d{7,14}$/.test(target.sms_address) &&
               target.eligible_severities.length > 0
           );
 
