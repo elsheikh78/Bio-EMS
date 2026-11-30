@@ -99,7 +99,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
 
   it("keeps config version stable until the effective inputs change", () => {
     db = database();
-    const service = new OfflineAlarmConfigDeliveryService(db, 4096);
+    const service = new OfflineAlarmConfigDeliveryService(db, 700);
     const first = service.getChunk(
       "11111111-1111-4111-8111-111111111111",
       0,
