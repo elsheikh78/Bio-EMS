@@ -25,7 +25,12 @@ export class NotificationEscalationOrchestrator {
     for (const event of this.events.listPending(100)) {
       if (event.sourceType === "DEVICE") {
         if (typeof event.payload.systemHealthId === "number") {
-          created += this.escalateHealth(event.payload.systemHealthId, event.id, event.sourceId, now);
+          created += this.escalateHealth(
+            event.payload.systemHealthId,
+            event.id,
+            event.sourceId,
+            now
+          );
         } else {
           created += this.escalateDeviceCommunication(event, now);
         }
@@ -81,14 +86,17 @@ export class NotificationEscalationOrchestrator {
       this.deliveries.cancelOpenForDeviceCommunication(event.sourceId, now.toISOString());
       let recovered = 0;
       for (const recipient of previouslyNotified) {
-        if (this.deliveries.create({
-          notification_event_id: event.id,
-          site_id: recipient.site_id,
-          recipient_id: recipient.recipient_id,
-          channel: recipient.channel,
-          severity: recipient.severity,
-          idempotency_key: `device-recovery:${event.id}:${recipient.recipient_id}:${recipient.channel}`,
-        }).created) recovered += 1;
+        if (
+          this.deliveries.create({
+            notification_event_id: event.id,
+            site_id: recipient.site_id,
+            recipient_id: recipient.recipient_id,
+            channel: recipient.channel,
+            severity: recipient.severity,
+            idempotency_key: `device-recovery:${event.id}:${recipient.recipient_id}:${recipient.channel}`,
+          }).created
+        )
+          recovered += 1;
       }
       this.events.markConsumed(event.id, now.toISOString());
       return recovered;

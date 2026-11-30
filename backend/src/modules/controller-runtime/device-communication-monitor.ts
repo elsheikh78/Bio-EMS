@@ -27,7 +27,8 @@ export class DeviceCommunicationMonitor {
 
     this.db.transaction(() => {
       for (const device of devices) {
-        if (device.status !== "active" || device.activated !== 1 || device.id === undefined) continue;
+        if (device.status !== "active" || device.activated !== 1 || device.id === undefined)
+          continue;
         result.inspected += 1;
         const next = deriveCommunicationStatus(device, now) as CommunicationState;
         const previous = this.db
@@ -35,8 +36,12 @@ export class DeviceCommunicationMonitor {
           .get(device.id) as StateRow | undefined;
 
         if (previous?.status === next) continue;
-        if ((!previous || previous.status === "NEVER_SEEN" || previous.status === "NOT_OPERATIONAL") &&
-            next === "ONLINE") {
+        if (
+          (!previous ||
+            previous.status === "NEVER_SEEN" ||
+            previous.status === "NOT_OPERATIONAL") &&
+          next === "ONLINE"
+        ) {
           this.saveState(device, next, now);
           continue;
         }
@@ -46,7 +51,11 @@ export class DeviceCommunicationMonitor {
         }
 
         const eventType =
-          next === "STALE" ? "DEVICE_STALE" : next === "OFFLINE" ? "DEVICE_OFFLINE" : "DEVICE_ONLINE";
+          next === "STALE"
+            ? "DEVICE_STALE"
+            : next === "OFFLINE"
+              ? "DEVICE_OFFLINE"
+              : "DEVICE_ONLINE";
         const transitionKey = [
           "device",
           device.uuid,
@@ -81,7 +90,9 @@ export class DeviceCommunicationMonitor {
   }
 
   private saveState(device: Device, status: CommunicationState, now: Date): void {
-    this.db.prepare(`
+    this.db
+      .prepare(
+        `
       INSERT INTO device_communication_state(device_id,status,last_seen_at,transitioned_at,updated_at)
       VALUES(?,?,?,?,?)
       ON CONFLICT(device_id) DO UPDATE SET
@@ -89,6 +100,8 @@ export class DeviceCommunicationMonitor {
         last_seen_at=excluded.last_seen_at,
         transitioned_at=excluded.transitioned_at,
         updated_at=excluded.updated_at
-    `).run(device.id, status, device.last_seen_at ?? null, now.toISOString(), now.toISOString());
+    `
+      )
+      .run(device.id, status, device.last_seen_at ?? null, now.toISOString(), now.toISOString());
   }
 }

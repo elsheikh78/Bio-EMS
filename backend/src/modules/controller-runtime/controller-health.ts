@@ -24,7 +24,11 @@ export const healthSchema = z
     smsFailoverJournalRecords: z.number().int().nonnegative().optional(),
     smsFailoverJournalCapacity: z.number().int().positive().optional(),
     smsFailoverConfigVersion: z.number().int().nonnegative().optional(),
-    smsFailoverConfigChecksum: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
+    smsFailoverConfigChecksum: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .nullable()
+      .optional(),
     primaryOutageSeconds: z.number().int().nonnegative().optional(),
   })
   .strict();

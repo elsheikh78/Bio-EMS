@@ -488,7 +488,8 @@ export class InstallationService {
         Number(
           this.database
             .prepare(`INSERT INTO sites(uuid,code,name,location,timezone) VALUES(?,?,?,?,?)`)
-            .run(randomUUID(), site.code, site.name, site.location ?? null, site.timezone).lastInsertRowid
+            .run(randomUUID(), site.code, site.name, site.location ?? null, site.timezone)
+            .lastInsertRowid
         );
       if (owned)
         this.database

@@ -58,11 +58,13 @@ export class LocalEmergencySmsService {
     const dueSteps =
       severity === "CRITICAL"
         ? bundle.critical_escalation_steps.filter((step) => activeSeconds >= step.delay_seconds)
-        : bundle.sms_targets.filter((target) => target.eligible_severities.includes("WARNING")).map((target) => ({
-            position: 0,
-            delay_seconds: 0,
-            recipient_uuid: target.recipient_uuid,
-          }));
+        : bundle.sms_targets
+            .filter((target) => target.eligible_severities.includes("WARNING"))
+            .map((target) => ({
+              position: 0,
+              delay_seconds: 0,
+              recipient_uuid: target.recipient_uuid,
+            }));
     const results: LocalSmsResult[] = [];
 
     for (const step of dueSteps) {

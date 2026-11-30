@@ -61,21 +61,37 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const service = new OfflineAlarmConfigDeliveryService(db, 200);
     const chunks: string[] = [];
     let offset = 0;
-    let chunk = service.getChunk("11111111-1111-4111-8111-111111111111", offset, new Date("2026-11-29T12:00:00Z"));
+    let chunk = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      offset,
+      new Date("2026-11-29T12:00:00Z")
+    );
     expect(chunk).toMatchObject({ available: true, config_version: 1, offset: 0, done: false });
     while (true) {
       chunks.push(chunk.data);
       offset += Buffer.byteLength(chunk.data, "utf8");
       if (chunk.done) break;
-      chunk = service.getChunk("11111111-1111-4111-8111-111111111111", offset, new Date("2026-11-29T12:00:01Z"));
+      chunk = service.getChunk(
+        "11111111-1111-4111-8111-111111111111",
+        offset,
+        new Date("2026-11-29T12:00:01Z")
+      );
     }
-    const first = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:00:00Z"));
+    const first = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      new Date("2026-11-29T12:00:00Z")
+    );
     const json = chunks.join("");
     const bundle = JSON.parse(json);
     expect(createConfigDeliveryEnvelope(bundle).checksum_sha256).toBe(first.checksum_sha256);
     expect(bundle.sms_failover.enabled).toBe(true);
-    expect(bundle.sensors[0]).toMatchObject({ channel: 1, warning_delay_seconds: 10, critical_delay_seconds: 30 });
-    expect(bundle.sms_targets[0].eligible_severities).toEqual(["WARNING","CRITICAL"]);
+    expect(bundle.sensors[0]).toMatchObject({
+      channel: 1,
+      warning_delay_seconds: 10,
+      critical_delay_seconds: 30,
+    });
+    expect(bundle.sms_targets[0].eligible_severities).toEqual(["WARNING", "CRITICAL"]);
     expect(bundle.critical_escalation_steps).toEqual([
       { position: 1, delay_seconds: 0, recipient_uuid: "b3d90e36-faf5-4a46-96dc-376dbc1475cb" },
     ]);
@@ -84,39 +100,66 @@ describe("OfflineAlarmConfigDeliveryService", () => {
   it("keeps config version stable until the effective inputs change", () => {
     db = database();
     const service = new OfflineAlarmConfigDeliveryService(db, 4096);
-    const first = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:00:00Z"));
-    const second = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:05:00Z"));
+    const first = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      new Date("2026-11-29T12:00:00Z")
+    );
+    const second = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      new Date("2026-11-29T12:05:00Z")
+    );
     expect(second.config_version).toBe(first.config_version);
     expect(second.checksum_sha256).toBe(first.checksum_sha256);
     expect(JSON.parse(second.data).issued_at).toBe(JSON.parse(first.data).issued_at);
     db.prepare("UPDATE sensors SET warning_high=6 WHERE id=1").run();
-    const updated = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:06:00Z"));
+    const updated = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      new Date("2026-11-29T12:06:00Z")
+    );
     expect(updated.config_version).toBe(2);
     expect(updated.checksum_sha256).not.toBe(first.checksum_sha256);
     db.prepare("UPDATE sensors SET warning_high=7 WHERE id=1").run();
-    const reverted = service.getChunk("11111111-1111-4111-8111-111111111111", 0, new Date("2026-11-29T12:07:00Z"));
+    const reverted = service.getChunk(
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      new Date("2026-11-29T12:07:00Z")
+    );
     expect(reverted.config_version).toBe(3);
     expect(reverted.checksum_sha256).toBe(first.checksum_sha256);
   });
 
   it("delivers a Warning-only configuration without requiring Critical escalation steps", () => {
     db = database();
-    db.prepare("UPDATE sensors SET alarm_low=NULL,alarm_high=NULL,warning_low=3,warning_high=7 WHERE id=1").run();
+    db.prepare(
+      "UPDATE sensors SET alarm_low=NULL,alarm_high=NULL,warning_low=3,warning_high=7 WHERE id=1"
+    ).run();
     db.prepare("UPDATE escalation_policies SET status='inactive' WHERE id=1").run();
-    db.prepare("UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1").run();
+    db.prepare(
+      "UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1"
+    ).run();
     const service = new OfflineAlarmConfigDeliveryService(db);
     const chunk = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
     expect(chunk.available).toBe(true);
     const bundle = JSON.parse(chunk.data);
     expect(bundle.sms_failover.enabled).toBe(true);
     expect(bundle.sensors).toHaveLength(1);
-    expect(bundle.sensors[0]).toMatchObject({ alarm_low: null, alarm_high: null, warning_low: 3, warning_high: 7 });
+    expect(bundle.sensors[0]).toMatchObject({
+      alarm_low: null,
+      alarm_high: null,
+      warning_low: 3,
+      warning_high: 7,
+    });
     expect(bundle.critical_escalation_steps).toEqual([]);
   });
 
   it("does not route Critical escalation to recipients configured for Warning only", () => {
     db = database();
-    db.prepare("UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1").run();
+    db.prepare(
+      "UPDATE notification_recipient_endpoints SET eligible_severities_json='[\"WARNING\"]' WHERE id=1"
+    ).run();
     const service = new OfflineAlarmConfigDeliveryService(db);
     const chunk = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
     const bundle = JSON.parse(chunk.data);
@@ -132,19 +175,31 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const inactive = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
     expect(inactive.available).toBe(true);
     const bundle = JSON.parse(inactive.data);
-    expect(bundle).toMatchObject({ sensors: [], sms_failover: { enabled: false }, sms_targets: [], critical_escalation_steps: [] });
+    expect(bundle).toMatchObject({
+      sensors: [],
+      sms_failover: { enabled: false },
+      sms_targets: [],
+      critical_escalation_steps: [],
+    });
   });
 
   it("fails closed when the binding or effective alarm sensors are missing", () => {
     db = database();
     const service = new OfflineAlarmConfigDeliveryService(db);
     expect(service.getChunk("missing-binding", 0)).toMatchObject({
-      available: false, reason: "CONFIGURATION_NOT_READY", done: true,
+      available: false,
+      reason: "CONFIGURATION_NOT_READY",
+      done: true,
     });
     db.prepare("UPDATE sensors SET enabled=0 WHERE id=1").run();
     const disabled = service.getChunk("11111111-1111-4111-8111-111111111111", 0);
     expect(disabled.available).toBe(true);
     const bundle = JSON.parse(disabled.data);
-    expect(bundle).toMatchObject({ sensors: [], sms_failover: { enabled: false }, sms_targets: [], critical_escalation_steps: [] });
+    expect(bundle).toMatchObject({
+      sensors: [],
+      sms_failover: { enabled: false },
+      sms_targets: [],
+      critical_escalation_steps: [],
+    });
   });
 });

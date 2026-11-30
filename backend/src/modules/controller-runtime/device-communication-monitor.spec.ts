@@ -29,9 +29,13 @@ describe("DeviceCommunicationMonitor", () => {
     db = database();
     const monitor = new DeviceCommunicationMonitor(db);
     expect(monitor.tick(new Date("2026-11-29T10:01:00.000Z"))).toEqual({
-      inspected: 1, transitioned: 0, events: 0,
+      inspected: 1,
+      transitioned: 0,
+      events: 0,
     });
-    expect(db.prepare("SELECT status FROM device_communication_state").get()).toEqual({status:"ONLINE"});
+    expect(db.prepare("SELECT status FROM device_communication_state").get()).toEqual({
+      status: "ONLINE",
+    });
     expect(db.prepare("SELECT * FROM notification_events").all()).toHaveLength(0);
   });
 
@@ -43,7 +47,7 @@ describe("DeviceCommunicationMonitor", () => {
     expect(monitor.tick(new Date("2026-11-29T10:06:00.000Z")).events).toBe(1);
     expect(monitor.tick(new Date("2026-11-29T10:07:00.000Z")).events).toBe(0);
     const types = db.prepare("SELECT event_type FROM notification_events ORDER BY id").all();
-    expect(types).toEqual([{event_type:"DEVICE_STALE"},{event_type:"DEVICE_OFFLINE"}]);
+    expect(types).toEqual([{ event_type: "DEVICE_STALE" }, { event_type: "DEVICE_OFFLINE" }]);
   });
 
   it("emits one ONLINE recovery after a fresh heartbeat returns", () => {
@@ -55,7 +59,7 @@ describe("DeviceCommunicationMonitor", () => {
     expect(monitor.tick(new Date("2026-11-29T10:06:11.000Z")).events).toBe(1);
     expect(monitor.tick(new Date("2026-11-29T10:06:20.000Z")).events).toBe(0);
     const types = db.prepare("SELECT event_type FROM notification_events ORDER BY id").all();
-    expect(types).toEqual([{event_type:"DEVICE_OFFLINE"},{event_type:"DEVICE_ONLINE"}]);
+    expect(types).toEqual([{ event_type: "DEVICE_OFFLINE" }, { event_type: "DEVICE_ONLINE" }]);
   });
 
   it("does not send an ONLINE recovery notification for the first-ever heartbeat", () => {
@@ -65,7 +69,9 @@ describe("DeviceCommunicationMonitor", () => {
     monitor.tick(new Date("2026-11-29T10:00:00.000Z"));
     db.prepare("UPDATE devices SET last_seen_at=? WHERE id=1").run("2026-11-29T10:10:00.000Z");
     expect(monitor.tick(new Date("2026-11-29T10:10:01.000Z")).events).toBe(0);
-    expect(db.prepare("SELECT status FROM device_communication_state").get()).toEqual({status:"ONLINE"});
+    expect(db.prepare("SELECT status FROM device_communication_state").get()).toEqual({
+      status: "ONLINE",
+    });
     expect(db.prepare("SELECT * FROM notification_events").all()).toHaveLength(0);
   });
 

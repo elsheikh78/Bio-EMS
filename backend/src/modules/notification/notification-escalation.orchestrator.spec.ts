@@ -121,9 +121,9 @@ describe("NotificationEscalationOrchestrator", () => {
       create: vi.fn().mockReturnValue({ created: true }),
       cancelOpenForSource: vi.fn(),
       cancelOpenForDeviceCommunication: vi.fn(),
-      listNotifiedRecipientsForDevice: vi.fn().mockReturnValue([
-        { site_id: 2, recipient_id: 4, channel: "SMS", severity: "WARNING" },
-      ]),
+      listNotifiedRecipientsForDevice: vi
+        .fn()
+        .mockReturnValue([{ site_id: 2, recipient_id: 4, channel: "SMS", severity: "WARNING" }]),
     };
     const recipients = { resolveEligible: vi.fn().mockReturnValue([{ id: 4 }]) };
     const orchestrator = new NotificationEscalationOrchestrator(
@@ -135,27 +135,34 @@ describe("NotificationEscalationOrchestrator", () => {
     );
     expect(orchestrator.tick(new Date("2026-11-29T12:00:00.000Z"))).toBe(4);
     expect(recipients.resolveEligible).toHaveBeenCalledWith(2, "SMS", "CRITICAL");
-    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({
-      notification_event_id: 31,
-      site_id: 2,
-      recipient_id: 4,
-      channel: "SMS",
-      severity: "CRITICAL",
-      idempotency_key: "device:17:31:4:SMS",
-    }));
+    expect(deliveries.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notification_event_id: 31,
+        site_id: 2,
+        recipient_id: 4,
+        channel: "SMS",
+        severity: "CRITICAL",
+        idempotency_key: "device:17:31:4:SMS",
+      })
+    );
     expect(events.markConsumed).toHaveBeenCalledWith(31, "2026-11-29T12:00:00.000Z");
     events.listPending.mockReturnValue([online]);
     deliveries.create.mockClear();
     expect(orchestrator.tick(new Date("2026-11-29T12:01:00.000Z"))).toBe(1);
-    expect(deliveries.cancelOpenForDeviceCommunication).toHaveBeenCalledWith("ZC-FW-001", "2026-11-29T12:01:00.000Z");
-    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({
-      notification_event_id: 32,
-      site_id: 2,
-      recipient_id: 4,
-      channel: "SMS",
-      severity: "WARNING",
-      idempotency_key: "device-recovery:32:4:SMS",
-    }));
+    expect(deliveries.cancelOpenForDeviceCommunication).toHaveBeenCalledWith(
+      "ZC-FW-001",
+      "2026-11-29T12:01:00.000Z"
+    );
+    expect(deliveries.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notification_event_id: 32,
+        site_id: 2,
+        recipient_id: 4,
+        channel: "SMS",
+        severity: "WARNING",
+        idempotency_key: "device-recovery:32:4:SMS",
+      })
+    );
   });
 
   it("creates only configured due deliveries and remains idempotent", () => {

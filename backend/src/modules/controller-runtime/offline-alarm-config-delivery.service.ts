@@ -50,7 +50,10 @@ export interface OfflineAlarmConfigChunk {
 }
 
 export class OfflineAlarmConfigDeliveryService {
-  constructor(private readonly db: Database.Database = sqlite, private readonly chunkSize = 700) {
+  constructor(
+    private readonly db: Database.Database = sqlite,
+    private readonly chunkSize = 700
+  ) {
     if (!Number.isInteger(chunkSize) || chunkSize < 128 || chunkSize > 900)
       throw new RangeError("Offline alarm config chunk size must be between 128 and 900 bytes");
   }
@@ -59,7 +62,8 @@ export class OfflineAlarmConfigDeliveryService {
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw new TypeError("Configuration chunk offset must be a nonnegative integer");
     const built = this.getOrCreateBundle(bindingId, now);
-    if (!built) return { available: false, reason: "CONFIGURATION_NOT_READY", offset, data: "", done: true };
+    if (!built)
+      return { available: false, reason: "CONFIGURATION_NOT_READY", offset, data: "", done: true };
     const totalBytes = Buffer.byteLength(built.bundleJson, "utf8");
     if (offset > totalBytes)
       throw new RangeError("Configuration chunk offset exceeds bundle length");
@@ -79,19 +83,28 @@ export class OfflineAlarmConfigDeliveryService {
     bindingId: string,
     now: Date
   ): { configVersion: number; checksum: string; bundleJson: string } | null {
-    const binding = this.db.prepare(`
+    const binding = this.db
+      .prepare(
+        `
       SELECT b.device_identity,b.site_code,d.site_id,s.uuid AS site_uuid,
         s.active AS site_active,d.status AS device_status,d.activated AS device_activated
       FROM device_platform_bindings b
       JOIN devices d ON d.device_id=b.device_identity
       JOIN sites s ON s.id=d.site_id AND s.code=b.site_code
       WHERE b.platform_binding_id=? AND b.status='ACTIVE'
-    `).get(bindingId) as BindingSiteRow | undefined;
+    `
+      )
+      .get(bindingId) as BindingSiteRow | undefined;
     if (!binding?.site_uuid) return null;
 
-    const siteOperational = binding.site_active === 1 &&
-      binding.device_status === "active" && binding.device_activated === 1;
-    const rawSensors = siteOperational ? this.db.prepare(`
+    const siteOperational =
+      binding.site_active === 1 &&
+      binding.device_status === "active" &&
+      binding.device_activated === 1;
+    const rawSensors = siteOperational
+      ? (this.db
+          .prepare(
+            `
       SELECT sensors.uuid AS sensor_uuid,devices.device_id AS device_id,sensors.channel,
         sensors.warning_low,sensors.alarm_low,sensors.warning_high,sensors.alarm_high,
         sensors.warning_delay_seconds,sensors.critical_delay_seconds
@@ -101,35 +114,66 @@ export class OfflineAlarmConfigDeliveryService {
         AND (sensors.alarm_low IS NOT NULL OR sensors.alarm_high IS NOT NULL OR
              sensors.warning_low IS NOT NULL OR sensors.warning_high IS NOT NULL)
       ORDER BY sensors.channel
-    `).all(binding.device_identity, binding.site_id) as SensorRow[] : [];
+    `
+          )
+          .all(binding.device_identity, binding.site_id) as SensorRow[])
+      : [];
     const sensors = rawSensors.length <= 16 ? rawSensors : [];
 
-    const recipients = siteOperational && sensors.length > 0 ? this.db.prepare(`
+    const recipients =
+      siteOperational && sensors.length > 0
+        ? (this.db
+            .prepare(
+              `
       SELECT r.uuid AS recipient_uuid,e.address AS sms_address,
         e.eligible_severities_json
       FROM notification_recipients r
       JOIN notification_recipient_endpoints e ON e.recipient_id=r.id
       WHERE r.site_id=? AND r.status='active' AND e.channel='SMS'
       ORDER BY r.id
-    `).all(binding.site_id) as RecipientRow[] : [];
-    const recipientsWithinLimit = recipients.length <= 20;
-    const smsTargets = !recipientsWithinLimit ? [] : recipients.map((recipient) => {
-      let eligible: unknown;
-      try { eligible = JSON.parse(recipient.eligible_severities_json); } catch { eligible = []; }
-      const eligibleSeverities = Array.isArray(eligible)
-        ? [...new Set(eligible.filter((value): value is "WARNING" | "CRITICAL" =>
-            value === "WARNING" || value === "CRITICAL"))]
+    `
+            )
+            .all(binding.site_id) as RecipientRow[])
         : [];
-      return {
-        recipient_uuid: recipient.recipient_uuid,
-        sms_address: recipient.sms_address,
-        eligible_severities: eligibleSeverities,
-      };
-    }).filter((target) => /^\\+[1-9]\\d{7,14}$/.test(target.sms_address) &&
-      target.eligible_severities.length > 0);
+    const recipientsWithinLimit = recipients.length <= 20;
+    const smsTargets = !recipientsWithinLimit
+      ? []
+      : recipients
+          .map((recipient) => {
+            let eligible: unknown;
+            try {
+              eligible = JSON.parse(recipient.eligible_severities_json);
+            } catch {
+              eligible = [];
+            }
+            const eligibleSeverities = Array.isArray(eligible)
+              ? [
+                  ...new Set(
+                    eligible.filter(
+                      (value): value is "WARNING" | "CRITICAL" =>
+                        value === "WARNING" || value === "CRITICAL"
+                    )
+                  ),
+                ]
+              : [];
+            return {
+              recipient_uuid: recipient.recipient_uuid,
+              sms_address: recipient.sms_address,
+              eligible_severities: eligibleSeverities,
+            };
+          })
+          .filter(
+            (target) =>
+              /^\\+[1-9]\\d{7,14}$/.test(target.sms_address) &&
+              target.eligible_severities.length > 0
+          );
 
     const targetIds = new Set(smsTargets.map((target) => target.recipient_uuid));
-    const rawSteps = recipientsWithinLimit && sensors.length > 0 ? this.db.prepare(`
+    const rawSteps =
+      recipientsWithinLimit && sensors.length > 0
+        ? (this.db
+            .prepare(
+              `
       SELECT p.id AS policy_id,st.position,st.delay_seconds,r.uuid AS recipient_uuid
       FROM escalation_policies p
       JOIN escalation_policy_steps st ON st.policy_id=p.id
@@ -141,23 +185,30 @@ export class OfflineAlarmConfigDeliveryService {
         AND EXISTS (SELECT 1 FROM json_each(st.channels_json) WHERE value='SMS')
         AND EXISTS (SELECT 1 FROM json_each(e.eligible_severities_json) WHERE value='CRITICAL')
       ORDER BY st.delay_seconds,p.id,st.position,r.id
-    `).all(binding.site_id) as CriticalStepRow[] : [];
+    `
+            )
+            .all(binding.site_id) as CriticalStepRow[])
+        : [];
     const uniqueSteps = new Map<string, CriticalStepRow>();
     for (const step of rawSteps) {
       if (!targetIds.has(step.recipient_uuid)) continue;
       uniqueSteps.set(`${step.delay_seconds}:${step.recipient_uuid}`, step);
     }
     const orderedSteps = [...uniqueSteps.values()].sort(
-      (left, right) => left.delay_seconds - right.delay_seconds ||
-        left.policy_id - right.policy_id || left.position - right.position ||
+      (left, right) =>
+        left.delay_seconds - right.delay_seconds ||
+        left.policy_id - right.policy_id ||
+        left.position - right.position ||
         left.recipient_uuid.localeCompare(right.recipient_uuid)
     );
-    const criticalSteps = sensors.length === 0 || orderedSteps.length > 20
-      ? [] : orderedSteps.map((step, index) => ({
-      position: index + 1,
-      delay_seconds: step.delay_seconds,
-      recipient_uuid: step.recipient_uuid,
-    }));
+    const criticalSteps =
+      sensors.length === 0 || orderedSteps.length > 20
+        ? []
+        : orderedSteps.map((step, index) => ({
+            position: index + 1,
+            delay_seconds: step.delay_seconds,
+            recipient_uuid: step.recipient_uuid,
+          }));
 
     const base = {
       contract_version: 1 as const,
@@ -177,37 +228,53 @@ export class OfflineAlarmConfigDeliveryService {
         critical_delay_seconds: sensor.critical_delay_seconds,
       })),
       sms_failover: {
-        enabled: sensors.length > 0 &&
+        enabled:
+          sensors.length > 0 &&
           (sensors.some((sensor) => sensor.warning_low != null || sensor.warning_high != null) ||
-           sensors.some((sensor) => sensor.alarm_low != null || sensor.alarm_high != null)) &&
-          (sensors.every((sensor) =>
-            (sensor.warning_low == null && sensor.warning_high == null) ||
-            smsTargets.some((target) => target.eligible_severities.includes("WARNING"))
-          )) &&
-          (sensors.every((sensor) =>
-            (sensor.alarm_low == null && sensor.alarm_high == null) || criticalSteps.length > 0
-          )),
+            sensors.some((sensor) => sensor.alarm_low != null || sensor.alarm_high != null)) &&
+          sensors.every(
+            (sensor) =>
+              (sensor.warning_low == null && sensor.warning_high == null) ||
+              smsTargets.some((target) => target.eligible_severities.includes("WARNING"))
+          ) &&
+          sensors.every(
+            (sensor) =>
+              (sensor.alarm_low == null && sensor.alarm_high == null) || criticalSteps.length > 0
+          ),
         primary_unavailable_after_seconds: 300,
       },
       sms_targets: smsTargets,
       critical_escalation_steps: criticalSteps,
     };
-    const contentHash = createHash("sha256").update(JSON.stringify({
-      site_uuid: base.site_uuid,
-      sensors: base.sensors,
-      sms_failover: base.sms_failover,
-      sms_targets: base.sms_targets,
-      critical_escalation_steps: base.critical_escalation_steps,
-    })).digest("hex");
+    const contentHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          site_uuid: base.site_uuid,
+          sensors: base.sensors,
+          sms_failover: base.sms_failover,
+          sms_targets: base.sms_targets,
+          critical_escalation_steps: base.critical_escalation_steps,
+        })
+      )
+      .digest("hex");
 
     return this.db.transaction(() => {
-      const current = this.db.prepare(`
+      const current = this.db
+        .prepare(
+          `
         SELECT r.config_version,r.content_hash,r.checksum_sha256,r.bundle_json
         FROM offline_alarm_config_current c
         JOIN offline_alarm_config_revisions r ON r.id=c.revision_id
         WHERE c.device_identity=?
-      `).get(binding.device_identity) as
-        | { config_version: number; content_hash: string; checksum_sha256: string; bundle_json: string }
+      `
+        )
+        .get(binding.device_identity) as
+        | {
+            config_version: number;
+            content_hash: string;
+            checksum_sha256: string;
+            bundle_json: string;
+          }
         | undefined;
       if (current?.content_hash === contentHash) {
         return {
@@ -219,17 +286,38 @@ export class OfflineAlarmConfigDeliveryService {
       const configVersion = (current?.config_version ?? 0) + 1;
       const envelope = createConfigDeliveryEnvelope({ ...base, config_version: configVersion });
       const bundleJson = JSON.stringify(envelope.bundle);
-      const inserted = this.db.prepare(`
+      const inserted = this.db
+        .prepare(
+          `
         INSERT INTO offline_alarm_config_revisions
           (site_id,device_identity,config_version,content_hash,checksum_sha256,bundle_json,created_at)
         VALUES(?,?,?,?,?,?,?)
-      `).run(binding.site_id, binding.device_identity, configVersion, contentHash, envelope.checksum_sha256, bundleJson, now.toISOString());
-      this.db.prepare(`
+      `
+        )
+        .run(
+          binding.site_id,
+          binding.device_identity,
+          configVersion,
+          contentHash,
+          envelope.checksum_sha256,
+          bundleJson,
+          now.toISOString()
+        );
+      this.db
+        .prepare(
+          `
         INSERT INTO offline_alarm_config_current(device_identity,site_id,revision_id,updated_at)
         VALUES(?,?,?,?)
         ON CONFLICT(device_identity) DO UPDATE SET
           site_id=excluded.site_id,revision_id=excluded.revision_id,updated_at=excluded.updated_at
-      `).run(binding.device_identity, binding.site_id, Number(inserted.lastInsertRowid), now.toISOString());
+      `
+        )
+        .run(
+          binding.device_identity,
+          binding.site_id,
+          Number(inserted.lastInsertRowid),
+          now.toISOString()
+        );
       return { configVersion, checksum: envelope.checksum_sha256, bundleJson };
     })();
   }

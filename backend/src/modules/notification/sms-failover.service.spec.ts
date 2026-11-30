@@ -60,15 +60,19 @@ describe("SmsFailoverService", () => {
       deduplicationKey: "alarm:13:warning",
       payload: { severity: "WARNING", sensorId: 8 },
     };
-    await expect(service.attempt({
-      event: warningEvent,
-      primaryCommunication: "UNAVAILABLE",
-      recipient: "+201001234567",
-    })).resolves.toMatchObject({ status: "SENT" });
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({
-      event: warningEvent,
-      recipient: "+201001234567",
-    }));
+    await expect(
+      service.attempt({
+        event: warningEvent,
+        primaryCommunication: "UNAVAILABLE",
+        recipient: "+201001234567",
+      })
+    ).resolves.toMatchObject({ status: "SENT" });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: warningEvent,
+        recipient: "+201001234567",
+      })
+    );
   });
 
   it("fails closed before the gateway when an eligible recipient is not E.164", async () => {

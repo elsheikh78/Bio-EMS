@@ -117,15 +117,39 @@ export function SystemOwnerFeatureSettingsPage() {
     ["mains", "Main supply present", "التغذية الرئيسية متاحة"],
     ["batteryLow", "Backup battery low", "انخفاض البطارية الاحتياطية"],
     ["policyError", "Settings fault", "خطأ الإعدادات"],
-    ["smsFailoverConfigReady", "SMS Failover configuration verified", "تم التحقق من إعدادات SMS Failover"],
-    ["smsFailoverAlarmStateReady", "Local alarm state persistence ready", "حفظ حالة الإنذارات المحلية جاهز"],
-    ["smsFailoverEnabled", "Autonomous Main SMS Failover enabled", "إرسال SMS التلقائي من Main مفعّل"],
+    [
+      "smsFailoverConfigReady",
+      "SMS Failover configuration verified",
+      "تم التحقق من إعدادات SMS Failover",
+    ],
+    [
+      "smsFailoverAlarmStateReady",
+      "Local alarm state persistence ready",
+      "حفظ حالة الإنذارات المحلية جاهز",
+    ],
+    [
+      "smsFailoverEnabled",
+      "Autonomous Main SMS Failover enabled",
+      "إرسال SMS التلقائي من Main مفعّل",
+    ],
     ["smsWorkerReady", "SIM800L SMS worker ready", "وحدة إرسال SIM800L جاهزة"],
     ["smsFailoverJournalReady", "SMS journal ready", "سجل رسائل SMS جاهز"],
     ["smsFailoverJournalRecords", "SMS journal records", "سجلات رسائل SMS"],
-    ["smsFailoverJournalCapacity", "SMS journal capacity", "السعة القصوى لسجل SMS"],
-    ["smsFailoverConfigVersion", "Applied SMS policy revision", "إصدار سياسة SMS المطبق"],
-    ["primaryOutageSeconds", "Platform communication outage (seconds)", "مدة انقطاع الاتصال بالمنصة بالثواني"],
+    [
+      "smsFailoverJournalCapacity",
+      "SMS journal capacity",
+      "السعة القصوى لسجل SMS",
+    ],
+    [
+      "smsFailoverConfigVersion",
+      "Applied SMS policy revision",
+      "إصدار سياسة SMS المطبق",
+    ],
+    [
+      "primaryOutageSeconds",
+      "Platform communication outage (seconds)",
+      "مدة انقطاع الاتصال بالمنصة بالثواني",
+    ],
   ];
   const save = async () => {
     if (!data) return;
@@ -241,39 +265,43 @@ export function SystemOwnerFeatureSettingsPage() {
                     </Typography>
                     {health ? (
                       <>
-                      {healthFields
-                        .filter(
-                          ([key]) =>
-                            key in health &&
-                            (!["mains", "batteryLow"].includes(key) ||
-                              data.policy.centralBatteryInstalled === true),
-                        )
-                        .map(([key, en, arabic]) => (
-                          <Typography key={key} variant="body2">
-                            {ar ? arabic : en}:{" "}
-                            {health[key] === null
-                              ? ar
-                                ? "غير مقاس"
-                                : "Not measured"
-                              : typeof health[key] === "boolean"
-                                ? health[key]
-                                  ? ar
-                                    ? "نعم"
-                                    : "Yes"
-                                  : ar
-                                    ? "لا"
-                                    : "No"
-                                : typeof health[key] === "string" ||
-                                    typeof health[key] === "number"
-                                  ? `${health[key]}`
-                                  : "—"}
+                        {healthFields
+                          .filter(
+                            ([key]) =>
+                              key in health &&
+                              (!["mains", "batteryLow"].includes(key) ||
+                                data.policy.centralBatteryInstalled === true),
+                          )
+                          .map(([key, en, arabic]) => (
+                            <Typography key={key} variant="body2">
+                              {ar ? arabic : en}:{" "}
+                              {health[key] === null
+                                ? ar
+                                  ? "غير مقاس"
+                                  : "Not measured"
+                                : typeof health[key] === "boolean"
+                                  ? health[key]
+                                    ? ar
+                                      ? "نعم"
+                                      : "Yes"
+                                    : ar
+                                      ? "لا"
+                                      : "No"
+                                  : typeof health[key] === "string" ||
+                                      typeof health[key] === "number"
+                                    ? `${health[key]}`
+                                    : "—"}
+                            </Typography>
+                          ))}
+                        {typeof health.smsFailoverConfigChecksum ===
+                          "string" && (
+                          <Typography variant="body2">
+                            {ar
+                              ? "بصمة إعدادات SMS"
+                              : "SMS configuration checksum"}
+                            : {health.smsFailoverConfigChecksum.slice(0, 16)}…
                           </Typography>
-                        ))}
-                      {typeof health.smsFailoverConfigChecksum === "string" && (
-                        <Typography variant="body2">
-                          {ar ? "بصمة إعدادات SMS" : "SMS configuration checksum"}: {health.smsFailoverConfigChecksum.slice(0, 16)}…
-                        </Typography>
-                      )}
+                        )}
                       </>
                     ) : (
                       <Typography>

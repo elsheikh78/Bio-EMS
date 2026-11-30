@@ -126,17 +126,22 @@ describe("SQLite migrations", () => {
     migration038.up(database);
     migration038.up(database);
     expect(database.prepare("PRAGMA table_info(device_communication_state)").all()).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: "status" }), expect.objectContaining({ name: "last_seen_at" })])
+      expect.arrayContaining([
+        expect.objectContaining({ name: "status" }),
+        expect.objectContaining({ name: "last_seen_at" }),
+      ])
     );
   });
 
   it("adds stable Site UUIDs to existing rows and is idempotent", () => {
-    database.prepare("INSERT INTO sites(id,code,name,uuid) VALUES(1,'SITE-1','Test Site',NULL)").run();
+    database
+      .prepare("INSERT INTO sites(id,code,name,uuid) VALUES(1,'SITE-1','Test Site',NULL)")
+      .run();
     migration039.up(database);
-    const first = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as {uuid:string};
+    const first = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as { uuid: string };
     migration039.up(database);
-    const second = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as {uuid:string};
-    const columns = database.prepare("PRAGMA table_info(sites)").all() as Array<{name:string}>;
+    const second = database.prepare("SELECT uuid FROM sites WHERE id=1").get() as { uuid: string };
+    const columns = database.prepare("PRAGMA table_info(sites)").all() as Array<{ name: string }>;
     expect(columns.map((column) => column.name)).toContain("uuid");
     expect(first.uuid).toMatch(/^[0-9a-f-]{36}$/);
     expect(second.uuid).toBe(first.uuid);
@@ -145,7 +150,10 @@ describe("SQLite migrations", () => {
   it("creates immutable offline alarm config revision storage", () => {
     migration040.up(database);
     expect(database.prepare("PRAGMA table_info(offline_alarm_config_revisions)").all()).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: "bundle_json" }), expect.objectContaining({ name: "checksum_sha256" })])
+      expect.arrayContaining([
+        expect.objectContaining({ name: "bundle_json" }),
+        expect.objectContaining({ name: "checksum_sha256" }),
+      ])
     );
   });
 

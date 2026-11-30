@@ -22,7 +22,13 @@ const bundle: OfflineCriticalConfigBundle = {
     },
   ],
   sms_failover: { enabled: true, primary_unavailable_after_seconds: 300 },
-  sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567", eligible_severities: ["WARNING", "CRITICAL"] }],
+  sms_targets: [
+    {
+      recipient_uuid: recipientUuid,
+      sms_address: "+201001234567",
+      eligible_severities: ["WARNING", "CRITICAL"],
+    },
+  ],
   critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: recipientUuid }],
 };
 
@@ -89,7 +95,13 @@ describe("local emergency SMS failover", () => {
     service.setPrimaryTransportAvailable(false, "2026-08-31T17:00:00Z");
     const criticalOnly = {
       ...bundle,
-      sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567", eligible_severities: ["CRITICAL"] as Array<"WARNING" | "CRITICAL"> }],
+      sms_targets: [
+        {
+          recipient_uuid: recipientUuid,
+          sms_address: "+201001234567",
+          eligible_severities: ["CRITICAL"] as Array<"WARNING" | "CRITICAL">,
+        },
+      ],
       critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: recipientUuid }],
     };
     const warning = { ...alarm, condition: "WARNING_HIGH" as const };

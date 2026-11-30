@@ -62,7 +62,10 @@ router.post(
         message.type === "alarm_config"
           ? new OfflineAlarmConfigDeliveryService(sqlite, 400).getChunk(
               envelope.binding,
-              z.object({ offset: z.number().int().min(0).max(1_000_000) }).strict().parse(message.payload).offset
+              z
+                .object({ offset: z.number().int().min(0).max(1_000_000) })
+                .strict()
+                .parse(message.payload).offset
             )
           : undefined;
       return encryptRelay(
