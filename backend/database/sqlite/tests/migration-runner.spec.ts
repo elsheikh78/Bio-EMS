@@ -307,7 +307,6 @@ describe("SQLite migrations", () => {
   });
 
   it("is idempotent when migration 012 executes directly more than once", () => {
-    database.exec("CREATE TABLE sites (id INTEGER PRIMARY KEY)");
     migration012.up(database);
     migration012.up(database);
 
@@ -324,7 +323,6 @@ describe("SQLite migrations", () => {
   });
 
   it("is idempotent when migration 013 executes directly more than once", () => {
-    database.exec("CREATE TABLE sites (id INTEGER PRIMARY KEY)");
     migration013.up(database);
     migration013.up(database);
     expect(database.prepare("PRAGMA index_list(escalation_policy_steps)").all()).toEqual(
@@ -525,6 +523,7 @@ describe("SQLite migrations", () => {
         CREATE TABLE sensors (id INTEGER PRIMARY KEY);
         CREATE TABLE alarms (id INTEGER PRIMARY KEY);
         CREATE TABLE devices (id INTEGER PRIMARY KEY);
+        CREATE TABLE sites (id INTEGER PRIMARY KEY, code TEXT, name TEXT);
       `);
       runMigrations(upgradeDatabase);
 
