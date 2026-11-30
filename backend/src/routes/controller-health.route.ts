@@ -28,7 +28,7 @@ router.get("/status", requirePermission(PERMISSION.ALARM_READ), (_req, res) => {
     "WHERE b.status='ACTIVE' ORDER BY b.site_code,b.device_identity"
   ).all() as Array<{bindingId:string;device:string;site:string;healthJson:string|null}>;
   res.json(rows.map((row) => {
-    let health: Record<string, unknown> | null = null;
+    let health: Record<string, unknown> | null;
     try { health = row.healthJson ? JSON.parse(row.healthJson) as Record<string, unknown> : null; }
     catch { health = null; }
     return {
