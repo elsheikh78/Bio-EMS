@@ -1,5 +1,5 @@
 from security_status import summarize as summarize_security
-"""Bounded capture of pilot.9 bench commands. Never flashes, pairs or sends SMS."""
+"""Bounded capture of pilot.11 bench commands. Never flashes, pairs or sends SMS."""
 import re
 import time
 
