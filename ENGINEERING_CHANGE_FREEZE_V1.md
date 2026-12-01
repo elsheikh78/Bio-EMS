@@ -1,19 +1,22 @@
 # BIO-EMS V1 Engineering Change Freeze
 
-**Status:** ACTIVE  
-**Effective date:** 2026-11-06  
+**Status:** REVOKED BY PROJECT OWNER  
+**Original effective date:** 2026-11-06  
+**Revocation date:** 2026-12-01  
 **Applies to:** All BIO-EMS repositories, branches, applications, services, cloud platforms, device firmware, configuration interfaces, and release/deployment workflows  
-**End condition:** Explicit release of BIO-EMS V1 by the project owner
+**End condition:** Revoked by explicit project-owner instruction on 2026-12-01
 
-## 1. Purpose
+> **SUPERSEDED — NOT CURRENTLY IN FORCE.** The project owner revoked the V1 Engineering Change Freeze on 2026-12-01, effective immediately and until further notice. No blanket V1 freeze remains on software, firmware, applications, services, configuration, refactoring, dependency work, or feature development. The sections below are retained as the historical record of the policy that was in force from 2026-11-06 through 2026-12-01; their restrictions must not be applied to current work. Normal engineering controls still apply: scope and impact review, tests, security and safety review, documented decisions, PR/CI review, and separate authorization before physical flashing, production deployment, cloud-resource changes, or merging where required.
+
+## 1. Historical purpose
 
 The priority for this phase is to complete, validate, and release the first physical BIO-EMS device. Stability and repeatability take precedence over new features, refactoring, cosmetic changes, and non-essential optimization.
 
-This policy is a mandatory engineering constraint for all work performed during hardware assembly, integration, verification, and first-device acceptance.
+While active, this policy was a mandatory engineering constraint for hardware assembly, integration, verification, and first-device acceptance. It is now revoked.
 
-## 2. Frozen scope
+## 2. Scope that was historically frozen (no longer frozen)
 
-Unless the project owner gives prior, explicit approval for a specific change, the following are frozen:
+During the historical freeze period, the following areas were frozen. This restriction ended on 2026-12-01:
 
 - Company Platform, Client Portal, Viewer Portal, and all other BIO-EMS platform applications.
 - Backend, frontend, APIs, database schemas and migrations, services, installers, and deployment configuration.
@@ -37,7 +40,7 @@ The agreed software/firmware behavior records this explicitly:
 
 The optional-battery policy and related Main network settings were implemented in merged PR [#319](https://github.com/elsheikh78/Bio-EMS/pull/319), with Main pilot.11 / Tester 0.7.1 / HQT-4 source candidate and client migration 37 recorded in the project documentation. This records source behavior and does not prove that a particular device has been flashed, installed, or physically accepted. The central battery must not be made mandatory by a later design note or capacity proposal.
 
-## 3. Work permitted without a software/firmware change
+## 3. Work permitted during the historical freeze
 
 The following work may proceed, provided it does not alter frozen software or firmware behavior:
 
@@ -50,7 +53,7 @@ The following work may proceed, provided it does not alter frozen software or fi
 
 Documentation must not describe a proposed or untested design as implemented, verified, or accepted.
 
-## 4. Exceptional change criteria
+## 4. Historical exceptional-change criteria (superseded)
 
 A change to frozen software or firmware may be considered only when there is a demonstrated critical necessity, such as:
 
@@ -62,7 +65,7 @@ A change to frozen software or firmware may be considered only when there is a d
 
 Convenience, code quality preferences, new ideas, cosmetic improvements, and non-critical enhancements are not sufficient grounds for an exception.
 
-## 5. Mandatory approval gate
+## 5. Historical approval gate (superseded)
 
 **No software or firmware modification may begin without the project owner's direct, explicit approval.**
 
