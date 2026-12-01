@@ -928,8 +928,12 @@ describe("DEP-01-06 repeatable internal Windows artifact", () => {
     expect(workflow).toContain("Complete-SetupSigningEvidence.ps1");
     expect(signingEvidence).toContain('$signature.Status -ne "Valid"');
     expect(signingEvidence).toContain("signedSetupSha256");
-    expect(signingEvidence).toContain("SHA256SUMS.txt does not match the final signed Setup executable");
-    expect(signingEvidence).toContain("Final signed Setup evidence failed independent consistency verification");
+    expect(signingEvidence).toContain(
+      "SHA256SUMS.txt does not match the final signed Setup executable"
+    );
+    expect(signingEvidence).toContain(
+      "Final signed Setup evidence failed independent consistency verification"
+    );
     expect(workflow).toContain("$signature.SignerCertificate.Thumbprint");
     expect(workflow).toContain("BIO-EMS-Pilot-Code-Signing.cer");
     expect(workflow).toContain("actions/upload-artifact@v4");
