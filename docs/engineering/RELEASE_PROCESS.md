@@ -14,9 +14,11 @@ merged source, passing workflow runs and signed artifact hashes. A documentation
 PR must not bump `VERSION`, retag v0.20.0, or attach later changes to that historical
 release as if they were its original contents. Client, Manufacturer and firmware
 artifacts have distinct roles; shared version numbers do not establish identical bytes.
-Record the artifact source SHA and the SHA256SUMS signed EXE hash. Windows signing
-occurs after compilation, so the existing build-evidence setupSha256 is the pre-signing
-hash; it must not be used as the distributed signed executable checksum.
+Record the artifact source SHA, the unsigned compiler-output hash (`setupSha256`), and
+the final signed EXE hash (`signedSetupSha256`). Windows signing occurs after compilation;
+the workflow updates `build-evidence.json` after signing, requires a Windows-trusted
+Authenticode status of `Valid`, checks the signer thumbprint, and verifies that
+`signedSetupSha256` exactly matches `SHA256SUMS.txt` and the final executable bytes.
 
 
 | Item           | Value               |
