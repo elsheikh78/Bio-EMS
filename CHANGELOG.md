@@ -4,6 +4,7 @@
 
 - Bump product source/package metadata to 0.20.1; the published v0.20.0 tag remains immutable until this candidate is approved and tagged.
 - Hardware Tester 0.7.2 corrects pilot firmware compatibility messaging and aligns diagnostics documentation with Main pilot.11; HQT-4 / 21 steps remain unchanged.
+- Main firmware packaging now requires ESP-IDF reproducible-build mode and embeds the original firmware manifest in the Hardware Tester package; package validation fails closed if independent Main images differ from the governed manifest.
 - Reconcile Main HW-519 R4 wiring references: LS1 cancelled; 3.3V supply intent from ESP32-S3 MC1 3V3; UART electrical compatibility and ground topology remain physical HOLDs.
 - No Main/Nano firmware behavior change. Main pilot.11 and Nano bench.2 remain the current operating firmware; autonomous SMS Failover is not included (PR #325 remains unmerged pending HQT-5).
 - Release candidate only: exact-head build artifacts, signed Setup checksums and release approval are still required before tagging or distribution.
