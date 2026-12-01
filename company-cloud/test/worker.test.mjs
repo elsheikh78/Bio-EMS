@@ -214,6 +214,8 @@ test("site authentication, enrollment public key pinning and last-seen transitio
   );
   let overview = await (await s.call("/api/company/overview")).json();
   assert.equal(overview.sites[0].connection, "online");
+  const storedHeartbeat = s.db.prepare("SELECT heartbeat FROM sites WHERE id=?").get(site.id);
+  assert.equal(JSON.parse(storedHeartbeat.heartbeat).version, "0.20.1");
   const next = generateKeyPairSync("rsa", {
     modulusLength: 2048,
   }).publicKey.export({ format: "jwk" });
