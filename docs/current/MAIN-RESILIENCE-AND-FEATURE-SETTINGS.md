@@ -1,5 +1,7 @@
 # Main resilience and System Owner feature settings
 
+**Current release candidate note — 1 December 2026:** product `0.20.1`, Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, Tester `0.7.2`, HQT-4 / 21 steps. The integration details below retain the dated PR #316 behavior scope. Autonomous SIM800L SMS failover is still not in merged main; see unmerged PR #325 and its HQT-5 gate.
+
 Integrated through PR [#316](https://github.com/elsheikh78/Bio-EMS/pull/316) on 31 October 2026 at `95ff1c9b519c49fe23fb3ed721b55e8ed559a444`. Tester `0.7.0`, Main `0.1.0-pilot.10`, product `0.20.0`, Nano `0.1.0-bench.2`. All seven reviewed-head workflows passed, including Windows lifecycle and Setup upload; see [the exact integration receipt](../hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json). The distributed Pilot packages identify tested PR merge `ff8b6ba53c44e74a46707b5daf99f1b808be72e4`. This does not create a new tagged release, prove a field upgrade or close physical acceptance. Open tests and follow-up reminders are controlled by [project state](../../PROJECT_STATE.md#open-tests-and-follow-up-reminders--do-not-infer-pass-from-ci).
 
 ## Connection and data behavior
