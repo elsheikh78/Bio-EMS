@@ -11,22 +11,22 @@
 <text x="650" y="167" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R01</text>
 <rect x="40" y="203" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="203" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
-<text x="54" y="229" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 3V3 / GND</text>
+<text x="54" y="229" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 GND</text>
 <text x="854" y="229" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">RS1 logic-side GND</text>
 <path d="M560 222 H840" stroke="#075f9b" stroke-width="3"/>
-<text x="650" y="215" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R02/03</text>
+<text x="650" y="215" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R02</text>
 <rect x="40" y="251" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="251" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <text x="54" y="277" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 GPIO17 TX</text>
 <text x="854" y="277" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">RS1 RXD (verify direction)</text>
 <path d="M560 270 H840" stroke="#075f9b" stroke-width="3"/>
-<text x="650" y="263" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R04/05</text>
+<text x="650" y="263" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R03</text>
 <rect x="40" y="299" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="299" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <text x="54" y="325" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">RS1 TXD</text>
 <text x="854" y="325" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 GPIO18 RX (verify 3.3V)</text>
 <path d="M560 318 H840" stroke="#075f9b" stroke-width="3"/>
-<text x="650" y="311" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R06/07</text>
+<text x="650" y="311" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">R04</text>
 <rect x="40" y="347" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="347" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <text x="54" y="373" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 GPIO4</text>
