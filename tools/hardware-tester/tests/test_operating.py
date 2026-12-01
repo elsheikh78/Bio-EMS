@@ -11,7 +11,8 @@ class OperatingTests(unittest.TestCase):
    p=self.root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
    return {'path':path,'sha256':hashlib.sha256(data).hexdigest()}
   self.entry=entry
-  self.m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':'a'*40,'targets':{},
+  self.m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':'a'*40,
+          'main_firmware_reproducible':True,'main_firmware_manifest_sha256':'b'*64,'targets':{},
           'tools':{k:entry('runtime/'+k) for k in ['esptool','avrdude','avrdude_conf']}}
   self.m['targets']['esp32s3']={'board':'esp32s3','firmware':'0.1.0-pilot.11','flash':{'mode':'dio','frequency':'80m','size':'4MB'},
     'images':[dict(entry('firmware/main'+str(i)),offset=o) for i,o in enumerate(['0x0','0x8000','0x10000'])]}
@@ -47,6 +48,9 @@ class OperatingTests(unittest.TestCase):
   with patch('operating.run_command'),patch('operating.verify_runtime') as verify:
    r,_=operating.perform(self.root,'esp32s3','COM1','u','o',self.root/'events',lambda s:None,True)
   verify.assert_not_called();self.assertNotIn('runtime',r);self.assertTrue(r['success'])
+ def test_reject_missing_reproducible_build_provenance(self):
+  self.m['main_firmware_reproducible']=False;self.save()
+  with self.assertRaisesRegex(ValueError,'provenance'):operating.load_target(self.root,'esp32s3')
  def test_reject_layout_nvs_wrong_version_and_baud(self):
   self.m['targets']['esp32s3']['images'][1]['offset']='0x9000';self.save()
   with self.assertRaisesRegex(ValueError,'layout'):operating.load_target(self.root,'esp32s3')
@@ -92,7 +96,7 @@ class OperatingPackageTests(unittest.TestCase):
    p=source/('image'+str(i)+'.bin');p.write_bytes(b'main fixture')
    segments.append({'offset':offset,'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
   manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.11','sourceCommit':'a'*40,
-            'segments':segments,'flash':{'mode':'dio','frequency':'80m','size':'4MB'}}
+            'reproducibleBuild':True,'segments':segments,'flash':{'mode':'dio','frequency':'80m','size':'4MB'}}
   (source/'manifest.json').write_text(json.dumps(manifest))
   (self.root/'firmware/qc-manifest.json').write_text(json.dumps({'tools':self.m['tools'],'tool_files':[]}))
   for folder in ['nano-old','nano-new']:self.entry('firmware/operating/'+folder+'/SIM_D4.ino.hex',b':fixture')
@@ -103,6 +107,11 @@ class OperatingPackageTests(unittest.TestCase):
   for t in operating.TARGETS.values():operating.command(self.root,t,'COM9')
   self.assertEqual(m['targets']['nano-new']['baud'],115200)
   with self.assertRaisesRegex(ValueError,'exact source'):build(source,'b'*40,self.root)
+ def test_package_rejects_non_reproducible_main(self):
+  from build_operating_package import build
+  source=self.package_fixture();manifest=json.loads((source/'manifest.json').read_text())
+  manifest['reproducibleBuild']=False;(source/'manifest.json').write_text(json.dumps(manifest))
+  with self.assertRaisesRegex(ValueError,'reproducible-build'):build(source,'a'*40,self.root)
  def test_package_rejects_main_corruption(self):
   from build_operating_package import build
   source=self.package_fixture();(source/'image0.bin').write_bytes(b'bad')
