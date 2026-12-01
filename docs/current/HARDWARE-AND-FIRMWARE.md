@@ -21,7 +21,7 @@ Power OFF for wiring or probe disconnection/replacement. Use stable soldered hea
 | ESP32 isolated QC probe | VDD 3V3, GND, DQ GPIO4 with 4.7k pull-up to 3V3; disconnect SD/peripherals because operational SD MOSI shares GPIO4 |
 | Nano isolated QC probes | VDD 5V, GND, independent DQ D2/D3/D4/D5; one 4.7k pull-up to 5V per input |
 | Nano HW-519 serial | D1/TX to RXD, D0/RX from TXD, common reference; no D6 direction control |
-| Main operating UART | Default TX GPIO17 to module RXD, RX GPIO18 from module TXD; verify 3.3 V-safe interface before connection |
+| Main operating UART | HW-519 R4 logic VCC supply intent from MC1 ESP32-S3 3V3 (not 5V); GPIO17 TX to module UART input, module TX output to GPIO18 RX only after exact R4 voltage/direction/threshold checks |
 | RS485 side | Controlled A+/B− bus and reference scheme; verify actual board labels, topology and termination against wiring design |
 | USB programming Nano | Disconnect interfering HW-519 D0/D1 connections or its power as instructed before programming **and** QC USB reads |
 
