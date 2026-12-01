@@ -6,6 +6,11 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
+## Current maintenance release candidate — 1 December 2026
+
+**Source version:** product `0.20.1` (candidate, not yet tagged/published); Hardware Tester `0.7.2`; Main `0.1.0-pilot.11`; Nano `0.1.0-bench.2`; HQT-4 / 21 steps; client migration 37. PR #326 (Tester compatibility fix) and PR #328 (LS1 cancellation / HW-519 3.3V wiring reconciliation) are merged. The candidate contains version metadata and Tester maintenance updates only; Main/Nano firmware runtime behavior and platform alarm behavior are unchanged. Autonomous SMS Failover, System Owner/Client UI readiness and backend heartbeat changes remain isolated in unmerged PR #325 and are excluded from this candidate until rebase and physical HQT-5 acceptance. Latest published tag remains `v0.20.0` until a separate release approval and tag.
+
+
 
 Historical baseline reviewed 31 October 2026. This file remains the current-state authority; the 1 December 2026 governance notice above supersedes historical policy statements below where they conflict.
 
