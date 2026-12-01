@@ -30,7 +30,7 @@ function manifest() {
   return {
     schemaVersion: 1,
     product: "BIO-EMS",
-    productVersion: "0.20.0",
+    productVersion: "0.20.1",
     architecture: "x64",
     releaseChannel: "Pilot",
     installerTechnology: "Inno Setup 6",
