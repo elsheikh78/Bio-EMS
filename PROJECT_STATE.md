@@ -1,6 +1,19 @@
 # BIO-EMS Project State
 
-Reconciled 26 November 2026 against current `main` at `44e34c8fe4aaace4937c6d23fd4ec11d2dbd8281`. This file remains the single current-state authority. The 31-October and earlier sections below are dated baselines; later merged PRs and the 24-November hardware records supersede them where explicitly stated.
+Updated 1 December 2026. This file remains the single current-state authority. The 26-November reconciliation and earlier sections below are dated baselines; the latest repository review and exact-head PR status are linked below. Historical sections remain for traceability and must not override the current summary.
+
+## Latest repository and bench status — 1 December 2026
+
+- Audited `main`: `a7c08968ee14e4349923e30d4a8c9a6780fc14b8`.
+- Main source baseline after merged PR #319: product `0.20.0`; Main `0.1.0-pilot.11`; Nano `0.1.0-bench.2`; Hardware Tester `0.7.1`; HQT-4 / 21 steps; client migration 37. Latest published product tag remains `v0.20.0`.
+- PR #325 is open Draft and unmerged at head `7ca46dbbe084a63cace442ff771d75e20f91111b`; its seven exact-head workflows passed. Its autonomous SIM800L failover and HQT-5 work is candidate-only, not in main.
+- PR #324 is open Draft and unmerged. Its CI and Documentation Integrity passed; Tester, Internal Windows Setup and ESP32-S3 package jobs reached artifact upload but failed because GitHub Actions artifact storage quota was exhausted. This is an artifact-storage blocker, not a demonstrated source compile failure.
+- PR #323 is closed/unmerged. PRs #319–#322, #316–#318 and #313 are merged as recorded in the linked audit.
+- Owner reports that Main and Nano were previously tested individually and passed, and that PS1 was recently measured without load. These are `OWNER-REPORTED — EVIDENCE PENDING`; raw logs, board/firmware identities, measured values, instrument identity and signed reports have not yet been attached. Do not close hardware gates or mark PASS from the report alone.
+- The 24 V supply's no-load measurement does not establish loaded rail stability, SIM800L burst capability or full Main + SIM-D4 load capacity. The Main + SIM-D4 integrated assembly and HQT-5 remain unaccepted.
+- LS1 remains excluded by owner decision. Preserve the agreed Main RS485 3.3 V supply intent; verify the actual HW-519 R4 logic levels and grounding before connection. W5500 supply/IO compatibility, RTC battery charging path, relay input/contact ratings, final fuses and full-load power budget remain HOLD.
+- See [1 December Repository Status and Blocker Review](docs/audit/2026-12-01/REPOSITORY-STATUS-AND-BLOCKER-REVIEW.md) for exact PR/branch states, source findings, open issues, hardware gates and audit limitations.
+
 
 ## Current repository baseline — 26 November 2026
 
