@@ -156,6 +156,19 @@ describe("DEP-01 controlled Windows installer package", () => {
 describe("DEP-01-02 frozen inputs and build source", () => {
   const repositoryRoot = join(process.cwd(), "..");
 
+  it("keeps product version aligned across source, backend package and release manifest", () => {
+    const sourceVersion = readFileSync(join(repositoryRoot, "VERSION"), "utf8").trim();
+    const backendPackage = JSON.parse(
+      readFileSync(join(repositoryRoot, "backend/package.json"), "utf8")
+    ) as { version: string };
+    const releaseManifest = JSON.parse(
+      readFileSync(join(repositoryRoot, "release-manifest.json"), "utf8")
+    ) as { version: string };
+    expect(sourceVersion).toBe("0.20.1");
+    expect(backendPackage.version).toBe(sourceVersion);
+    expect(releaseManifest.version).toBe(sourceVersion);
+  });
+
   it("locks the exact vendor inputs to HTTPS sources, versions and SHA-256", () => {
     const lock = JSON.parse(
       readFileSync(join(repositoryRoot, "installer/windows/vendor-input-lock.json"), "utf8")
