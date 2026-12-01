@@ -27,6 +27,15 @@ class OperatingTests(unittest.TestCase):
    self.m['targets'][key]={'board':'nano','firmware':'0.1.0-bench.2','baud':baud,'images':[entry('firmware/'+key)]}
   self.save()
  def save(self):(self.root/'firmware/operating-manifest.json').write_text(json.dumps(self.m))
+ def sync_main_manifest(self):
+  path=self.root/'firmware/main-manifest.json'
+  manifest=json.loads(path.read_text())
+  images=self.m['targets']['esp32s3']['images']
+  for segment,image in zip(manifest['segments'],images):
+   segment['offset']=image['offset'];segment['sha256']=image['sha256']
+  path.write_text(json.dumps(manifest))
+  self.m['main_firmware_manifest']['sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
+  self.save()
  def test_write_targets_never_erase_nvs_or_disable_verification(self):
   for target in operating.TARGETS.values():
    cmd,_,_=operating.command(self.root,target,'COM7')
@@ -64,7 +73,7 @@ class OperatingTests(unittest.TestCase):
   self.m['main_firmware_manifest']['sha256']=hashlib.sha256(path.read_bytes()).hexdigest();self.save()
   with self.assertRaisesRegex(ValueError,'differ'):operating.load_target(self.root,'esp32s3')
  def test_reject_layout_nvs_wrong_version_and_baud(self):
-  self.m['targets']['esp32s3']['images'][1]['offset']='0x9000';self.save()
+  self.m['targets']['esp32s3']['images'][1]['offset']='0x9000';self.sync_main_manifest()
   with self.assertRaisesRegex(ValueError,'layout'):operating.load_target(self.root,'esp32s3')
   self.m['targets']['nano-new']['baud']=57600;self.save()
   with self.assertRaisesRegex(ValueError,'baud'):operating.load_target(self.root,'nano-new')
@@ -78,7 +87,7 @@ class OperatingTests(unittest.TestCase):
   (self.root/'runtime/avrdude').write_bytes(b'bad')
   with self.assertRaisesRegex(ValueError,'checksum'):operating.command(self.root,'nano-new','COM1')
  def test_reject_oversize_partition_image(self):
-  self.m['targets']['esp32s3']['images'][1]=dict(self.entry('firmware/huge',b'x'*4097),offset='0x8000');self.save()
+  self.m['targets']['esp32s3']['images'][1]=dict(self.entry('firmware/huge',b'x'*4097),offset='0x8000');self.sync_main_manifest()
   with self.assertRaisesRegex(ValueError,'protected'):operating.load_target(self.root,'esp32s3')
  def reply(self,address=1,version=0x100):
   data=bytes([address,3,8])+b''.join(v.to_bytes(2,'big') for v in [version,1,address,4])

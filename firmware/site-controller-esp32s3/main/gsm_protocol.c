@@ -1,6 +1,25 @@
 #include "gsm_protocol.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+
+static bool copy_digits(char *out, size_t capacity, const char *src,
+                        size_t min_length, size_t max_length, bool allow_plus) {
+  size_t used = 0;
+  while (*src == ' ' || *src == '\t') src++;
+  if (allow_plus && *src == '+') out[used++] = *src++;
+  const char *digits = src;
+  while (*src && *src != '"' && *src != ',' && *src != ' ' && *src != '\t') {
+    if (!isdigit((unsigned char)*src) || used + 1 >= capacity) return false;
+    out[used++] = *src++;
+  }
+  size_t count = (size_t)(src - digits);
+  if (count < min_length || count > max_length || (*src && *src != '"' && *src != ',' && *src != ' ' && *src != '\t'))
+    return false;
+  out[used] = '\0';
+  return true;
+}
+
 bool gsm_phone_valid(const char *phone) {
   if (!phone || phone[0] != '+') return false;
   size_t len = strlen(phone);
@@ -17,6 +36,29 @@ bool gsm_message_valid(const char *message) {
         !(*p >= 'a' && *p <= 'z')) return false;
   }
   return true;
+}
+static void parse_identity_line(gsm_response_t *r) {
+  if (!strcmp(r->line, "+CPIN: READY")) r->sim_ready = true;
+  if (!strncmp(r->line, "+CCID:", 6) || !strncmp(r->line, "+ICCID:", 7)) {
+    const char *value = strchr(r->line, ':');
+    if (value) (void)copy_digits(r->iccid, sizeof(r->iccid), value + 1, 19, 22, false);
+  } else if (r->line[0] >= '0' && r->line[0] <= '9') {
+    char value[20] = {0};
+    if (copy_digits(value, sizeof(value), r->line, 14, 16, false))
+      memcpy(r->imsi, value, sizeof(r->imsi));
+  }
+  if (!strncmp(r->line, "+CNUM:", 6)) {
+    const char *comma = strchr(r->line, ',');
+    const char *quote = comma ? strchr(comma, '"') : NULL;
+    if (quote) (void)copy_digits(r->msisdn, sizeof(r->msisdn), quote + 1, 9, 16, true);
+  }
+  int rssi = -1, ber = -1, used = 0;
+  if (sscanf(r->line, "+CSQ: %d,%d%n", &rssi, &ber, &used) == 2 &&
+      !r->line[used] && rssi >= 0 && rssi <= 31 && ber >= 0 && ber <= 99) {
+    r->signal_rssi = rssi;
+    r->signal_ber = ber;
+    r->signal_valid = true;
+  }
 }
 void gsm_response_feed(gsm_response_t *r, char byte) {
   if (byte == '>' && r->used == 0 && !r->overflow) r->prompt = true;
@@ -40,6 +82,7 @@ void gsm_response_feed(gsm_response_t *r, char byte) {
     used=0;
     if (sscanf(r->line, "+CMGS: %d%n", &reference, &used) == 1 &&
         reference >= 0 && !r->line[used]) r->sms_reference = true;
+    parse_identity_line(r);
   }
   r->used = 0; r->overflow = false;
 }

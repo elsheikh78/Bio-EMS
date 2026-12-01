@@ -82,14 +82,64 @@ bool bioems_gsm_init(void) {
   xSemaphoreGive(mutex);
   return ok;
 }
-bool bioems_gsm_diagnostics(void) {
-  if (!lock()) return false;
+bool bioems_gsm_read_identity(gsm_response_t *identity) {
+  if (!identity || !lock()) return false;
+  memset(identity, 0, sizeof(*identity));
   gsm_response_t r;
-  bool ok = prepare() && command("AT+CREG?\r", &r, 2000) && r.registered;
+  bool ready = prepare();
+  if (ready) {
+    if (command("AT+CPIN?\r", &r, 2000)) {
+      identity->sim_ready = r.sim_ready;
+    }
+    if (command("AT+CCID\r", &r, 2000))
+      strlcpy(identity->iccid, r.iccid, sizeof(identity->iccid));
+    if (command("AT+CIMI\r", &r, 2000))
+      strlcpy(identity->imsi, r.imsi, sizeof(identity->imsi));
+    // MSISDN is optional; many SIMs do not store their own phone number.
+    if (command("AT+CNUM\r", &r, 2000))
+      strlcpy(identity->msisdn, r.msisdn, sizeof(identity->msisdn));
+    if (command("AT+CSQ\r", &r, 2000) && r.signal_valid) {
+      identity->signal_rssi = r.signal_rssi;
+      identity->signal_ber = r.signal_ber;
+      identity->signal_valid = true;
+    }
+  }
   xSemaphoreGive(mutex);
-  printf("GSM: %s\n", ok ? "REGISTERED (home or roaming)" :
-    "NOT READY: check power, UART circuit, antenna, SIM/PIN and 2G registration");
-  return ok;
+  return ready;
+}
+static void print_masked(const char *label, const char *value) {
+  size_t len = value ? strlen(value) : 0;
+  if (!len) {
+    printf("  %s: NOT AVAILABLE\n", label);
+    return;
+  }
+  printf("  %s: ", label);
+  if (len <= 4) printf("****");
+  else {
+    for (size_t i=0; i<len-4; ++i) putchar('*');
+    printf("%s", value+len-4);
+  }
+  putchar('\n');
+}
+bool bioems_gsm_diagnostics(void) {
+  gsm_response_t identity = {0}, r = {0};
+  bool identity_read = bioems_gsm_read_identity(&identity);
+  if (!lock()) return false;
+  bool registered = prepare() && command("AT+CREG?\r", &r, 2000) && r.registered;
+  xSemaphoreGive(mutex);
+  printf("SIM800L DIAGNOSTICS\n");
+  printf("  MODEM: %s\n", identity_read ? "DETECTED" : "NOT READY");
+  printf("  SIM: %s\n", identity.sim_ready ? "READY" : "NOT READY / UNKNOWN");
+  print_masked("ICCID", identity.iccid);
+  print_masked("IMSI", identity.imsi);
+  print_masked("MSISDN", identity.msisdn);
+  printf("  NETWORK: %s\n", registered ? "REGISTERED" : "NOT REGISTERED");
+  if (identity.signal_valid)
+    printf("  SIGNAL CSQ: %d/31 (BER %d)\n", identity.signal_rssi, identity.signal_ber);
+  else
+    printf("  SIGNAL CSQ: NOT AVAILABLE\n");
+  printf("  SMS: %s\n", registered ? "MODEM READY (handset delivery requires HQT-5)" : "NOT READY");
+  return identity_read && identity.sim_ready && registered;
 }
 bioems_gsm_sms_result_t bioems_gsm_sms_result(const char *phone, const char *message) {
   if (!gsm_phone_valid(phone) || !gsm_message_valid(message) || !lock())

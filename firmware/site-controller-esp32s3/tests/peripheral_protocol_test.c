@@ -47,6 +47,17 @@ int main(void) {
   g=response("\r\nOK\r\n"); assert(!g.sms_reference);
   g=response("\r\n+CMS ERROR: 500\r\n"); assert(g.error);
   g=response("\r\n+CME ERROR: 10\r\n"); assert(g.error);
+  g=response("\r\n+CPIN: READY\r\nOK\r\n"); assert(g.sim_ready && g.ok);
+  g=response("\r\n+CCID: 89860012345678901234\r\nOK\r\n");
+  assert(!strcmp(g.iccid,"89860012345678901234") && g.ok);
+  g=response("\r\n460001234567890\r\nOK\r\n");
+  assert(!strcmp(g.imsi,"460001234567890") && g.ok);
+  g=response("\r\n+CNUM: \"\",\"+201019384468\",145,0,0\r\nOK\r\n");
+  assert(!strcmp(g.msisdn,"+201019384468") && g.ok);
+  g=response("\r\n+CSQ: 21,0\r\nOK\r\n");
+  assert(g.signal_valid && g.signal_rssi==21 && g.signal_ber==0 && g.ok);
+  g=response("\r\n+CNUM: ,145,0,0\r\nOK\r\n");
+  assert(!g.msisdn[0] && g.ok);
   memset(&g,0,sizeof(g));
   for (int i=0;i<300;i++) gsm_response_feed(&g,'X');
   for (const char *p="OK\r\n";*p;p++) gsm_response_feed(&g,*p);
