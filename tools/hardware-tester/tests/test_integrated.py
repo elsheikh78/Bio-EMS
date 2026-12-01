@@ -55,3 +55,6 @@ class FirmwareCompatibilityTests(unittest.TestCase):
   self.assertEqual(firmware,'0.1.0-pilot.7')
  def test_strict_tls_operating_firmware_is_readable(self):
   self.assertEqual(identify('hardware-uid: aabbccddeeff\nfirmware: 0.1.0-pilot.10\n')[1],'0.1.0-pilot.10')
+ def test_unsupported_pilot9_error_does_not_claim_pilot9_is_required(self):
+  with self.assertRaisesRegex(ValueError, 'validated operational compatibility set'):
+   identify('hardware-uid: aabbccddeeff\nfirmware: 0.1.0-pilot.9\n')
