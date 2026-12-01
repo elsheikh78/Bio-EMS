@@ -20,8 +20,8 @@ Where the sources disagree or leave a detail unresolved, this record preserves t
 
 ## 2. Engineering controls
 
-- BIO-EMS V1 Engineering Change Freeze remains ACTIVE.
-- No firmware, software, GPIO assignment, protocol, or platform change is authorized.
+- The owner revoked the blanket V1 Engineering Change Freeze on 1 December 2026. Software, firmware, GPIO, protocol and platform changes may proceed through normal scoped engineering review.
+- Physical wiring and electrical acceptance HOLDs remain mandatory; this document does not authorize energising.
 - Physical inspection, wiring review, measurement, testing, diagnosis, and accurate documentation may proceed.
 - A design statement is not proof of physical implementation or acceptance.
 - Mains wiring, PE bonding, AC fusing, clearances, enclosure segregation, and strain relief require qualified electrical review.
@@ -35,7 +35,7 @@ Where the sources disagree or leave a detail unresolved, this record preserves t
 | U1 | Main LM2596, regulated 5.00 V | Output and loaded rail measurement open |
 | U2 | XL4015, regulated 4.00 V for SIM800L only | GSM burst capability and loaded voltage open |
 | MC1 | ESP32-S3 DevKitC-1 on Wonjiz 44-pin expansion board | 5 V input architecture agreed; exact terminals need physical confirmation |
-| RS1 | HW-519 R4 Main RS485 interface | Actual logic supply/levels and GND topology unresolved |
+| RS1 | HW-519 R4 Main RS485 interface | Owner-approved 3.3V supply intent from MC1 3V3; actual VCC tolerance, UART levels/direction and GND topology still require verification |
 | SD1 | HW-125 MicroSD adapter | Owner-supplied specification states 4.5–5.5 V input, onboard 3.3 V LDO and level conversion; verify actual board |
 | RTC1 | DS3231 V959 | Proposed 3.3 V/I2C; backup battery path inspection pending |
 | ETH1 | W5500 breakout | Exact board revision and VCC input unidentified; HOLD |
@@ -147,15 +147,13 @@ The physical pinout of the R16 2P4T selector, COM1/COM2 lug numbers and break-be
 
 These are retained existing pin assignments, not authorization to change firmware.
 
-## 7. Explicit source discrepancy — Main HW-519 R4 interface
+## 7. Owner decision — Main HW-519 R4 interface (1 December 2026)
 
-This is a mandatory HOLD and must be resolved before wiring the Main UART:
-
-- The 20 October peripheral reference describes a four-channel LV/HV MOSFET converter (LS1) between ESP32 GPIO17/18 and the HW-519 logic terminals. Its stated path is GPIO17 TX → LS1 LV1 → LS1 HV1 → RS1 RXD, and RS1 TXD → LS1 HV2 → LS1 LV2 → GPIO18 RX.
-- The 24 November assembly checkpoint identifies the owner's board as HW-519 R4 with logic terminals VCC, TXD, RXD, GND and bus terminals A+, B−, GND. It describes intended UART direction as ESP32 TX → module TXD and module RXD → ESP32 RX, but holds the proposed 3.3 V supply pending electrical confirmation of the exact R4 circuit.
-- These descriptions are not sufficiently reconciled to issue a final direct-wire or LS1-wire instruction. The actual HW-519 R4 revision, logic voltage range, UART input/output direction, LS1 requirement, and signal reference must be verified from the physical board/circuit and appropriate datasheet/measurement.
-- Do not power or connect the ESP32 UART until this is resolved.
-- Do not assume bus-side GND is isolated from logic GND or automatically bond it to DC GND. Measure/inspect topology first.
+- LS1 is cancelled and excluded from BIO-EMS Main. No external level-shifter board is part of the current design. Older LS1 wiring references are superseded and must not be followed.
+- Owner-approved supply intent: HW-519 R4 logic VCC is fed from the ESP32-S3 MC1 3V3 pin, with MC1 GND as the logic-side reference. Do not feed this module from the 5V distribution rail.
+- The existing firmware UART remains GPIO17 TX / GPIO18 RX, UART1, 9600 8N1, automatic RS485 direction and no DE/RE control wire. Intended signal mapping is GPIO17 TX to the module's UART input and module UART output to GPIO18 RX; verify actual HW-519 R4 TXD/RXD labels and direction before connection.
+- This is an approved supply intent, not an energising approval. Verify the exact board's VCC operating range, UART input thresholds, TX output-high voltage, 3.3V compatibility and logic/bus GND topology. If any point is uncertain or incompatible, keep the UART disconnected and retain HOLD.
+- Do not externally bond bus-side GND to DC GND until the protection circuit and continuity are verified.
 
 ## 8. MicroSD HW-125
 
@@ -211,7 +209,7 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 5. Map R16 COM1/COM2 and T1–T4 with a continuity matrix; verify break-before-make behavior.
 6. Confirm CAT6 model/datasheet, conductor gauge, connector rating and voltage-drop calculations.
 7. Confirm start/end termination and bias/fail-safe design from actual cable and transceiver specifications.
-8. Resolve HW-519 R4 / LS1 discrepancy and bus/logic ground topology.
+8. Verify HW-519 R4 3.3V supply tolerance, UART direction/logic levels and bus/logic ground topology. LS1 is cancelled and must not be installed.
 9. Measure each converter output unloaded, then under representative load before connecting its load.
 10. Resolve W5500 breakout and RTC battery charging path before connecting them.
 11. Obtain siren current/inrush and relay/switch datasheets before sizing alarm branch protection.
@@ -223,7 +221,7 @@ No external DC GND-to-PE bond is approved. Do not treat PE, DC GND and RS485 GND
 
 | HOLD | Evidence required |
 |---|---|
-| HW-519 R4 / LS1 interface | Exact board circuit/revision, logic voltage, UART direction, LS1 requirement and waveform evidence |
+| HW-519 R4 interface | Exact board revision, 3.3V VCC compatibility, UART direction/thresholds/output-high level and waveform evidence; no LS1 |
 | HW-519 ground topology | Resistance/continuity and circuit review between logic GND and bus-side GND |
 | J1–J4 / X1–X4 | Physical numbering and point-to-point continuity record |
 | L12/L23/L34 | Exact DPST part and continuity truth table |

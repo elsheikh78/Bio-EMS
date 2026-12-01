@@ -17,7 +17,7 @@
 <rect x="685" y="350" width="145" height="150" rx="7" fill="#e4f1f4" stroke="#93a9b8"/>
 <text x="695" y="395" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#172a3a">GSM1 + Q1</text>
 <rect x="380" y="550" width="130" height="90" rx="7" fill="#e4f1f4" stroke="#93a9b8"/>
-<text x="390" y="595" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#172a3a">RS1 + LS1</text>
+<text x="390" y="595" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#172a3a">RS1 HW519</text>
 <rect x="540" y="550" width="125" height="90" rx="7" fill="#e4f1f4" stroke="#93a9b8"/>
 <text x="550" y="595" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#172a3a">SD1</text>
 <rect x="690" y="550" width="140" height="90" rx="7" fill="#e4f1f4" stroke="#93a9b8"/>
