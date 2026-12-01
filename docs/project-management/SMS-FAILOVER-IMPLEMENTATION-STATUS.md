@@ -68,3 +68,22 @@ Base: `main` (unchanged)
 - Frontend: `SystemOwnerFeatureSettingsPage.tsx`, `ControllerHealthAlarms.tsx`
 - Tester: `core.py`, `qualification.py`, operating firmware guide and HQT-5 acceptance documentation
 
+## Firmware artifact reproducibility investigation — 2026-12-01
+
+### Finding
+Three independent ESP-IDF 5.5.5 jobs built the same Main source commit and firmware version but produced different bootloader/application hashes. The partition table matched. ESP-IDF reproducible-build mode was disabled by default; ESP-IDF documents that this mode removes build-time and path-dependent metadata from application and bootloader images.
+
+### Changes applied on the feature branch
+- Enabled `CONFIG_APP_REPRODUCIBLE_BUILD=y` in `firmware/site-controller-esp32s3/sdkconfig.defaults`.
+- `package_firmware.py` now fails closed unless the generated `sdkconfig.h` proves reproducible-build mode and records `reproducibleBuild: true` in the governed firmware manifest.
+- Windows Setup staging rejects Main firmware manifests without the reproducibility assertion.
+- Hardware Tester packaging requires the reproducibility assertion, embeds the original governed Main manifest, records its SHA-256, and checks that every Main image offset/hash exactly matches that manifest before allowing the package to load.
+- Added Hardware Tester regression coverage for missing reproducibility evidence and manifest/image mismatch.
+- No Main firmware application logic or runtime behavior was changed. The A/B maintenance profile remains a separate bench-only package.
+
+### Verification still required
+- Re-run the dedicated ESP32-S3, Internal Windows Setup and Hardware Tester workflows on the updated PR commit.
+- Compare bootloader, partition-table and application SHA-256 values across all three fresh artifacts. The three sets must match exactly before any Main firmware package is accepted.
+- Confirm the new manifest guard passes in all three workflows.
+- Do not flash any previously generated mismatching Main image. Old artifacts remain historical evidence only.
+- Physical HQT-5 remains a separate, outstanding hardware acceptance gate.
