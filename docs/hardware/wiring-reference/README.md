@@ -1,9 +1,11 @@
 # مرجع Main + SIM — 20 أكتوبر 2026
 
+**Current drawing correction — 1 December 2026:** LS1 is cancelled and excluded. Main HW-519 R4 VCC supply intent is MC1 ESP32-S3 3V3, not the 5V rail. Verify exact R4 voltage tolerance, UART direction/levels and GND topology before connecting. This is not energising approval. Main baseline is pilot.11 / Nano bench.2; physical acceptance remains open.
+
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../archive/2026-10-28-pre-audit/docs/hardware/wiring-reference/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-المرجع مبني على **Main واحد + SIM-D4 واحد بأربعة حساسات**. إصدار الفيرموير المطابق `0.1.0-pilot.7`.
+المرجع مبني على **Main واحد + SIM-D4 واحد بأربعة حساسات**. خط الأساس الحالي: Main `0.1.0-pilot.11` وNano `0.1.0-bench.2`.
 
 ## الملفات
 
@@ -19,10 +21,10 @@
 ## ما تغير
 
 - إضافة تشغيل DS3231 على GPIO8/9 واسترجاع وقت UTC بعد فصل الكهرباء، بشرط تهيئة الساعة والتحقق من حالتها.
-- إضافة واجهة SIM800L على UART2، TX14 وRX21؛ الـRS485 يظل UART1 على 17/18.
+- واجهة SIM800L على UART2، TX14 وRX21؛ Main RS485 يظل UART1 على GPIO17/18. تغذية HW-519 R4 من 3.3V الخاص بالـESP32 حسب قرار المالك؛ لا توجد LS1 أو level shifter خارجية.
 - إضافة `rtc` لفحص الساعة، و`gsmdiag` لفحص تسجيل الشبكة، و`gsmtest +<رقم دولي>` لإرسال رسالة اختبار فعلية واحدة.
 - الرسالة التجريبية لا تعني وجود تنبيهات تلقائية: سياسة التنبيه ورقم المستلم لم يُحددا ولم يُضاف إرسال تلقائي.
-- تثبيت SD على 4/5/6/7 وW5500 على 10/11/12/13، دون تغيير التوصيلات السابقة.
+- تثبيت SD على GPIO4/5/6/7 وRTC على 3.3V/GPIO8/9. تغذية W5500 ما زالت HOLD لحين التحقق من نسخة البوردة.
 
 ## استكمال الشراء والتجهيز
 
