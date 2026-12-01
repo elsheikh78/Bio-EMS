@@ -7,7 +7,7 @@
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
 
-Reviewed 31 October 2026. This file is the current-state authority. The current summary and remaining gates below take precedence over dated historical checkpoints, which are retained at the end for traceability.
+Historical baseline reviewed 31 October 2026. This file remains the current-state authority; the 1 December 2026 governance notice above supersedes historical policy statements below where they conflict.
 
 
 
@@ -17,7 +17,7 @@ A consolidated English Word working document was prepared in the conversation:
 `BIO-EMS_MAIN_Full_System_Wiring_Schedule_Rev0.3_DRAFT.docx`.
 Its repository-readable engineering record is [MAIN full-system wiring schedule and review checkpoint](docs/hardware/MAIN-FULL-SYSTEM-WIRING-SCHEDULE-REVIEW-2026-11-24.md).
 
-**Status: ENGINEERING REVIEW DRAFT — NOT RELEASED FOR ENERGISING.** The record consolidates the 5 November Rev 0.2 folded-RS485 design, the 24 November component checkpoint, and the retained peripheral pin schedule. It does not qualify the actual wiring or close any hardware acceptance gate. Initial SIM commissioning remains SIM1 only. No firmware, software, GPIO, protocol, or platform changes are authorized.
+**Status: ENGINEERING REVIEW DRAFT — NOT RELEASED FOR ENERGISING.** The record consolidates the 5 November Rev 0.2 folded-RS485 design, the 24 November component checkpoint, and the retained peripheral pin schedule. It does not qualify the actual wiring or close any hardware acceptance gate. Initial SIM commissioning remains SIM1 only. Firmware, software, GPIO, protocol, or platform changes may now proceed through normal scoped engineering review; the physical wiring and acceptance holds below remain in force.
 
 The review checkpoint explicitly records unresolved cross-document/interface details rather than silently choosing between them:
 - The older peripheral reference describes an LS1 four-channel level converter between ESP32 GPIO17/18 and HW-519 logic terminals; the 24 November HW-519 R4 checkpoint describes direct UART intent but holds the actual R4 logic supply/levels for verification. Do not wire the UART or select a supply voltage until the exact R4/LS1 topology is physically reconciled.
