@@ -15,6 +15,9 @@ CONFIG_FATFS_MAX_LFN=64
 
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 
+# Required so independent CI jobs produce identical bootloader/application image bytes from the same source and pinned ESP-IDF toolchain.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1

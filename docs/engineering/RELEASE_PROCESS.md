@@ -1,18 +1,24 @@
 # BIO-EMS Release Process
 
+**Current status — 1 December 2026:** source version `0.20.1` is a maintenance release candidate; latest published source tag remains `v0.20.0`. Tester `0.7.2`, Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, HQT-4 / 21 steps. Do not claim `v0.20.1` published until its exact-head build, signed artifact verification and separate release approval/tag are complete. PR #325 SMS Failover is excluded pending HQT-5.
+Main firmware from independent build workflows must be byte-identical (bootloader, partition table and application SHA-256). The Hardware Tester operating package must embed and verify the original Main firmware manifest. Any mismatch rejects the release artifacts.
+
+
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../current/DEVELOPER-AND-TESTING.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../archive/2026-10-28-pre-audit/docs/engineering/RELEASE_PROCESS.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-## Current Pilot artifact record — 10 October 2026
+## Historical Pilot artifact record — 10 October 2026
 
 Use [Pilot build notes](../current/PILOT-BUILD-NOTES-2026-10-10.md) for the exact
 merged source, passing workflow runs and signed artifact hashes. A documentation
 PR must not bump `VERSION`, retag v0.20.0, or attach later changes to that historical
 release as if they were its original contents. Client, Manufacturer and firmware
 artifacts have distinct roles; shared version numbers do not establish identical bytes.
-Record the artifact source SHA and the SHA256SUMS signed EXE hash. Windows signing
-occurs after compilation, so the existing build-evidence setupSha256 is the pre-signing
-hash; it must not be used as the distributed signed executable checksum.
+Record the artifact source SHA, the unsigned compiler-output hash (`setupSha256`), and
+the final signed EXE hash (`signedSetupSha256`). Windows signing occurs after compilation;
+the workflow updates `build-evidence.json` after signing, requires a Windows-trusted
+Authenticode status of `Valid`, checks the signer thumbprint, and verifies that
+`signedSetupSha256` exactly matches `SHA256SUMS.txt` and the final executable bytes.
 
 
 | Item           | Value               |
@@ -184,7 +190,7 @@ This preserves release traceability.
 
 BIO-EMS currently records its published version in the root `VERSION` file and
 documents published and unreleased repository development in `CHANGELOG.md`. The
-source version is `0.20.0`; the published source-release baseline is `v0.20.0`.
+source version at the time of this retained historical release-process review was `0.20.0`; the published source-release baseline was `v0.20.0`.
 Post-release Pilot changes remain under Unreleased until an explicit next-version
 release decision; earlier release tags remain immutable.
 

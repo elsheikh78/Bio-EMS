@@ -30,7 +30,7 @@ function manifest() {
   return {
     schemaVersion: 1,
     product: "BIO-EMS",
-    productVersion: "0.20.0",
+    productVersion: "0.20.1",
     architecture: "x64",
     releaseChannel: "Pilot",
     installerTechnology: "Inno Setup 6",
@@ -156,6 +156,19 @@ describe("DEP-01 controlled Windows installer package", () => {
 describe("DEP-01-02 frozen inputs and build source", () => {
   const repositoryRoot = join(process.cwd(), "..");
 
+  it("keeps product version aligned across source, backend package and release manifest", () => {
+    const sourceVersion = readFileSync(join(repositoryRoot, "VERSION"), "utf8").trim();
+    const backendPackage = JSON.parse(
+      readFileSync(join(repositoryRoot, "backend/package.json"), "utf8")
+    ) as { version: string };
+    const releaseManifest = JSON.parse(
+      readFileSync(join(repositoryRoot, "release-manifest.json"), "utf8")
+    ) as { version: string };
+    expect(sourceVersion).toBe("0.20.1");
+    expect(backendPackage.version).toBe(sourceVersion);
+    expect(releaseManifest.version).toBe(sourceVersion);
+  });
+
   it("locks the exact vendor inputs to HTTPS sources, versions and SHA-256", () => {
     const lock = JSON.parse(
       readFileSync(join(repositoryRoot, "installer/windows/vendor-input-lock.json"), "utf8")
@@ -205,6 +218,7 @@ describe("DEP-01-02 frozen inputs and build source", () => {
     expect(script).toContain("CommercialLicenseEvidence");
     expect(script).toContain("validate:windows-installer");
     expect(script).toContain("setupSha256");
+    expect(script).toContain("unsigned compiler output hash");
   });
 
   it("requires a validated stage and controlled version at Inno compile time", () => {
@@ -886,6 +900,10 @@ describe("DEP-01-06 repeatable internal Windows artifact", () => {
     join(repositoryRoot, "installer/windows/INTERNAL-SETUP-TESTING.md"),
     "utf8"
   );
+  const signingEvidence = readFileSync(
+    join(repositoryRoot, "installer/windows/Complete-SetupSigningEvidence.ps1"),
+    "utf8"
+  );
 
   it("builds and signs the BIO EGYPT pilot Setup on a controlled Windows runner", () => {
     expect(workflow).toContain("runs-on: windows-2022");
@@ -907,6 +925,15 @@ describe("DEP-01-06 repeatable internal Windows artifact", () => {
     expect(workflow).toContain('Filter "signtool.exe"');
     expect(workflow).toContain("sign /fd SHA256 /sha1 $certificate.Thumbprint /s My");
     expect(workflow).toContain('$signature.Status -eq "NotSigned"');
+    expect(workflow).toContain("Complete-SetupSigningEvidence.ps1");
+    expect(signingEvidence).toContain('$signature.Status -ne "Valid"');
+    expect(signingEvidence).toContain("signedSetupSha256");
+    expect(signingEvidence).toContain(
+      "SHA256SUMS.txt does not match the final signed Setup executable"
+    );
+    expect(signingEvidence).toContain(
+      "Final signed Setup evidence failed independent consistency verification"
+    );
     expect(workflow).toContain("$signature.SignerCertificate.Thumbprint");
     expect(workflow).toContain("BIO-EMS-Pilot-Code-Signing.cer");
     expect(workflow).toContain("actions/upload-artifact@v4");

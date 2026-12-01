@@ -1,13 +1,15 @@
-# BIO-EMS Hardware Tester 0.7.0
+# BIO-EMS Hardware Tester 0.7.2
+
+> Current baseline — 1 December 2026: product 0.20.1 maintenance candidate (not yet tagged/published), Hardware Tester 0.7.2, Main pilot.11, Nano bench.2, HQT-4 / 21 steps. The historical 0.7.0/HQT-3 section below is retained as a dated record; current qualification and release authority is [HARDWARE-AND-FIRMWARE](../../docs/current/HARDWARE-AND-FIRMWARE.md) and [PROJECT_STATE](../../PROJECT_STATE.md). Use the current pilot.11 operating firmware, not the superseded pilot.10 instructions.
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-## 0.7.0 Main resilience qualification
+## Historical 0.7.0 Main resilience qualification
 
 New runs use HQT-3 (21 steps), including Ethernet/Wi-Fi/BLE failover, System Owner policy/rollback and critical power/storage alarms. Operating Main is pilot.10 and requires the matching backend. These three added checks require manual linked evidence; they do not establish physical acceptance. Earlier frozen run plans are preserved.
 
-## Current standalone qualification
+## Historical 0.7.0 standalone qualification
 
 Hardware qualification has moved out of the System Owner platform. Tab **7
 Qualification guide** contains the HQT-3 21-step procedure. Choose **Hardware
@@ -142,7 +144,7 @@ operator PC remain physical acceptance; source/CI PASS does not establish these.
 ## Operating diagnostics and Rev B alignment
 Use `Main + 1 SIM / Rev B` for the current integrated assembly: this requires RTC evidence and explicit 2G bench SMS evidence; the unfitted central UPS is outside this selected scope. Legacy records keep their original frozen checks. Existing SQLite records are preserved.
 
-The new **Capture Main pilot.9 USB diagnostics** (retained button label; verify the reported pilot.10 runtime identity) button records status, storage, rtc, simscan and gsmdiag output into the active manual run and PDF ledger. It uses the operational firmware without reflashing or platform login. It never sends an SMS, pairs, changes credentials or changes the clock. Confirm the USB/external-power path before connecting; COM opening can reset a board. Review the reported firmware identity yourself. Capture timeout/missing output does not establish a pass. Actual receipt, rail measurements, RTC cold-boot retention, SD replay, network delivery and endurance still need recorded physical evidence.
+The new **Capture Main pilot.10 USB diagnostics** (retained button label; verify the reported pilot.10 runtime identity) button records status, storage, rtc, simscan and gsmdiag output into the active manual run and PDF ledger. It uses the operational firmware without reflashing or platform login. It never sends an SMS, pairs, changes credentials or changes the clock. Confirm the USB/external-power path before connecting; COM opening can reset a board. Review the reported firmware identity yourself. Capture timeout/missing output does not establish a pass. Actual receipt, rail measurements, RTC cold-boot retention, SD replay, network delivery and endurance still need recorded physical evidence.
 
 The isolated sensor sketch remains `qc-sensors-0.1.0` because its wire protocol has not changed. It replaces the operational firmware and requires disconnecting SD from GPIO4; restore the governed pilot.10 firmware after using it. Do not use this isolated sketch as integrated Main firmware.
 

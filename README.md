@@ -6,7 +6,7 @@ Environmental monitoring platform with local operations, controlled installation
 
 Merged Main resilience and System Owner feature controls (PR #316, 31 October 2026): [implementation and qualification guide](docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md).
 
-Product source version: **0.20.0**. Published tagged release: **v0.20.0**. Current source, candidate/merged distinctions, security findings and acceptance boundaries are maintained only in [PROJECT_STATE.md](PROJECT_STATE.md).
+Product source version: **0.20.1 (maintenance release candidate)**. Latest published tagged release remains **v0.20.0** until the 0.20.1 release is approved and tagged. Current source, candidate/merged distinctions, security findings and acceptance boundaries are maintained only in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 Open hardware/deployment checks and the required follow-up reminder list are tracked in [PROJECT_STATE.md](PROJECT_STATE.md#open-tests-and-follow-up-reminders--do-not-infer-pass-from-ci). Passed CI does not close physical acceptance.
 

@@ -115,6 +115,7 @@ jobs:
           assert manifest["firmwareVersion"] == version
           assert manifest["protocolVersion"] == "1.3"
           assert manifest["bindingSchemaVersion"] == 1
+          assert manifest["reproducibleBuild"] is True
           assert manifest["segments"]
           for segment in manifest["segments"]:
               path = root / segment["file"]
@@ -333,6 +334,7 @@ jobs:
           Copy-Item -LiteralPath ".\installer\windows\INTERNAL-SETUP-TESTING.md" -Destination (Join-Path $output "INTERNAL-SETUP-TESTING.md")
           Copy-Item -LiteralPath ".\installer\windows\Install-PilotSigningCertificate.ps1" -Destination (Join-Path $output "Install-PilotSigningCertificate.ps1")
           & (Join-Path $output "Install-PilotSigningCertificate.ps1") -CertificatePath $certificatePath -ThumbprintPath (Join-Path $output "CERTIFICATE-THUMBPRINT.txt")
+          & ".\installer\windows\Complete-SetupSigningEvidence.ps1" -SetupPath $setup.FullName -EvidencePath (Join-Path $output "build-evidence.json") -ChecksumPath (Join-Path $output "SHA256SUMS.txt") -ExpectedThumbprint $certificate.Thumbprint
           $setup.VersionInfo | Select-Object ProductName,FileDescription,ProductVersion,FileVersion | Format-List
           & ".\installer\windows\Test-PlatformUpdatePackage.ps1" -PackagePath $setup.FullName
           Copy-Item -LiteralPath ".\installer\windows\Install-BIOEMS-Pilot.cmd" -Destination (Join-Path $output "Install-BIOEMS-Pilot.cmd")
