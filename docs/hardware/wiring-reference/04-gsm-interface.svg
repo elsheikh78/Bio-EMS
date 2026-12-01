@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="996" viewBox="0 0 1400 996">
 <rect width="1400" height="100%" fill="white"/>
 <text x="40" y="48" font-family="DejaVu Sans,sans-serif" font-size="30" fill="#172a3a">BIO-EMS | MAIN / SIM800L 2G UART</text>
-<text x="40" y="83" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">Q1 inverter is REQUIRED with RX inversion enabled in pilot.7. LS1 is NOT used here.</text>
+<text x="40" y="83" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#172a3a">Q1 inverter is REQUIRED with RX inversion enabled. SIM800L UART is separate from Main RS485.</text>
 <text x="40" y="117" font-family="DejaVu Sans,sans-serif" font-size="17" fill="#b92032">REV B / pilot.7 • BENCH DESIGN • Verify actual terminals before connecting</text>
 <rect x="40" y="155" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="155" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
