@@ -47,7 +47,7 @@
 <text x="650" y="455" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">P07/08</text>
 <rect x="40" y="491" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
 <rect x="840" y="491" width="520" height="37" rx="7" fill="#f1f6fa" stroke="#93a9b8"/>
-<text x="54" y="517" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">5V / common GND (separate wires)</text>
+<text x="54" y="517" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">MC1 3V3 / GND (separate wires)</text>
 <text x="854" y="517" font-family="DejaVu Sans,sans-serif" font-size="18" fill="#172a3a">RS1 VCC / TTL-side GND</text>
 <path d="M560 510 H840" stroke="#075f9b" stroke-width="3"/>
 <text x="650" y="503" font-family="DejaVu Sans,sans-serif" font-size="15" fill="#075f9b">P09/10</text>
