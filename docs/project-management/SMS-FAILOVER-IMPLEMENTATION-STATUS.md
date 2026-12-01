@@ -78,7 +78,8 @@ Three independent ESP-IDF 5.5.5 jobs built the same Main source commit and firmw
 - `package_firmware.py` now fails closed unless the generated `sdkconfig.h` proves reproducible-build mode and records `reproducibleBuild: true` in the governed firmware manifest.
 - Windows Setup staging rejects Main firmware manifests without the reproducibility assertion.
 - Hardware Tester packaging requires the reproducibility assertion, embeds the original governed Main manifest, records its SHA-256, and checks that every Main image offset/hash exactly matches that manifest before allowing the package to load.
-- Added Hardware Tester regression coverage for missing reproducibility evidence and manifest/image mismatch.
+- Added Hardware Tester regression coverage for missing reproducibility evidence, missing embedded source manifest, and manifest/image mismatch.
+- Added the original governed firmware manifest to the Hardware Tester package so the embedded image hashes remain independently auditable.
 - No Main firmware application logic or runtime behavior was changed. The A/B maintenance profile remains a separate bench-only package.
 
 ### Verification still required
