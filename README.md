@@ -2,6 +2,8 @@
 
 Environmental monitoring platform with local operations, controlled installation/provisioning, a separate company cloud and customer Viewer, two mobile applications, ESP32-S3/Nano firmware and a standalone hardware qualification tool.
 
+**Engineering governance:** The blanket BIO-EMS V1 Engineering Change Freeze was revoked by the project owner on 1 December 2026, until further notice. Normal engineering review, testing, safety, release and deployment controls remain applicable. See [current project state](PROJECT_STATE.md) and the [historical freeze policy](ENGINEERING_CHANGE_FREEZE_V1.md).
+
 Merged Main resilience and System Owner feature controls (PR #316, 31 October 2026): [implementation and qualification guide](docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md).
 
 Product source version: **0.20.0**. Published tagged release: **v0.20.0**. Current source, candidate/merged distinctions, security findings and acceptance boundaries are maintained only in [PROJECT_STATE.md](PROJECT_STATE.md).
