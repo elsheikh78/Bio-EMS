@@ -52,6 +52,8 @@ def main() -> int:
     build_dir = Path(args.build_dir).resolve()
     output_dir = Path(args.output_dir).resolve()
     config = (build_dir / "config" / "sdkconfig.h").read_text(encoding="utf-8")
+    if "#define CONFIG_APP_REPRODUCIBLE_BUILD 1" not in config:
+        raise RuntimeError("Pilot firmware must enable CONFIG_APP_REPRODUCIBLE_BUILD for cross-workflow byte identity")
     if any(flag in config for flag in ("#define CONFIG_BIOEMS_USB_AB_MAINTENANCE 1", "#define CONFIG_BIOEMS_REQUIRE_PRODUCTION_SECURITY 1", "#define CONFIG_SECURE_BOOT 1", "#define CONFIG_SECURE_FLASH_ENC_ENABLED 1")):
         raise RuntimeError("A/B maintenance builds must not be packaged as ordinary pilot firmware")
     version_header = Path(args.version_header).resolve()
@@ -127,6 +129,7 @@ def main() -> int:
         "bindingSchemaVersion": versions["bindingSchemaVersion"],
         "sourceCommit": args.source_commit,
         "buildSystem": "ESP-IDF 5.5.5",
+        "reproducibleBuild": True,
         "flash": {
             "baud": 460800,
             "mode": mode,
