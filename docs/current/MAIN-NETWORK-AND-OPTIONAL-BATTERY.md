@@ -1,6 +1,6 @@
 # Main network and optional central battery
 
-1 November 2026 source candidate: Main **pilot.11**, Tester **0.7.1**, **HQT-4 / 21 steps**, client migration **37**. Product 0.20.0 and Nano bench.2 are unchanged. This document does not certify an installed PC or physical assembly.
+Current source candidate (1 December 2026): product **0.20.1**, Main **pilot.11**, Nano **bench.2**, Tester **0.7.2**, **HQT-4 / 21 steps**, client migration **37**. The product candidate is not yet tagged/published. This document does not certify an installed PC or physical assembly.
 
 ## Access and operation
 
