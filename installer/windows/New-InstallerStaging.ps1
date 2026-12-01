@@ -40,6 +40,7 @@ $firmwareManifest = Get-Content -LiteralPath $firmwareManifestPath -Raw | Conver
 if (
     $firmwareManifest.schemaVersion -ne 1 -or
     $firmwareManifest.target -ne "esp32s3" -or
+    $firmwareManifest.sourceCommit -ne $SourceCommit -or
     $firmwareManifest.firmwareVersion -ne $firmwareContract.firmwareVersion -or
     $firmwareManifest.protocolVersion -ne $firmwareContract.protocolVersion -or
     $firmwareManifest.bindingSchemaVersion -ne $firmwareContract.bindingSchemaVersion -or
