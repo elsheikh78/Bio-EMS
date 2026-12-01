@@ -115,6 +115,7 @@ jobs:
           assert manifest["firmwareVersion"] == version
           assert manifest["protocolVersion"] == "1.3"
           assert manifest["bindingSchemaVersion"] == 1
+assert manifest["reproducibleBuild"] is True
           assert manifest["segments"]
           for segment in manifest["segments"]:
               path = root / segment["file"]
