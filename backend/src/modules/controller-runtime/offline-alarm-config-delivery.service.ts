@@ -230,8 +230,12 @@ export class OfflineAlarmConfigDeliveryService {
       sms_failover: {
         enabled:
           sensors.length > 0 &&
-          (sensors.some((sensor) => sensor.warning_low != null || sensor.warning_high != null) ||
-            sensors.some((sensor) => sensor.alarm_low != null || sensor.alarm_high != null)) &&
+          (sensors.some(
+            (sensor) => sensor.warning_low != null || sensor.warning_high != null
+          ) ||
+            sensors.some(
+              (sensor) => sensor.alarm_low != null || sensor.alarm_high != null
+            )) &&
           sensors.every(
             (sensor) =>
               (sensor.warning_low == null && sensor.warning_high == null) ||
@@ -239,7 +243,8 @@ export class OfflineAlarmConfigDeliveryService {
           ) &&
           sensors.every(
             (sensor) =>
-              (sensor.alarm_low == null && sensor.alarm_high == null) || criticalSteps.length > 0
+              (sensor.alarm_low == null && sensor.alarm_high == null) ||
+              criticalSteps.length > 0
           ),
         primary_unavailable_after_seconds: 300,
       },
