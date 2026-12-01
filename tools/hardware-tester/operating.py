@@ -15,6 +15,8 @@ def load_target(root, target):
     m=json.loads((root/'firmware/operating-manifest.json').read_text(encoding='utf-8'))
     if m.get('schema')!=1 or m.get('purpose')!='integrated-operating-firmware':
         raise ValueError('Unsupported operating firmware package')
+    if m.get('main_firmware_reproducible') is not True or not re.fullmatch('[0-9a-f]{64}',m.get('main_firmware_manifest_sha256','')):
+        raise ValueError('Main firmware provenance is missing reproducible-build evidence')
     if target not in TARGETS.values() or not re.fullmatch('[0-9a-f]{40}',m.get('source_commit','')):
         raise ValueError('Invalid target or source commit')
     t=m['targets'][target];board='esp32s3' if target=='esp32s3' else 'nano'
