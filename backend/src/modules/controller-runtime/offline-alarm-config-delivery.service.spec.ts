@@ -110,9 +110,27 @@ describe("OfflineAlarmConfigDeliveryService", () => {
       0,
       new Date("2026-11-29T12:05:00Z")
     );
+    const readBundle = (issuedAt: string) => {
+      const chunks: string[] = [];
+      let offset = 0;
+      while (true) {
+        const chunk = service.getChunk(
+          "11111111-1111-4111-8111-111111111111",
+          offset,
+          new Date(issuedAt)
+        );
+        expect(chunk.available).toBe(true);
+        chunks.push(chunk.data);
+        offset += Buffer.byteLength(chunk.data, "utf8");
+        if (chunk.done) break;
+      }
+      return JSON.parse(chunks.join("")) as { issued_at: string };
+    };
     expect(second.config_version).toBe(first.config_version);
     expect(second.checksum_sha256).toBe(first.checksum_sha256);
-    expect(JSON.parse(second.data).issued_at).toBe(JSON.parse(first.data).issued_at);
+    expect(readBundle("2026-11-29T12:05:00Z").issued_at).toBe(
+      readBundle("2026-11-29T12:00:00Z").issued_at
+    );
     db.prepare("UPDATE sensors SET warning_high=6 WHERE id=1").run();
     const updated = service.getChunk(
       "11111111-1111-4111-8111-111111111111",
