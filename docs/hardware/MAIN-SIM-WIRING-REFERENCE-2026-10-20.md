@@ -25,7 +25,7 @@ U3 = LM2596, SIM regulated 5V.
 MC1 = ESP32-S3 in its 44-pin terminal base.
 MC2 = classic Nano V3 in its terminal base.
 RS1/RS2 = Main/SIM HW519.
-LS1 = selected four-channel LV/HV MOSFET logic converter, NOT the earlier TXI/RXI version.
+Main RS485: HW-519 R4 supplied from MC1 3V3 by owner decision (1 Dec 2026). No LS1 or external level converter is used.
 SD1 = HW125 microSD module.
 GSM1 = red SIM800L breakout.
 RTC1 = DS3231 module.
@@ -63,8 +63,8 @@ Do not connect loads until regulator polarity/output is measured. Final branch p
 | P06 | U1 OUT- | MC1 GND and low-voltage ground distribution | Black | Planned |
 | P07 | U1 5V distribution | SD1 VCC | Red, 5V | Supplier specifies 4.5–5.5V input |
 | P08 | Low-voltage ground | SD1 GND | Black | Planned |
-| P09 | U1 5V distribution | RS1 VCC | Red, 5V | Conditional on actual HW519 verification |
-| P10 | Low-voltage ground | RS1 GND, TTL side | Black | Planned |
+| P09 | MC1 3V3 pin | RS1 VCC | 3.3V, labelled | Owner-approved supply intent; verify HW-519 R4 VCC rating before connection |
+| P10 | MC1 GND | RS1 GND, TTL side | Black | Confirm logic/bus GND topology before external bonding |
 | P11 | U2 OUT+ after 4.00V check | GSM1 VCC | Red, labelled 4V | HOLD pending transient/load test and secure terminations |
 | P12 | U2 OUT- | GSM1 GND | Black | Same HOLD |
 | P13 | Modem 4V | C1 positive, 1000uF/10V Low ESR | Short local connection | Pending part; support capacitance, not substitute for adequate supply |
@@ -96,20 +96,17 @@ HW519 bus-side terminal marked earth is NOT assigned to DC 0V here. Leave that t
 
 Check termination with power off before adding resistors. Two physical bus ends need appropriate termination; establish which onboard links/resistors are actually populated. Do not add a second 120-ohm resistor in parallel to an existing one. Intermediate nodes in future expansion must not all be terminated.
 
-## 3. Main RS485 UART — conditional LS1 interface
-Verified controller source: GPIO17 TX, GPIO18 RX, UART1, 9600 8N1; automatic direction, no DE/RE.
+## 3. Main RS485 UART — direct HW-519 R4 interface (LS1 cancelled)
+Owner decision dated 1 December 2026: LS1 and any external level-converter board are excluded. The intended HW-519 R4 logic supply is MC1 3V3, with MC1 GND as the UART-side reference. Do not substitute 5V.
 
 | Wire | From | To |
 |---|---|---|
-| R01 | MC1 3V3 | LS1 LV |
-| R02 | Main 5V | LS1 HV |
-| R03 | Common signal GND | LS1 GND |
-| R04 | MC1 GPIO17 TX | LS1 LV1 |
-| R05 | LS1 HV1 | RS1 RXD (per repository interface convention) |
-| R06 | RS1 TXD | LS1 HV2 |
-| R07 | LS1 LV2 | MC1 GPIO18 RX |
+| R01 | MC1 3V3 | RS1 VCC |
+| R02 | MC1 GND | RS1 logic-side GND |
+| R03 | MC1 GPIO17 TX | RS1 RXD (confirm the board's actual input marking) |
+| R04 | RS1 TXD | MC1 GPIO18 RX (confirm output is 3.3V-safe) |
 
-LV3/HV3 and LV4/HV4 remain unused. These pairings assume the selected symmetric four-channel MOSFET converter; do not apply to the TXI/RXI board. Actual HW519 data direction and output level must be checked before MC1 is attached. Bench-test LS1 at 9600 baud using short wires. Adding LS1 does not resolve an unidentified HW519 output circuit or prove signal margins.
+UART1 remains 9600 8N1 with automatic bus direction; no DE/RE wire is used. This is the approved supply intent, not permission to energise: before attaching GPIO, verify HW-519 R4 VCC operating range, UART input thresholds, TX output high level, 3.3V thresholds and signal reference from the exact board and measurements. If any item is incompatible or uncertain, keep UART disconnected and HOLD. Do not bond bus-side GND to DC GND until the protection/topology is verified.
 
 ## 4. Main SD and Ethernet
 SD uses SPI3; Ethernet uses SPI2. Do not share their pin schedules.
@@ -121,7 +118,7 @@ SD uses SPI3; Ethernet uses SPI2. Do not share their pin schedules.
 | S03 | GPIO6 | SCK |
 | S04 | GPIO7 | CS |
 
-SD power is P07/P08. Supplier lists onboard 3.3V regulator and 3.3/5V logic compatibility. Verify actual MISO never drives 5V before attaching to ESP32. Keep SPI leads short; the UART MOSFET converter is not approved as an SD/SPI adapter.
+SD power is P07/P08. Supplier lists onboard 3.3V regulator and 3.3/5V logic compatibility. Verify actual MISO never drives 5V before attaching to ESP32. Keep SPI leads short; the RS485 interface is separate from SD/SPI.
 
 | Wire | MC1 | Future W5500 terminal |
 |---|---|---|
@@ -186,8 +183,8 @@ SQW and 32K unused. I2C 100 kHz, address 0x68. Confirm both bus pullups go to 3.
 
 The driver checks OSF, BCD, calendar and supported date range. A persisted commissioning marker is invalidated before writing the RTC and restored only after successful readback/OSF clearing. Fresh USB `settime <UTC epoch>` or authenticated server time commissions it. A prior NVS epoch alone never makes queued timestamps trusted. On reboot a commissioned, readable RTC with OSF clear restores UTC trust. This is operational validity, not tamper-resistant time authentication.
 
-### SIM800L UART — separate from LS1
-Do NOT use LS1 HV=5V for the modem. The module UART has lower voltage limits. Add two 1% resistors (1k and 5.6k); use the existing 2N2222A and three 4.7k resistors for the receiver. No physical transistor leg order is assumed.
+### SIM800L UART — separate from RS485
+Do not connect SIM800L UART through the RS485 interface. The modem UART has separate voltage conditioning: add two 1% resistors (1k and 5.6k); use the existing 2N2222A and three 4.7k resistors for the receiver. No physical transistor leg order is assumed.
 
 | Wire | From | To |
 |---|---|---|
@@ -213,7 +210,7 @@ Commands at the existing USB console: `rtc`, `gsmdiag`, `gsmtest +<country-numbe
 
 ## 7. Box installation plan
 MAIN: PS1 inside separated mains compartment; insulated fixed barrier and covered mains terminals remain finger-safe when electronics compartment is open. Mains inlet, fuse, switch, protective earth and wire/clearance selection are for a qualified electrician based on actual PS1 ratings and enclosure. No mains wiring on solderless breadboard. This document does not supply an approved mains termination schedule.
-Low-voltage mounting plate holds MC1 base, RS1, LS1, SD1, RTC1, U1/U2 and GSM1. Keep ESP32 PCB antenna clear. External GSM antenna on outer wall with short RF route away from power converter wiring.
+Low-voltage mounting plate holds MC1 base, RS1 HW-519, SD1, RTC1, U1/U2 and GSM1. Keep ESP32 PCB antenna clear. External GSM antenna on outer wall with short RF route away from power converter wiring.
 Optional 24V fan: guarded, filtered airflow; separately protected 24V branch, no GPIO supply. Fan size/current/protection and thermal need remain to be selected/tested. Vent openings change ingress protection.
 SIM: MC2 terminal base, U3 near cable entry, RS2 near A/B pair, four labelled sensor exits, pullups and Q1 interface on securely terminated insulated carriers. No independent 230V input, no mains PSU, no modem in SIM.
 Use nylon standoffs sized to actual holes (not universally M3). Secure cable glands and internal strain relief. Modules lacking mounting holes need insulated carriers. Unpopulated electrical pads need secure supplier-fitted headers/leads; loose wires in PCB holes are not accepted.
@@ -223,7 +220,7 @@ Final box sizes and drilling positions require actual expansion-base dimensions 
 - Confirm actual part identities, terminal base continuity and all terminal labels.
 - Select AC/DC protective devices, wire sizes and connector ratings.
 - Measure regulator outputs with loads disconnected; test under representative loads.
-- Verify HW519 levels/direction, LS1 waveform margins, common reference and termination.
+- Verify HW-519 R4 3.3V supply compatibility, UART direction/levels, common reference and termination; no LS1 is fitted.
 - Confirm sensor wire mapping and separate pullups; flash correct Nano image.
 - Test individual channels, RS485 scan, SD read/write and Ethernet when acquired.
 - Build matching pilot.7 firmware; run `rtc`, cold boot battery restore, `gsmdiag` and explicit `gsmtest` on actual hardware.
