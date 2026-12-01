@@ -15,8 +15,17 @@ def load_target(root, target):
     m=json.loads((root/'firmware/operating-manifest.json').read_text(encoding='utf-8'))
     if m.get('schema')!=1 or m.get('purpose')!='integrated-operating-firmware':
         raise ValueError('Unsupported operating firmware package')
-    if m.get('main_firmware_reproducible') is not True or not re.fullmatch('[0-9a-f]{64}',m.get('main_firmware_manifest_sha256','')):
+    if m.get('main_firmware_reproducible') is not True:
         raise ValueError('Main firmware provenance is missing reproducible-build evidence')
+    manifest_entry=m.get('main_firmware_manifest')
+    if not isinstance(manifest_entry,dict):
+        raise ValueError('Original Main firmware manifest is missing')
+    main_manifest_path=checked_file(root,manifest_entry)
+    main_manifest=json.loads(main_manifest_path.read_text(encoding='utf-8'))
+    if (main_manifest.get('target')!='esp32s3' or main_manifest.get('firmwareVersion')!='0.1.0-pilot.11'
+        or main_manifest.get('sourceCommit')!=m.get('source_commit')
+        or main_manifest.get('reproducibleBuild') is not True):
+        raise ValueError('Original Main firmware manifest does not match reproducible pilot provenance')
     if target not in TARGETS.values() or not re.fullmatch('[0-9a-f]{40}',m.get('source_commit','')):
         raise ValueError('Invalid target or source commit')
     t=m['targets'][target];board='esp32s3' if target=='esp32s3' else 'nano'
@@ -24,6 +33,10 @@ def load_target(root, target):
         raise ValueError('Wrong operating board or firmware version')
     images=[(entry,checked_file(root,entry)) for entry in t['images']]
     if board=='esp32s3':
+        expected=[(segment.get('offset'),segment.get('sha256')) for segment in main_manifest.get('segments',[])]
+        actual=[(entry.get('offset'),entry.get('sha256')) for entry,_ in images]
+        if expected!=actual:
+            raise ValueError('Operating Main images differ from the original governed firmware manifest')
         if [e.get('offset') for e,_ in images]!=['0x0','0x8000','0x10000']:
             raise ValueError('Unsupported operating flash layout; NVS writes are forbidden')
         for (_,path),limit in zip(images,(0x8000,0x1000,0x3f0000)):
