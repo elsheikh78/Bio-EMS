@@ -1,0 +1,26 @@
+name: Temporary Prettier Diagnostic
+on:
+  push:
+    branches:
+      - feat/sms-failover-autonomous-main
+    paths:
+      - ".github/workflows/_temp-prettier-diagnostic.yml"
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Format target and print exact diff
+        working-directory: backend
+        run: |
+          npx prettier src/modules/controller-runtime/offline-alarm-config-delivery.service.ts --write
+          git diff --no-index /dev/null src/modules/controller-runtime/offline-alarm-config-delivery.service.ts || true
