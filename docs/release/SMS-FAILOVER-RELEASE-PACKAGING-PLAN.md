@@ -123,3 +123,13 @@ Record serial numbers, firmware versions, tester version, wiring/power configura
 3. Add/verify a release workflow that packages every required distributable from one commit and emits the manifest/checksums.
 4. Build and inspect the complete candidate release bundle.
 5. Keep publication/deployment blocked pending explicit approval.
+
+## 10. Main ESP32-S3 reproducible-build gate — added 2026-12-01
+
+A candidate audit found that the Internal Windows Setup, dedicated ESP32-S3 workflow and Hardware Tester each compiled the same Main source/version independently and produced different bootloader/application hashes. The partition-table hash matched. The root cause was the ESP-IDF reproducible-build option being disabled by default, allowing build-time/path metadata to vary between jobs.
+
+The feature branch now enables `CONFIG_APP_REPRODUCIBLE_BUILD=y`. The governed firmware packager rejects generated configurations without the option and records `reproducibleBuild: true` in the firmware manifest. Windows Setup staging and Hardware Tester package loading also fail closed unless that evidence is present. The Hardware Tester package includes the original Main firmware manifest and verifies that its flash offsets and SHA-256 values exactly match the embedded Main images.
+
+**Acceptance is not complete until fresh artifacts from all three workflows on the same PR merge commit have identical SHA-256 values for all three flash images** (bootloader at 0x0, partition table at 0x8000, application at 0x10000). If any hash differs, stop packaging and investigate; do not select one image by preference. Previously generated mismatching artifacts must not be flashed or used for release.
+
+This change affects build reproducibility and package validation only; it does not change Main firmware runtime logic. The A/B maintenance image remains isolated and bench-only.
