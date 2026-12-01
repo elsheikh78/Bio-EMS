@@ -16,6 +16,13 @@ class OperatingTests(unittest.TestCase):
           'tools':{k:entry('runtime/'+k) for k in ['esptool','avrdude','avrdude_conf']}}
   self.m['targets']['esp32s3']={'board':'esp32s3','firmware':'0.1.0-pilot.11','flash':{'mode':'dio','frequency':'80m','size':'4MB'},
     'images':[dict(entry('firmware/main'+str(i)),offset=o) for i,o in enumerate(['0x0','0x8000','0x10000'])]}
+  main_segments=[{'offset':entry['offset'],'file':'main'+str(i),'sha256':entry['sha256']}
+                 for i,entry in enumerate(self.m['targets']['esp32s3']['images'])]
+  main_manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.11','sourceCommit':'a'*40,
+                 'reproducibleBuild':True,'segments':main_segments}
+  manifest_path=self.root/'firmware/main-manifest.json';manifest_path.parent.mkdir(parents=True,exist_ok=True)
+  manifest_path.write_text(json.dumps(main_manifest))
+  self.m['main_firmware_manifest']={'path':'firmware/main-manifest.json','sha256':hashlib.sha256(manifest_path.read_bytes()).hexdigest()}
   for key,baud in [('nano-old',57600),('nano-new',115200)]:
    self.m['targets'][key]={'board':'nano','firmware':'0.1.0-bench.2','baud':baud,'images':[entry('firmware/'+key)]}
   self.save()
@@ -51,6 +58,11 @@ class OperatingTests(unittest.TestCase):
  def test_reject_missing_reproducible_build_provenance(self):
   self.m['main_firmware_reproducible']=False;self.save()
   with self.assertRaisesRegex(ValueError,'provenance'):operating.load_target(self.root,'esp32s3')
+ def test_reject_original_manifest_image_mismatch(self):
+  path=self.root/'firmware/main-manifest.json';manifest=json.loads(path.read_text())
+  manifest['segments'][0]['sha256']='c'*64;path.write_text(json.dumps(manifest))
+  self.m['main_firmware_manifest']['sha256']=hashlib.sha256(path.read_bytes()).hexdigest();self.save()
+  with self.assertRaisesRegex(ValueError,'differ'):operating.load_target(self.root,'esp32s3')
  def test_reject_layout_nvs_wrong_version_and_baud(self):
   self.m['targets']['esp32s3']['images'][1]['offset']='0x9000';self.save()
   with self.assertRaisesRegex(ValueError,'layout'):operating.load_target(self.root,'esp32s3')
