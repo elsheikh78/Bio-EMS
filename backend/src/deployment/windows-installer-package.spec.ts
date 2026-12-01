@@ -218,6 +218,7 @@ describe("DEP-01-02 frozen inputs and build source", () => {
     expect(script).toContain("CommercialLicenseEvidence");
     expect(script).toContain("validate:windows-installer");
     expect(script).toContain("setupSha256");
+    expect(script).toContain("unsigned compiler output hash");
   });
 
   it("requires a validated stage and controlled version at Inno compile time", () => {
@@ -920,6 +921,10 @@ describe("DEP-01-06 repeatable internal Windows artifact", () => {
     expect(workflow).toContain('Filter "signtool.exe"');
     expect(workflow).toContain("sign /fd SHA256 /sha1 $certificate.Thumbprint /s My");
     expect(workflow).toContain('$signature.Status -eq "NotSigned"');
+    expect(workflow).toContain("signedSetupSha256");
+    expect(workflow).toContain('$signature.Status -ne "Valid"');
+    expect(workflow).toContain("SHA256SUMS.txt does not match the final signed Setup executable");
+    expect(workflow).toContain("Final signed Setup evidence verification");
     expect(workflow).toContain("$signature.SignerCertificate.Thumbprint");
     expect(workflow).toContain("BIO-EMS-Pilot-Code-Signing.cer");
     expect(workflow).toContain("actions/upload-artifact@v4");
