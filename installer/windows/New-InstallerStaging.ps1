@@ -43,6 +43,7 @@ if (
     $firmwareManifest.firmwareVersion -ne $firmwareContract.firmwareVersion -or
     $firmwareManifest.protocolVersion -ne $firmwareContract.protocolVersion -or
     $firmwareManifest.bindingSchemaVersion -ne $firmwareContract.bindingSchemaVersion -or
+    $firmwareManifest.reproducibleBuild -ne $true -or
     -not $firmwareManifest.segments -or
     $firmwareManifest.segments.Count -lt 1
 ) {
