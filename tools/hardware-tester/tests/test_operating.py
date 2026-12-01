@@ -12,7 +12,7 @@ class OperatingTests(unittest.TestCase):
    return {'path':path,'sha256':hashlib.sha256(data).hexdigest()}
   self.entry=entry
   self.m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':'a'*40,
-          'main_firmware_reproducible':True,'main_firmware_manifest_sha256':'b'*64,'targets':{},
+          'main_firmware_reproducible':True,'targets':{},
           'tools':{k:entry('runtime/'+k) for k in ['esptool','avrdude','avrdude_conf']}}
   self.m['targets']['esp32s3']={'board':'esp32s3','firmware':'0.1.0-pilot.11','flash':{'mode':'dio','frequency':'80m','size':'4MB'},
     'images':[dict(entry('firmware/main'+str(i)),offset=o) for i,o in enumerate(['0x0','0x8000','0x10000'])]}
