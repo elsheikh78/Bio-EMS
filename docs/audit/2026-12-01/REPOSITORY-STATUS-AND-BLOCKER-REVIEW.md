@@ -125,6 +125,9 @@ Autonomous Main SIM800L alarm failover is **not implemented in main**. It exists
 
 ## 9. Controlled next actions
 
+The project owner revoked the blanket V1 Engineering Change Freeze on 2026-12-01, effective immediately until further notice. The historical policy is retained at the repository root and must not be treated as active. Software and firmware changes may proceed through normal scope, design, safety/security review, testing, PR and CI controls. Physical flashing, production deployment, Cloudflare resource changes and merging still require their applicable explicit authorization.
+
+
 1. Keep main unchanged and preserve the V1 Engineering Change Freeze.
 2. Review and reconcile PR #324 against the latest main commit; keep it Draft until owner review. Re-run its affected workflows after resolving Actions artifact storage quota.
 3. Keep PR #325 open and Draft. Do not merge, flash, deploy or mark HQT-5 complete without separate explicit approval and physical evidence.
