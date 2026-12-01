@@ -49,7 +49,7 @@ Platform switches are enforced at API/runtime boundaries as well as optional nav
 
 Critical Main events are visible in the customer Alarms page and owner settings. Customer acknowledgement requires ALARM_ACKNOWLEDGE; Viewer remains read-only. Owner settings use the separate SYSTEM_OWNER session, not a customer ADMIN token.
 
-## Rollout and qualification
+## Historical PR #316 rollout and qualification — pilot.10 / HQT-3
 
 1. Build backend/frontend and Windows BLE relay from the same source; apply migration 36 using the normal migration runner. Back up the installation before upgrade. The Windows setup staging now requires the built BLE relay.
 2. Upgrade the client before flashing Main pilot.10; the Pilot implementation uses `/controller-runtime/exchange`. Retain the governed pilot.9 package for coordinated rollback. Do not flash new firmware against an old backend.
