@@ -113,7 +113,7 @@ const publicKey = pair.publicKey.export({ format: "jwk" });
 const heartbeat = {
   publicKey,
   status: "UP",
-  version: "0.20.0",
+  version: "0.20.1",
   uptime: 1,
   remoteControl: true,
 };
