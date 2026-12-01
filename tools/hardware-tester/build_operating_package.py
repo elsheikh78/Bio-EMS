@@ -11,7 +11,9 @@ def build(main_package,source_commit,root=Path('.')):
     if not re.fullmatch('[0-9a-f]{40}',source_commit):raise ValueError('Invalid source commit')
     main=json.loads((source/'manifest.json').read_text())
     if main.get('target')!='esp32s3' or main.get('firmwareVersion')!='0.1.0-pilot.11' or main.get('sourceCommit')!=source_commit:
-        raise ValueError('Main package must be pilot.9 from this exact source commit')
+        raise ValueError('Main package must match this exact source commit and pilot firmware contract')
+    if main.get('reproducibleBuild') is not True:
+        raise ValueError('Main package must prove ESP-IDF reproducible-build mode')
     def entry(path):return {'path':path.relative_to(root).as_posix(),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
     images=[]
     for segment in main['segments']:
@@ -25,7 +27,10 @@ def build(main_package,source_commit,root=Path('.')):
         path=root/'firmware/operating'/folder/'SIM_D4.ino.hex'
         targets[target]={'board':'nano','firmware':'0.1.0-bench.2','baud':baud,'images':[entry(path)]}
     qc=json.loads((root/'firmware/qc-manifest.json').read_text())
-    m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':source_commit,'targets':targets,'tools':qc['tools'],'tool_files':qc.get('tool_files',[])}
+    m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':source_commit,
+       'main_firmware_reproducible':True,
+       'main_firmware_manifest_sha256':hashlib.sha256((source/'manifest.json').read_bytes()).hexdigest(),
+       'targets':targets,'tools':qc['tools'],'tool_files':qc.get('tool_files',[])}
     (root/'firmware/operating-manifest.json').write_text(json.dumps(m,indent=2),encoding='utf-8')
     from operating import load_target
     for target in targets:load_target(root,target)
