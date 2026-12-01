@@ -43,6 +43,7 @@ if (
     $firmwareManifest.firmwareVersion -ne $firmwareContract.firmwareVersion -or
     $firmwareManifest.protocolVersion -ne $firmwareContract.protocolVersion -or
     $firmwareManifest.bindingSchemaVersion -ne $firmwareContract.bindingSchemaVersion -or
+    # Reject independently rebuilt Main images unless their governed manifest proves reproducible-build mode.
     $firmwareManifest.reproducibleBuild -ne $true -or
     -not $firmwareManifest.segments -or
     $firmwareManifest.segments.Count -lt 1
