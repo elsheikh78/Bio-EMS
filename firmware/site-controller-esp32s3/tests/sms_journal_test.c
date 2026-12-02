@@ -95,6 +95,7 @@ int main(void) {
   assert(!cJSON_GetObjectItemCaseSensitive(parent_record, "message"));
   cJSON_Delete(parent_record);
 
+  bioems_sms_journal_status_t status;
   assert(bioems_sms_journal_queue_recovery(
       recovery_key, parent_key, recipient, phone, recovery_message));
   assert(bioems_sms_journal_queue(unknown_parent_key, recipient, phone, message));
@@ -126,7 +127,6 @@ int main(void) {
   pending_count = 0;
   assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
   assert(pending_count == 2); /* Parent acceptance releases the deferred recovery. */
-  bioems_sms_journal_status_t status;
   assert(bioems_sms_journal_get_status(recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_QUEUED);
 
@@ -144,18 +144,27 @@ int main(void) {
   assert(bioems_sms_journal_get_status(exhausted_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, exhausted_recovery_key);
-  assert(pending_count == 2); /* Only MODEM_ACCEPTED parents may replay. */
-  assert(strcmp(pending[0].idempotency_key, recovery_key) == 0);
-  assert(strcmp(pending[0].parent_alert_key, parent_key) == 0);
-  assert(strcmp(pending[0].recipient_uuid, recipient) == 0);
-  assert(strcmp(pending[0].phone, phone) == 0);
-  assert(strcmp(pending[0].message, recovery_message) == 0);
+  assert(pending_count == 3); /* Only MODEM_ACCEPTED parents may replay. */
+  bool found_original = false;
+  bool found_deferred = false;
+  for (size_t i = 0; i < pending_count; i++) {
+    if (strcmp(pending[i].idempotency_key, recovery_key) == 0) {
+      found_original = true;
+      assert(strcmp(pending[i].parent_alert_key, parent_key) == 0);
+      assert(strcmp(pending[i].recipient_uuid, recipient) == 0);
+      assert(strcmp(pending[i].phone, phone) == 0);
+      assert(strcmp(pending[i].message, recovery_message) == 0);
+    }
+    if (strcmp(pending[i].idempotency_key, pending_recovery_key) == 0)
+      found_deferred = true;
+  }
+  assert(found_original && found_deferred);
 
   assert(bioems_sms_journal_requeue(recovery_key));
   assert(bioems_sms_journal_finish(recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
   pending_count = 0;
-  assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
-  assert(pending_count == 1);
+  assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
+  assert(pending_count == 2);
 
   /* A recovery idempotency key cannot be rebound to another parent alert. */
   assert(!bioems_sms_journal_queue_recovery(
