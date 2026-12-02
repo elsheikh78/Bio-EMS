@@ -4,6 +4,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include <string.h>
 #include <stdatomic.h>
@@ -28,11 +29,27 @@ static atomic_bool primary_available;
 static atomic_bool replay_pending_requested;
 static atomic_bool cancel_pending_requested;
 static atomic_int last_primary_state = -1;
+static int64_t recovery_retry_not_before_us;
+static int64_t recovery_scan_not_before_us;
+static uint32_t recovery_retry_delay_ms = 5000;
 
 static void enqueue_pending_recoveries(void);
+static void schedule_recovery_retry(void) {
+  int64_t now = esp_timer_get_time();
+  recovery_retry_not_before_us = now + (int64_t)recovery_retry_delay_ms * 1000;
+  recovery_retry_delay_ms = recovery_retry_delay_ms >= 30000 ? 60000 : recovery_retry_delay_ms * 2;
+}
+static void reset_recovery_retry(void) {
+  recovery_retry_not_before_us = 0;
+  recovery_scan_not_before_us = 0;
+  recovery_retry_delay_ms = 5000;
+}
 
 static void enqueue_pending_recoveries(void) {
   if (!ready || !queue || atomic_load(&primary_available)) return;
+  int64_t now = esp_timer_get_time();
+  recovery_scan_not_before_us = now + 5000000;
+  if (now < recovery_retry_not_before_us) return;
   bioems_sms_journal_recovery_job_t pending[SMS_RECOVERY_BATCH];
   size_t count = 0;
   if (!bioems_sms_journal_load_pending_recoveries(pending, SMS_RECOVERY_BATCH, &count)) {
@@ -49,6 +66,7 @@ static void enqueue_pending_recoveries(void) {
     strlcpy(job.message, pending[i].message, sizeof(job.message));
     if (xQueueSend(queue, &job, 0) != pdTRUE) {
       bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+      schedule_recovery_retry();
       break;
     }
   }
@@ -68,6 +86,9 @@ static void sms_task(void *argument) {
   sms_job_t job;
   while (true) {
     process_pending_journal_actions();
+    int64_t now = esp_timer_get_time();
+    if (!atomic_load(&primary_available) && now >= recovery_scan_not_before_us)
+      enqueue_pending_recoveries();
     if (xQueueReceive(queue, &job, pdMS_TO_TICKS(500)) != pdTRUE) continue;
     if (job.parent_alert_key[0]) {
       bioems_sms_journal_status_t parent_status;
@@ -77,28 +98,24 @@ static void sms_task(void *argument) {
         ESP_LOGW(TAG, "Recovery SMS cancelled: parent alert was not MODEM_ACCEPTED");
         memset(&job, 0, sizeof(job));
         process_pending_journal_actions();
-        if (!atomic_load(&primary_available)) enqueue_pending_recoveries();
-        continue;
+          continue;
       }
     }
     if (atomic_load(&primary_available)) {
       bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
       memset(&job, 0, sizeof(job));
       process_pending_journal_actions();
-      if (!atomic_load(&primary_available)) enqueue_pending_recoveries();
       continue;
     }
     if (!bioems_sms_journal_start(job.key)) {
       memset(&job, 0, sizeof(job));
       process_pending_journal_actions();
-      if (!atomic_load(&primary_available)) enqueue_pending_recoveries();
       continue;
     }
     if (atomic_load(&primary_available)) {
       bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
       memset(&job, 0, sizeof(job));
       process_pending_journal_actions();
-      if (!atomic_load(&primary_available)) enqueue_pending_recoveries();
       continue;
     }
     bioems_gsm_sms_result_t result = bioems_gsm_sms_result(job.phone, job.message);
@@ -107,12 +124,15 @@ static void sms_task(void *argument) {
       result == BIOEMS_GSM_SUBMISSION_UNKNOWN ? BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN :
       BIOEMS_SMS_JOURNAL_NOT_SUBMITTED;
     bioems_sms_journal_finish(job.key, status);
-    if (status == BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED)
+    if (status == BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED) {
+      reset_recovery_retry();
       ESP_LOGI(TAG, "MODEM_ACCEPTED key=%.16s recipient=%.8s", job.key, job.recipient_uuid);
-    else if (status == BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN)
+    } else if (status == BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN) {
       ESP_LOGW(TAG, "SUBMISSION_UNKNOWN key=%.16s; automatic retry suppressed", job.key);
-    else
-      ESP_LOGW(TAG, "NOT_SUBMITTED key=%.16s; bounded retry may occur", job.key);
+    } else {
+      if (job.parent_alert_key[0]) schedule_recovery_retry();
+      ESP_LOGW(TAG, "NOT_SUBMITTED key=%.16s; bounded retry uses exponential backoff", job.key);
+    }
     memset(&job, 0, sizeof(job));
     process_pending_journal_actions();
     if (!atomic_load(&primary_available)) enqueue_pending_recoveries();
@@ -133,6 +153,7 @@ bool bioems_sms_worker_init(void) {
   atomic_store(&replay_pending_requested, false);
   atomic_store(&cancel_pending_requested, false);
   atomic_store(&last_primary_state, -1);
+  reset_recovery_retry();
   ready = true;
   return true;
 }
@@ -142,10 +163,12 @@ void bioems_sms_worker_set_primary_available(bool available) {
   atomic_store(&primary_available, available);
   int next_state = available ? 1 : 0;
   if (atomic_exchange(&last_primary_state, next_state) == next_state) return;
-  if (available)
+  if (available) {
+    reset_recovery_retry();
     atomic_store(&cancel_pending_requested, true);
-  else
+  } else {
     atomic_store(&replay_pending_requested, true);
+  }
 }
 
 static bool enqueue_job(const char *key, const char *parent_alert_key,
