@@ -35,6 +35,8 @@ int main(void) {
   const char *unknown_recovery_key = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
   const char *mismatch_recovery_key = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
   const char *exhausted_recovery_key = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+  const char *pending_parent_key = "1111111111111111111111111111111111111111111111111111111111111111";
+  const char *pending_recovery_key = "2222222222222222222222222222222222222222222222222222222222222222";
   const char *recipient = "11111111-1111-4111-8111-111111111111";
   const char *other_recipient = "22222222-2222-4222-8222-222222222222";
   const char *phone = "+201001234567";
@@ -64,6 +66,14 @@ int main(void) {
   snprintf(path, sizeof(path), "%s/%s.json", directory, exhausted_recovery_key);
   unlink(path);
   snprintf(path, sizeof(path), "%s/%s.tmp", directory, exhausted_recovery_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.json", directory, pending_parent_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.tmp", directory, pending_parent_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.json", directory, pending_recovery_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.tmp", directory, pending_recovery_key);
   unlink(path);
   rmdir(directory);
 
@@ -100,15 +110,31 @@ int main(void) {
     assert(bioems_sms_journal_start(exhausted_recovery_key));
     assert(bioems_sms_journal_finish(exhausted_recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
   }
+  assert(bioems_sms_journal_queue(pending_parent_key, recipient, phone, message));
+  assert(bioems_sms_journal_queue_recovery(
+      pending_recovery_key, pending_parent_key, recipient, phone, recovery_message));
+  assert(bioems_sms_journal_start(pending_recovery_key));
+  assert(bioems_sms_journal_finish(pending_recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
+  bioems_sms_journal_recovery_job_t pending[3] = {0};
+  size_t pending_count = 0;
+  assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
+  assert(pending_count == 1); /* Recovery waits while its parent is still QUEUED. */
+  assert(bioems_sms_journal_get_status(pending_recovery_key, &status));
+  assert(status == BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+  assert(bioems_sms_journal_start(pending_parent_key));
+  assert(bioems_sms_journal_finish(pending_parent_key, BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED));
+  pending_count = 0;
+  assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
+  assert(pending_count == 2); /* Parent acceptance releases the deferred recovery. */
   bioems_sms_journal_status_t status;
   assert(bioems_sms_journal_get_status(recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_QUEUED);
 
   /* Simulate Main reboot: each pending recovery is revalidated against its parent. */
   assert(bioems_sms_journal_open());
-  bioems_sms_journal_recovery_job_t pending[2] = {0};
-  size_t pending_count = 0;
-  assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
+  memset(pending, 0, sizeof(pending));
+  pending_count = 0;
+  assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
   assert(bioems_sms_journal_get_status(unknown_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, unknown_recovery_key);
@@ -118,7 +144,7 @@ int main(void) {
   assert(bioems_sms_journal_get_status(exhausted_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, exhausted_recovery_key);
-  assert(pending_count == 1); /* Only the matching MODEM_ACCEPTED parent may replay. */
+  assert(pending_count == 2); /* Only MODEM_ACCEPTED parents may replay. */
   assert(strcmp(pending[0].idempotency_key, recovery_key) == 0);
   assert(strcmp(pending[0].parent_alert_key, parent_key) == 0);
   assert(strcmp(pending[0].recipient_uuid, recipient) == 0);
