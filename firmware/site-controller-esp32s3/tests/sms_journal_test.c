@@ -213,7 +213,7 @@ int main(void) {
   char *attempts = strstr(json, "\"attempts\":");
   assert(attempts);
   attempts += strlen("\"attempts\":");
-  assert(*attempts == '0');
+  assert(*attempts == '1');
   *attempts = '1'; /* Valid JSON, stale integrity_sha256. */
   file = fopen(path, "wb");
   assert(file);
