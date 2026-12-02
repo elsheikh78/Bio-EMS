@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  migration040,
+  migration040
 } from "../../../database/sqlite/migrations/040_offline_alarm_config_revisions";
 import { OfflineAlarmConfigDeliveryService } from "./offline-alarm-config-delivery.service";
 import { createConfigDeliveryEnvelope } from "../controller-sync/offline-critical-config.contract";
