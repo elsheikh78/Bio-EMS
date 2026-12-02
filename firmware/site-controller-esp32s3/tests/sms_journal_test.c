@@ -215,7 +215,7 @@ int main(void) {
   assert(attempts);
   attempts += strlen("\"attempts\":");
   assert(*attempts == '1');
-  *attempts = '1'; /* Valid JSON, stale integrity_sha256. */
+  *attempts = '2'; /* Valid JSON, stale integrity_sha256. */
   file = fopen(path, "wb");
   assert(file);
   assert(fwrite(json, 1, length, file) == length);
