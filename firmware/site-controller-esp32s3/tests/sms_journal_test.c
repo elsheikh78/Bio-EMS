@@ -110,6 +110,7 @@ int main(void) {
   assert(bioems_sms_journal_queue_recovery(
       exhausted_recovery_key, parent_key, recipient, phone, recovery_message));
   for (int attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) assert(bioems_sms_journal_requeue(exhausted_recovery_key));
     assert(bioems_sms_journal_start(exhausted_recovery_key));
     assert(bioems_sms_journal_finish(exhausted_recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
   }
