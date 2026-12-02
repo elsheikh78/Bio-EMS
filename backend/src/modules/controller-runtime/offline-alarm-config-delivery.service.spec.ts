@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  migration040
+  migration040,
 } from "../../../database/sqlite/migrations/040_offline_alarm_config_revisions";
 import { OfflineAlarmConfigDeliveryService } from "./offline-alarm-config-delivery.service";
 import { createConfigDeliveryEnvelope } from "../controller-sync/offline-critical-config.contract";
@@ -254,9 +254,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     expect(json).not.toContain("\uFFFD");
     expect(JSON.parse(json).device_id).toBe(deviceId);
     const bytes = Buffer.from(json, "utf8");
-    const continuation = bytes.findIndex(
-      (value, index) => index > 0 && (value & 0xc0) === 0x80
-    );
+    const continuation = bytes.findIndex((value, index) => index > 0 && (value & 0xc0) === 0x80);
     expect(continuation).toBeGreaterThan(0);
     expect(() =>
       service.getChunk("11111111-1111-4111-8111-111111111111", continuation)
