@@ -106,6 +106,9 @@ int main(void) {
 
   /* Simulate Main reboot: each pending recovery is revalidated against its parent. */
   assert(bioems_sms_journal_open());
+  bioems_sms_journal_recovery_job_t pending[2] = {0};
+  size_t pending_count = 0;
+  assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
   assert(bioems_sms_journal_get_status(unknown_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, unknown_recovery_key);
@@ -115,9 +118,6 @@ int main(void) {
   assert(bioems_sms_journal_get_status(exhausted_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, exhausted_recovery_key);
-  bioems_sms_journal_recovery_job_t pending[2] = {0};
-  size_t pending_count = 0;
-  assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
   assert(pending_count == 1); /* Only the matching MODEM_ACCEPTED parent may replay. */
   assert(strcmp(pending[0].idempotency_key, recovery_key) == 0);
   assert(strcmp(pending[0].parent_alert_key, parent_key) == 0);
