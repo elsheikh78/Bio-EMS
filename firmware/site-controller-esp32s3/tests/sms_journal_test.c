@@ -130,7 +130,7 @@ int main(void) {
   assert(bioems_sms_journal_load_pending_recoveries(pending, 3, &pending_count));
   assert(pending_count == 2); /* Parent acceptance releases the deferred recovery. */
   assert(bioems_sms_journal_get_status(recovery_key, &status));
-  assert(status == BIOEMS_SMS_JOURNAL_QUEUED);
+  assert(status == BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
 
   /* Simulate Main reboot: each pending recovery is revalidated against its parent. */
   assert(bioems_sms_journal_open());
