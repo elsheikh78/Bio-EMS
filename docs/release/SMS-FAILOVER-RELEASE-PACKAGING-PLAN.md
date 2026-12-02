@@ -73,7 +73,9 @@ Execute HQT-5 on the actual Main + SIM800L + SIM-D4 configuration. At minimum ve
 - Correct Warning/Critical evaluation and configured delays
 - No SMS while an authenticated Platform application acknowledgement is available
 - Failover only after all enabled Platform paths fail for the configured outage delay
-- Recovery ordering when the parent alert is QUEUED/SUBMITTING, including journal replay after reboot and cancellation after Platform recovery
+- Recovery ordering when the parent alert is QUEUED/SUBMITTING: defer the recovery until the same recipient's parent is MODEM_ACCEPTED; verify reboot reconciliation, terminal cancellation and payload scrubbing for missing/mismatched/NOT_SUBMITTED/SUBMISSION_UNKNOWN parents
+- Bounded exponential recovery retry backoff, including queue-pressure behavior; no immediate retry loop
+- Journal serialization under concurrent Platform/Main and SMS-worker access, plus fail-closed allocation/update handling
 - No recovery SMS for a parent that ends NOT_SUBMITTED or SUBMISSION_UNKNOWN
 - No blind retry after ambiguous CMGS outcome
 - Reboot deduplication, durable pending-recovery replay/cancellation, legacy journal rejection, and SD journal integrity/capacity fail-closed behavior
