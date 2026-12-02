@@ -29,27 +29,28 @@ static atomic_bool primary_available;
 static atomic_bool replay_pending_requested;
 static atomic_bool cancel_pending_requested;
 static atomic_int last_primary_state = -1;
-static int64_t recovery_retry_not_before_us;
-static int64_t recovery_scan_not_before_us;
-static uint32_t recovery_retry_delay_ms = 5000;
+static atomic_int_fast64_t recovery_retry_not_before_us;
+static atomic_int_fast64_t recovery_scan_not_before_us;
+static atomic_uint_fast32_t recovery_retry_delay_ms = 5000;
 
 static void enqueue_pending_recoveries(void);
 static void schedule_recovery_retry(void) {
   int64_t now = esp_timer_get_time();
-  recovery_retry_not_before_us = now + (int64_t)recovery_retry_delay_ms * 1000;
-  recovery_retry_delay_ms = recovery_retry_delay_ms >= 30000 ? 60000 : recovery_retry_delay_ms * 2;
+  uint_fast32_t delay_ms = atomic_load(&recovery_retry_delay_ms);
+  atomic_store(&recovery_retry_not_before_us, now + (int64_t)delay_ms * 1000);
+  atomic_store(&recovery_retry_delay_ms, delay_ms >= 30000 ? 60000 : delay_ms * 2);
 }
 static void reset_recovery_retry(void) {
-  recovery_retry_not_before_us = 0;
-  recovery_scan_not_before_us = 0;
-  recovery_retry_delay_ms = 5000;
+  atomic_store(&recovery_retry_not_before_us, 0);
+  atomic_store(&recovery_scan_not_before_us, 0);
+  atomic_store(&recovery_retry_delay_ms, 5000);
 }
 
 static void enqueue_pending_recoveries(void) {
   if (!ready || !queue || atomic_load(&primary_available)) return;
   int64_t now = esp_timer_get_time();
-  recovery_scan_not_before_us = now + 5000000;
-  if (now < recovery_retry_not_before_us) return;
+  atomic_store(&recovery_scan_not_before_us, now + 5000000);
+  if (now < atomic_load(&recovery_retry_not_before_us)) return;
   bioems_sms_journal_recovery_job_t pending[SMS_RECOVERY_BATCH];
   size_t count = 0;
   if (!bioems_sms_journal_load_pending_recoveries(pending, SMS_RECOVERY_BATCH, &count)) {
@@ -87,7 +88,7 @@ static void sms_task(void *argument) {
   while (true) {
     process_pending_journal_actions();
     int64_t now = esp_timer_get_time();
-    if (!atomic_load(&primary_available) && now >= recovery_scan_not_before_us)
+    if (!atomic_load(&primary_available) && now >= atomic_load(&recovery_scan_not_before_us))
       enqueue_pending_recoveries();
     if (xQueueReceive(queue, &job, pdMS_TO_TICKS(500)) != pdTRUE) continue;
     if (job.parent_alert_key[0]) {
@@ -102,7 +103,7 @@ static void sms_task(void *argument) {
       if (parent_status == BIOEMS_SMS_JOURNAL_QUEUED ||
           parent_status == BIOEMS_SMS_JOURNAL_SUBMITTING) {
         bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
-        recovery_scan_not_before_us = esp_timer_get_time() + 1000000;
+        atomic_store(&recovery_scan_not_before_us, esp_timer_get_time() + 1000000);
         memset(&job, 0, sizeof(job));
         process_pending_journal_actions();
         continue;
