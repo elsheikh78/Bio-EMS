@@ -98,6 +98,8 @@ int main(void) {
   bioems_sms_journal_status_t status;
   assert(bioems_sms_journal_queue_recovery(
       recovery_key, parent_key, recipient, phone, recovery_message));
+  assert(bioems_sms_journal_start(recovery_key));
+  assert(bioems_sms_journal_finish(recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
   assert(bioems_sms_journal_queue(unknown_parent_key, recipient, phone, message));
   assert(bioems_sms_journal_start(unknown_parent_key));
   assert(bioems_sms_journal_finish(unknown_parent_key, BIOEMS_SMS_JOURNAL_SUBMISSION_UNKNOWN));
@@ -144,7 +146,7 @@ int main(void) {
   assert(bioems_sms_journal_get_status(exhausted_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
   assert_payload_scrubbed(directory, exhausted_recovery_key);
-  assert(pending_count == 3); /* Only MODEM_ACCEPTED parents may replay. */
+  assert(pending_count == 2); /* Only MODEM_ACCEPTED parents may replay. */
   bool found_original = false;
   bool found_deferred = false;
   for (size_t i = 0; i < pending_count; i++) {
