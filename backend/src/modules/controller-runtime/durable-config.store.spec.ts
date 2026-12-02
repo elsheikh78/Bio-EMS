@@ -47,6 +47,7 @@ function bundle(configVersion: number) {
     contract_version: 1 as const,
     config_version: configVersion,
     site_uuid: SITE_UUID,
+    device_id: CONTROLLER_ID,
     issued_at: "2026-08-31T15:59:00Z",
     sensors: [
       {

@@ -210,6 +210,42 @@ export class NotificationDeliveryRepository {
     })) as NotificationDeliveryView[];
   }
 
+  listNotifiedRecipientsForDevice(sourceId: string): Array<{
+    site_id: number;
+    recipient_id: number;
+    channel: "EMAIL" | "SMS" | "WHATSAPP" | "TELEGRAM";
+    severity: "WARNING" | "CRITICAL";
+  }> {
+    return this.database
+      .prepare(
+        `SELECT site_id,recipient_id,channel,'WARNING' AS severity
+       FROM notification_deliveries
+       WHERE status IN ('SENT','DELIVERED') AND notification_event_id IN (
+         SELECT id FROM notification_events
+         WHERE source_type='DEVICE' AND source_id=? AND event_type IN ('DEVICE_STALE','DEVICE_OFFLINE')
+       )
+       GROUP BY site_id,recipient_id,channel`
+      )
+      .all(sourceId) as Array<{
+      site_id: number;
+      recipient_id: number;
+      channel: "EMAIL" | "SMS" | "WHATSAPP" | "TELEGRAM";
+      severity: "WARNING" | "CRITICAL";
+    }>;
+  }
+
+  cancelOpenForDeviceCommunication(sourceId: string, now: string): number {
+    return this.database
+      .prepare(
+        `UPDATE notification_deliveries SET status='CANCELLED',updated_at=?
+       WHERE status IN ('PENDING','RETRY_WAIT','PROCESSING') AND notification_event_id IN (
+         SELECT id FROM notification_events
+         WHERE source_type='DEVICE' AND source_id=? AND event_type IN ('DEVICE_STALE','DEVICE_OFFLINE')
+       )`
+      )
+      .run(now, sourceId).changes;
+  }
+
   cancelOpenForSource(sourceType: "ALARM" | "DEVICE", sourceId: string, now: string): number {
     return this.database
       .prepare(

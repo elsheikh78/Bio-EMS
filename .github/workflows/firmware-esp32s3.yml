@@ -39,6 +39,31 @@ jobs:
           cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -I firmware/site-controller-esp32s3/main firmware/site-controller-esp32s3/main/rtc_codec.c firmware/site-controller-esp32s3/main/gsm_protocol.c firmware/site-controller-esp32s3/tests/peripheral_protocol_test.c -o /tmp/peripheral-test
           /tmp/peripheral-test
 
+      - name: Verify offline alarm restore and SMS journal integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libcjson-dev libmbedtls-dev
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror \
+            -I/usr/include/cjson -Ifirmware/site-controller-esp32s3/main \
+            -Ifirmware/site-controller-esp32s3/tests/host-stubs \
+            -include firmware/site-controller-esp32s3/tests/host-stubs/strlcpy.h \
+            -DBIOEMS_ALARM_STATE_DIR='"/tmp/bioems-alarm-engine-test"' \
+            firmware/site-controller-esp32s3/main/offline_alarm_engine.c \
+            firmware/site-controller-esp32s3/tests/offline_alarm_engine_test.c \
+            -lcjson -lm -o /tmp/offline-alarm-engine-test
+          /tmp/offline-alarm-engine-test
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror \
+            -I/usr/include/cjson -Ifirmware/site-controller-esp32s3/main \
+            -Ifirmware/site-controller-esp32s3/tests/host-stubs \
+            -DSMS_JOURNAL_DIR='"/tmp/bioems-sms-journal-test"' \
+            firmware/site-controller-esp32s3/main/sms_journal.c \
+            firmware/site-controller-esp32s3/main/gsm_protocol.c \
+            firmware/site-controller-esp32s3/tests/sms_journal_test.c \
+            -lcjson -lmbedcrypto -o /tmp/sms-journal-test
+          /tmp/sms-journal-test
+
       - name: Verify HTTPS origin and production security policy
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I firmware/site-controller-esp32s3/main firmware/site-controller-esp32s3/main/tls_policy.c firmware/site-controller-esp32s3/tests/tls_policy_test.c -o /tmp/tls-policy-test

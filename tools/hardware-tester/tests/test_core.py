@@ -15,6 +15,16 @@ class QC(unittest.TestCase):
   self.cap.feed(self.frame());self.t=2;self.cap.feed(self.frame(2));self.t=4;self.manual();self.cap.stop()
  def result(self):return analyze(self.s.load(self.r))['overall']
  def test_pass(self):self.complete();self.assertTrue(self.result().startswith('PASS'))
+ def test_sms_failover_qualification_is_separate_and_manual(self):
+  from qualification import CHECKS as QUALIFICATION_CHECKS, REVISION, FAULT_CODES
+  self.assertIn('sms_failover', QUALIFICATION_CHECKS)
+  self.assertIn('sms_reboot_dedup', QUALIFICATION_CHECKS)
+  self.assertIn('platform_main_offline', QUALIFICATION_CHECKS)
+  self.assertIn('SMS_SUBMISSION_UNKNOWN', FAULT_CODES)
+  self.assertIn('SMS_DUPLICATE', FAULT_CODES)
+  self.assertIn('HQT-5', REVISION)
+  run = self.s.load(self.r)
+  self.assertNotIn('sms_failover', run['config']['checks'])
  def test_insufficient_samples(self):self.cap.feed(self.frame());self.manual();self.cap.stop();self.assertEqual(self.result(),'INCOMPLETE')
  def test_missing_manual(self):self.cap.feed(self.frame());self.t=4;self.cap.feed(self.frame(2));self.cap.stop();self.assertEqual(self.result(),'INCOMPLETE')
  def test_missing_sensor(self):self.cap.feed(self.frame(status='missing'));self.t=4;self.cap.feed(self.frame(2));self.manual();self.cap.stop();self.assertEqual(self.result(),'FAIL')

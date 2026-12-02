@@ -135,8 +135,8 @@ export function CommunicationChannelsPanel({
         </Typography>
         <Typography color="text.secondary">
           {ar
-            ? "هذه البيانات تخص حسابات الإرسال الخاصة بمنصة BIO-EMS وليست بيانات مستلمي الإنذارات. الأسرار لا تُعرض بعد حفظها؛ ترك حقل السر فارغًا يحتفظ بالقيمة الحالية."
-            : "These are BIO-EMS platform sender-account settings, not alarm-recipient details. Secrets are never displayed after saving; leave a secret blank to keep its current value."}
+            ? "هذه البيانات تخص حسابات الإرسال الخاصة بمنصة BIO-EMS وليست بيانات مستلمي الإنذارات. قناة SMS هنا ترسل من المنصة نفسها، مثل إشعار توقف Main بالكامل؛ ولا تضبط مودم SIM800L الموجود داخل Main. إعدادات المستلمين المحليين وسياسة الإنذار تُدار بصورة منفصلة وتُطبق على الجهاز. الأسرار لا تُعرض بعد حفظها؛ ترك حقل السر فارغًا يحتفظ بالقيمة الحالية."
+            : "These are BIO-EMS platform sender-account settings, not alarm-recipient details. The SMS provider here sends from the Platform itself (for example, when Main is fully offline); it does not configure the SIM800L modem inside Main. Local Main recipients and alarm policy are configured separately and must be applied to the controller. Secrets are never displayed after saving; leave a secret blank to keep its current value."}
         </Typography>
         {query.isError ? (
           <Alert severity="error">

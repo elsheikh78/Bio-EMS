@@ -56,8 +56,14 @@ export class OfflineAlarmEvaluator {
 
   private evaluateSample(sensor: SensorConfig, sample: Sample): OfflineAlarmEvaluation {
     if (sample.status !== "OK" || sample.value_celsius === null) {
-      this.states.delete(sample.sensor_uuid);
-      return this.result(sample, "SENSOR_FAULT", "FAULT", null, null);
+      const existing = this.states.get(sample.sensor_uuid);
+      return this.result(
+        sample,
+        "SENSOR_FAULT",
+        "FAULT",
+        existing?.firstObservedAt ?? null,
+        existing?.activatedAt ?? null
+      );
     }
 
     const condition = classify(sample.value_celsius, sensor);

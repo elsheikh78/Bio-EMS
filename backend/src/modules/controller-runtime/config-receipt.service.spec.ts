@@ -12,6 +12,7 @@ function bundle(configVersion: number, siteUuid = SITE_UUID) {
     contract_version: 1 as const,
     config_version: configVersion,
     site_uuid: siteUuid,
+    device_id: "BIO-CTRL-001",
     issued_at: "2026-08-31T15:29:00Z",
     sensors: [
       {
@@ -25,7 +26,13 @@ function bundle(configVersion: number, siteUuid = SITE_UUID) {
       },
     ],
     sms_failover: { enabled: true, primary_unavailable_after_seconds: 300 },
-    sms_targets: [{ recipient_uuid: RECIPIENT_UUID, sms_address: "+201001234567" }],
+    sms_targets: [
+      {
+        recipient_uuid: RECIPIENT_UUID,
+        sms_address: "+201001234567",
+        eligible_severities: ["WARNING", "CRITICAL"],
+      },
+    ],
     critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: RECIPIENT_UUID }],
   };
 }

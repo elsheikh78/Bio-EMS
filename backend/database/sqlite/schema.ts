@@ -6,6 +6,8 @@ export function createTables(database: Database.Database = sqlite): void {
         CREATE TABLE IF NOT EXISTS sites (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
 
+            uuid TEXT UNIQUE,
+
             code TEXT NOT NULL UNIQUE,
 
             name TEXT NOT NULL,

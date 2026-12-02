@@ -37,12 +37,15 @@ if (-not (Test-Path -LiteralPath $firmwareManifestPath -PathType Leaf)) {
 }
 $firmwareContract = & (Join-Path $scriptRoot "Read-ControllerFirmwareContract.ps1") -RepositoryRoot $repository
 $firmwareManifest = Get-Content -LiteralPath $firmwareManifestPath -Raw | ConvertFrom-Json
+# Reject independently rebuilt Main images unless their governed manifest proves reproducible-build mode.
 if (
     $firmwareManifest.schemaVersion -ne 1 -or
     $firmwareManifest.target -ne "esp32s3" -or
+    $firmwareManifest.sourceCommit -ne $SourceCommit -or
     $firmwareManifest.firmwareVersion -ne $firmwareContract.firmwareVersion -or
     $firmwareManifest.protocolVersion -ne $firmwareContract.protocolVersion -or
     $firmwareManifest.bindingSchemaVersion -ne $firmwareContract.bindingSchemaVersion -or
+    $firmwareManifest.reproducibleBuild -ne $true -or
     -not $firmwareManifest.segments -or
     $firmwareManifest.segments.Count -lt 1
 ) {

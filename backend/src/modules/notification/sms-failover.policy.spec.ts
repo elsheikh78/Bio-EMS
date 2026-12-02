@@ -17,15 +17,15 @@ function event(
 }
 
 describe("SMS failover policy", () => {
-  it.each([event("ALARM_TRIGGERED", { severity: "CRITICAL" }), event("DEVICE_OFFLINE")])(
-    "never selects SMS while primary communication is available",
-    (candidate) => {
-      expect(evaluateSmsFailover(candidate, "AVAILABLE")).toEqual({
-        eligible: false,
-        reason: "PRIMARY_AVAILABLE",
-      });
-    }
-  );
+  it.each([
+    event("ALARM_TRIGGERED", { severity: "CRITICAL" }),
+    event("ALARM_TRIGGERED", { severity: "WARNING" }),
+  ])("never selects SMS while primary communication is available", (candidate) => {
+    expect(evaluateSmsFailover(candidate, "AVAILABLE")).toEqual({
+      eligible: false,
+      reason: "PRIMARY_AVAILABLE",
+    });
+  });
 
   it("selects SMS for a critical Alarm created during a primary outage", () => {
     expect(
@@ -33,15 +33,20 @@ describe("SMS failover policy", () => {
     ).toEqual({ eligible: true, reason: "CRITICAL_ALARM_DURING_OUTAGE" });
   });
 
-  it("selects SMS for a Device offline transition during a primary outage", () => {
+  it("selects SMS for a warning Alarm created during a primary outage", () => {
+    expect(
+      evaluateSmsFailover(event("ALARM_TRIGGERED", { severity: "WARNING" }), "UNAVAILABLE")
+    ).toEqual({ eligible: true, reason: "WARNING_ALARM_DURING_OUTAGE" });
+  });
+
+  it("leaves Main DEVICE_OFFLINE notifications to the Platform notification path", () => {
     expect(evaluateSmsFailover(event("DEVICE_OFFLINE"), "UNAVAILABLE")).toEqual({
-      eligible: true,
-      reason: "DEVICE_OFFLINE_DURING_OUTAGE",
+      eligible: false,
+      reason: "EVENT_NOT_ELIGIBLE",
     });
   });
 
   it.each([
-    event("ALARM_TRIGGERED", { severity: "WARNING" }),
     event("ALARM_RECOVERED"),
     event("ALARM_ACKNOWLEDGED"),
     event("DEVICE_STALE"),

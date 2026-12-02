@@ -12,6 +12,7 @@ const bundle = {
   contract_version: 1 as const,
   config_version: 4,
   site_uuid: siteUuid,
+  device_id: "ZC-FW-001",
   issued_at: "2026-08-24T08:00:00Z",
   sensors: [
     {
@@ -25,7 +26,13 @@ const bundle = {
     },
   ],
   sms_failover: { enabled: true, primary_unavailable_after_seconds: 300 },
-  sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567" }],
+  sms_targets: [
+    {
+      recipient_uuid: recipientUuid,
+      sms_address: "+201001234567",
+      eligible_severities: ["WARNING", "CRITICAL"],
+    },
+  ],
   critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: recipientUuid }],
 };
 
@@ -55,6 +62,42 @@ describe("offline-critical controller configuration contract", () => {
         sensors: [{ ...bundle.sensors[0], alarm_low: 9, alarm_high: 8 }],
       })
     ).toThrow();
+    expect(() =>
+      createConfigDeliveryEnvelope({
+        ...bundle,
+        sms_targets: [
+          {
+            recipient_uuid: recipientUuid,
+            sms_address: "+201001234567",
+            eligible_severities: ["WARNING"],
+          },
+        ],
+      })
+    ).toThrow();
+  });
+  it("allows Warning-only sensors and recipients without a Critical escalation schedule", () => {
+    const warningOnly = {
+      ...bundle,
+      sensors: [
+        {
+          ...bundle.sensors[0],
+          warning_low: 3,
+          warning_high: 7,
+          alarm_low: null,
+          alarm_high: null,
+          critical_delay_seconds: 0,
+        },
+      ],
+      sms_targets: [
+        {
+          recipient_uuid: recipientUuid,
+          sms_address: "+201001234567",
+          eligible_severities: ["WARNING"],
+        },
+      ],
+      critical_escalation_steps: [],
+    };
+    expect(createConfigDeliveryEnvelope(warningOnly).bundle.sms_failover.enabled).toBe(true);
   });
   it("distinguishes current, stale, rejected, mismatched, and ahead acknowledgements", () => {
     const envelope = createConfigDeliveryEnvelope(bundle);

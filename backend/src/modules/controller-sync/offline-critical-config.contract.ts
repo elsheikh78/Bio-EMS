@@ -16,9 +16,16 @@ const sensorSchema = z
     critical_delay_seconds: z.number().int().min(0).max(86_400),
   })
   .strict()
-  .refine((sensor) => sensor.alarm_low !== null || sensor.alarm_high !== null, {
-    message: "At least one critical threshold is required",
-  })
+  .refine(
+    (sensor) =>
+      sensor.alarm_low !== null ||
+      sensor.alarm_high !== null ||
+      sensor.warning_low != null ||
+      sensor.warning_high != null,
+    {
+      message: "At least one Warning or Critical threshold is required",
+    }
+  )
   .refine(
     (sensor) =>
       sensor.alarm_low === null ||
@@ -41,8 +48,39 @@ const sensorSchema = z
       sensor.alarm_high === null ||
       sensor.warning_high < sensor.alarm_high,
     { message: "Warning high must be less than critical high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.warning_low == null ||
+      sensor.warning_high == null ||
+      sensor.warning_low < sensor.warning_high,
+    { message: "Warning low must be less than warning high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.alarm_low === null ||
+      sensor.warning_high == null ||
+      sensor.alarm_low < sensor.warning_high,
+    { message: "Critical low must be less than warning high" }
+  )
+  .refine(
+    (sensor) =>
+      sensor.warning_low == null ||
+      sensor.alarm_high === null ||
+      sensor.warning_low < sensor.alarm_high,
+    { message: "Warning low must be less than critical high" }
   );
-const targetSchema = z.object({ recipient_uuid: z.string().uuid(), sms_address: e164 }).strict();
+const targetSchema = z
+  .object({
+    recipient_uuid: z.string().uuid(),
+    sms_address: e164,
+    eligible_severities: z
+      .array(z.enum(["WARNING", "CRITICAL"]))
+      .min(1)
+      .max(2)
+      .refine((values) => new Set(values).size === values.length),
+  })
+  .strict();
 const stepSchema = z
   .object({
     position: z.number().int().positive(),
@@ -56,15 +94,16 @@ export const offlineCriticalConfigBundleSchema = z
     contract_version: z.literal(1),
     config_version: z.number().int().positive(),
     site_uuid: z.string().uuid(),
+    device_id: z.string().trim().min(1).max(100),
     issued_at: z.iso.datetime({ offset: true }),
-    sensors: z.array(sensorSchema).min(1).max(1024),
+    sensors: z.array(sensorSchema).max(16),
     sms_failover: z
       .object({
         enabled: z.boolean(),
         primary_unavailable_after_seconds: z.number().int().positive().max(86_400),
       })
       .strict(),
-    sms_targets: z.array(targetSchema).max(100),
+    sms_targets: z.array(targetSchema).max(20),
     critical_escalation_steps: z.array(stepSchema).max(20),
   })
   .strict()
@@ -83,27 +122,49 @@ export const offlineCriticalConfigBundleSchema = z
         message: "Step positions must be contiguous",
       });
     if (
+      steps.some((step, index) => index > 0 && step.delay_seconds < steps[index - 1]!.delay_seconds)
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["critical_escalation_steps"],
+        message: "Step delays must be non-decreasing",
+      });
+    const knownTargets = new Map(
+      bundle.sms_targets.map((target) => [target.recipient_uuid, target])
+    );
+    if (
       steps.some(
-        (step, index) => index > 0 && step.delay_seconds <= steps[index - 1]!.delay_seconds
+        (step) =>
+          !knownTargets.has(step.recipient_uuid) ||
+          !knownTargets.get(step.recipient_uuid)!.eligible_severities.includes("CRITICAL")
       )
     )
       context.addIssue({
         code: "custom",
         path: ["critical_escalation_steps"],
-        message: "Step delays must increase strictly",
-      });
-    const knownTargets = new Set(targetIds);
-    if (steps.some((step) => !knownTargets.has(step.recipient_uuid)))
-      context.addIssue({
-        code: "custom",
-        path: ["critical_escalation_steps"],
         message: "Unknown step target",
       });
-    if (bundle.sms_failover.enabled && (bundle.sms_targets.length === 0 || steps.length === 0))
+    const warningThresholds = bundle.sensors.some(
+      (sensor) => sensor.warning_low != null || sensor.warning_high != null
+    );
+    const criticalThresholds = bundle.sensors.some(
+      (sensor) => sensor.alarm_low !== null || sensor.alarm_high !== null
+    );
+    const warningRoute = bundle.sms_targets.some((target) =>
+      target.eligible_severities.includes("WARNING")
+    );
+    const criticalRoute = steps.length > 0;
+    const completeRouting =
+      (!warningThresholds || warningRoute) && (!criticalThresholds || criticalRoute);
+    if (
+      bundle.sms_failover.enabled &&
+      (!(warningThresholds || criticalThresholds) || !completeRouting)
+    )
       context.addIssue({
         code: "custom",
         path: ["sms_failover"],
-        message: "Enabled failover requires targets and steps",
+        message:
+          "Enabled failover requires a configured Warning route or Critical escalation route",
       });
   });
 

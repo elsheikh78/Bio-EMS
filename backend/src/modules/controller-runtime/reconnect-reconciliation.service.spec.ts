@@ -21,6 +21,7 @@ const envelope = createConfigDeliveryEnvelope({
   contract_version: 1,
   config_version: 4,
   site_uuid: siteUuid,
+  device_id: "ZC-FW-001",
   issued_at: "2026-08-31T16:00:00Z",
   sensors: [
     {
@@ -34,7 +35,13 @@ const envelope = createConfigDeliveryEnvelope({
     },
   ],
   sms_failover: { enabled: true, primary_unavailable_after_seconds: 300 },
-  sms_targets: [{ recipient_uuid: recipientUuid, sms_address: "+201001234567" }],
+  sms_targets: [
+    {
+      recipient_uuid: recipientUuid,
+      sms_address: "+201001234567",
+      eligible_severities: ["WARNING", "CRITICAL"],
+    },
+  ],
   critical_escalation_steps: [{ position: 1, delay_seconds: 0, recipient_uuid: recipientUuid }],
 });
 

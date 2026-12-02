@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from flashing import checked_file, run_command
 
-TARGETS = {'Main ESP32-S3 pilot.11':'esp32s3', 'Nano bench.2 classic bootloader 57600':'nano-old',
+TARGETS = {'Main ESP32-S3 pilot.12':'esp32s3', 'Nano bench.2 classic bootloader 57600':'nano-old',
            'Nano bench.2 new bootloader 115200':'nano-new'}
 
 def load_target(root, target):
@@ -22,14 +22,14 @@ def load_target(root, target):
         raise ValueError('Original Main firmware manifest is missing')
     main_manifest_path=checked_file(root,manifest_entry)
     main_manifest=json.loads(main_manifest_path.read_text(encoding='utf-8'))
-    if (main_manifest.get('target')!='esp32s3' or main_manifest.get('firmwareVersion')!='0.1.0-pilot.11'
+    if (main_manifest.get('target')!='esp32s3' or main_manifest.get('firmwareVersion')!='0.1.0-pilot.12'
         or main_manifest.get('sourceCommit')!=m.get('source_commit')
         or main_manifest.get('reproducibleBuild') is not True):
         raise ValueError('Original Main firmware manifest does not match reproducible pilot provenance')
     if target not in TARGETS.values() or not re.fullmatch('[0-9a-f]{40}',m.get('source_commit','')):
         raise ValueError('Invalid target or source commit')
     t=m['targets'][target];board='esp32s3' if target=='esp32s3' else 'nano'
-    if t.get('board')!=board or t.get('firmware')!=('0.1.0-pilot.11' if board=='esp32s3' else '0.1.0-bench.2'):
+    if t.get('board')!=board or t.get('firmware')!=('0.1.0-pilot.12' if board=='esp32s3' else '0.1.0-bench.2'):
         raise ValueError('Wrong operating board or firmware version')
     images=[(entry,checked_file(root,entry)) for entry in t['images']]
     if board=='esp32s3':

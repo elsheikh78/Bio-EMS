@@ -24,7 +24,7 @@ config BIOEMS_RTC_SCL
     int "DS3231 SCL GPIO"
     default 9
 config BIOEMS_GSM_ENABLED
-    bool "Enable SIM800L bench diagnostics and explicit SMS command"
+    bool "Enable SIM800L diagnostics, explicit bench SMS, and autonomous Main alarm failover"
     default y
 config BIOEMS_GSM_TX
     int "SIM800L UART2 TX GPIO (through divider)"

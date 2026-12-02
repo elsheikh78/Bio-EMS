@@ -169,6 +169,10 @@ export class DevicePairingService {
     }
     const site = snapshot.sites.find((item) => item.code === device.siteCode);
     if (!site) throw conflict("PAIRING_SITE_REMOVED");
+    const siteIdentity = this.database
+      .prepare("SELECT uuid FROM sites WHERE code=? AND uuid IS NOT NULL")
+      .get(site.code) as { uuid: string } | undefined;
+    if (!siteIdentity?.uuid) throw conflict("PAIRING_SITE_UUID_NOT_READY");
 
     const hardwareInUse = this.database
       .prepare(
@@ -245,6 +249,7 @@ export class DevicePairingService {
       installation_id: installation.uuid,
       device_id: session.device_identity,
       site_code: site.code,
+      site_uuid: siteIdentity.uuid,
       firmware_version: input.firmware_version,
       protocol_version: input.protocol_version,
       paired_at: now.toISOString(),
