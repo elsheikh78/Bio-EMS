@@ -255,7 +255,7 @@ describe("OfflineAlarmConfigDeliveryService", () => {
     const continuation = bytes.findIndex((value, index) => index > 0 && (value & 0xc0) === 0x80);
     expect(continuation).toBeGreaterThan(0);
     expect(() =>
-      service.getChunk("11111111-1111-4111-8111-111111111111", continuation),
+      service.getChunk("11111111-1111-4111-8111-111111111111", continuation)
     ).toThrow("UTF-8 character boundary");
   });
 });
