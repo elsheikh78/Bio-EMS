@@ -9,6 +9,24 @@
 static int64_t fake_time_us = 1000;
 int64_t esp_timer_get_time(void) { return ++fake_time_us; }
 
+static void assert_payload_scrubbed(const char *directory, const char *key) {
+  char path[256];
+  snprintf(path, sizeof(path), "%s/%s.json", directory, key);
+  FILE *file = fopen(path, "rb");
+  assert(file);
+  char json[1024];
+  size_t length = fread(json, 1, sizeof(json) - 1, file);
+  assert(!ferror(file));
+  fclose(file);
+  json[length] = 0;
+  cJSON *record = cJSON_Parse(json);
+  assert(record);
+  assert(!cJSON_GetObjectItemCaseSensitive(record, "phone"));
+  assert(!cJSON_GetObjectItemCaseSensitive(record, "message"));
+  assert(!cJSON_GetObjectItemCaseSensitive(record, "parent_alert_key"));
+  cJSON_Delete(record);
+}
+
 int main(void) {
   const char *directory = "/tmp/bioems-sms-journal-test";
   const char *parent_key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -16,6 +34,7 @@ int main(void) {
   const char *unknown_parent_key = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
   const char *unknown_recovery_key = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
   const char *mismatch_recovery_key = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  const char *exhausted_recovery_key = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
   const char *recipient = "11111111-1111-4111-8111-111111111111";
   const char *other_recipient = "22222222-2222-4222-8222-222222222222";
   const char *phone = "+201001234567";
@@ -41,6 +60,10 @@ int main(void) {
   snprintf(path, sizeof(path), "%s/%s.json", directory, mismatch_recovery_key);
   unlink(path);
   snprintf(path, sizeof(path), "%s/%s.tmp", directory, mismatch_recovery_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.json", directory, exhausted_recovery_key);
+  unlink(path);
+  snprintf(path, sizeof(path), "%s/%s.tmp", directory, exhausted_recovery_key);
   unlink(path);
   rmdir(directory);
 
@@ -71,33 +94,31 @@ int main(void) {
       unknown_recovery_key, unknown_parent_key, recipient, phone, recovery_message));
   assert(bioems_sms_journal_queue_recovery(
       mismatch_recovery_key, parent_key, other_recipient, phone, recovery_message));
+  assert(bioems_sms_journal_queue_recovery(
+      exhausted_recovery_key, parent_key, recipient, phone, recovery_message));
+  for (int attempt = 0; attempt < 3; attempt++) {
+    assert(bioems_sms_journal_start(exhausted_recovery_key));
+    assert(bioems_sms_journal_finish(exhausted_recovery_key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED));
+  }
   bioems_sms_journal_status_t status;
   assert(bioems_sms_journal_get_status(recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_QUEUED);
 
-  /* Simulate Main reboot: QUEUED recovery becomes NOT_SUBMITTED, payload remains durable. */
+  /* Simulate Main reboot: each pending recovery is revalidated against its parent. */
   assert(bioems_sms_journal_open());
-  assert(bioems_sms_journal_finish(unknown_recovery_key, BIOEMS_SMS_JOURNAL_CANCELLED));
   assert(bioems_sms_journal_get_status(unknown_recovery_key, &status));
   assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
-  snprintf(path, sizeof(path), "%s/%s.json", directory, unknown_recovery_key);
-  FILE *suppressed_file = fopen(path, "rb");
-  assert(suppressed_file);
-  char suppressed_json[1024];
-  size_t suppressed_length = fread(suppressed_json, 1, sizeof(suppressed_json) - 1, suppressed_file);
-  assert(!ferror(suppressed_file));
-  fclose(suppressed_file);
-  suppressed_json[suppressed_length] = 0;
-  cJSON *suppressed_record = cJSON_Parse(suppressed_json);
-  assert(suppressed_record);
-  assert(!cJSON_GetObjectItemCaseSensitive(suppressed_record, "phone"));
-  assert(!cJSON_GetObjectItemCaseSensitive(suppressed_record, "message"));
-  assert(!cJSON_GetObjectItemCaseSensitive(suppressed_record, "parent_alert_key"));
-  cJSON_Delete(suppressed_record);
+  assert_payload_scrubbed(directory, unknown_recovery_key);
+  assert(bioems_sms_journal_get_status(mismatch_recovery_key, &status));
+  assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
+  assert_payload_scrubbed(directory, mismatch_recovery_key);
+  assert(bioems_sms_journal_get_status(exhausted_recovery_key, &status));
+  assert(status == BIOEMS_SMS_JOURNAL_CANCELLED);
+  assert_payload_scrubbed(directory, exhausted_recovery_key);
   bioems_sms_journal_recovery_job_t pending[2] = {0};
   size_t pending_count = 0;
   assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
-  assert(pending_count == 1); /* Unknown parent and mismatched recipient must never replay. */
+  assert(pending_count == 1); /* Only the matching MODEM_ACCEPTED parent may replay. */
   assert(strcmp(pending[0].idempotency_key, recovery_key) == 0);
   assert(strcmp(pending[0].parent_alert_key, parent_key) == 0);
   assert(strcmp(pending[0].recipient_uuid, recipient) == 0);
@@ -109,6 +130,10 @@ int main(void) {
   pending_count = 0;
   assert(bioems_sms_journal_load_pending_recoveries(pending, 2, &pending_count));
   assert(pending_count == 1);
+
+  /* A recovery idempotency key cannot be rebound to another parent alert. */
+  assert(!bioems_sms_journal_queue_recovery(
+      recovery_key, unknown_parent_key, recipient, phone, recovery_message));
 
   /* Platform recovery cancels a queued/not-submitted recovery to avoid stale replay. */
   assert(bioems_sms_journal_requeue(recovery_key));
