@@ -5,6 +5,7 @@ import app from "./app";
 import { startCompanyConnection } from "./modules/company-cloud/runtime";
 import { config } from "./config/config";
 import { startNotificationDeliveryRuntime } from "./modules/notification/notification-delivery.runtime";
+import { DeviceCommunicationMonitor } from "./modules/controller-runtime/device-communication-monitor";
 
 const PORT = config.port;
 
@@ -26,6 +27,17 @@ server.listen(PORT, () => {
 });
 
 startNotificationDeliveryRuntime();
+
+const deviceCommunicationMonitor = new DeviceCommunicationMonitor();
+const deviceCommunicationTimer = setInterval(() => {
+  try {
+    deviceCommunicationMonitor.tick();
+  } catch (error) {
+    console.error("Device communication monitor failed", error);
+  }
+}, 30_000);
+deviceCommunicationTimer.unref();
+deviceCommunicationMonitor.tick();
 startCompanyConnection(app);
 
 const stopBluetoothBridge = useTls

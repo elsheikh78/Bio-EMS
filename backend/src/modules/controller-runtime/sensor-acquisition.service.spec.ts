@@ -8,6 +8,7 @@ const bundle: Sync.OfflineCriticalConfigBundle = {
   contract_version: 1,
   config_version: 8,
   site_uuid: SITE_UUID,
+  device_id: "ZC-FW-001",
   issued_at: "2026-08-31T16:20:00Z",
   sensors: [
     {

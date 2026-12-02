@@ -14,11 +14,11 @@ class OperatingTests(unittest.TestCase):
   self.m={'schema':1,'purpose':'integrated-operating-firmware','source_commit':'a'*40,
           'main_firmware_reproducible':True,'targets':{},
           'tools':{k:entry('runtime/'+k) for k in ['esptool','avrdude','avrdude_conf']}}
-  self.m['targets']['esp32s3']={'board':'esp32s3','firmware':'0.1.0-pilot.11','flash':{'mode':'dio','frequency':'80m','size':'4MB'},
+  self.m['targets']['esp32s3']={'board':'esp32s3','firmware':'0.1.0-pilot.12','flash':{'mode':'dio','frequency':'80m','size':'4MB'},
     'images':[dict(entry('firmware/main'+str(i)),offset=o) for i,o in enumerate(['0x0','0x8000','0x10000'])]}
   main_segments=[{'offset':entry['offset'],'file':'main'+str(i),'sha256':entry['sha256']}
                  for i,entry in enumerate(self.m['targets']['esp32s3']['images'])]
-  main_manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.11','sourceCommit':'a'*40,
+  main_manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.12','sourceCommit':'a'*40,
                  'reproducibleBuild':True,'segments':main_segments}
   manifest_path=self.root/'firmware/main-manifest.json';manifest_path.parent.mkdir(parents=True,exist_ok=True)
   manifest_path.write_text(json.dumps(main_manifest))
@@ -103,9 +103,9 @@ class OperatingTests(unittest.TestCase):
   self.assertEqual(r['sim_address'],2);serial.Serial.assert_called_once_with('COM7',9600,timeout=.4)
  def test_main_runtime_uses_status_not_provisioning(self):
   serial=MagicMock()
-  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('integrated.exchange',return_value='status') as exchange,patch('integrated.identify',return_value=('a'*12,'0.1.0-pilot.11')):
+  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('integrated.exchange',return_value='status') as exchange,patch('integrated.identify',return_value=('a'*12,'0.1.0-pilot.12')):
    r=operating.verify_runtime('COM3','esp32s3',1)
-  self.assertEqual(r['firmware'],'0.1.0-pilot.11');self.assertEqual(exchange.call_args.args[1],'status')
+  self.assertEqual(r['firmware'],'0.1.0-pilot.12');self.assertEqual(exchange.call_args.args[1],'status')
 
 class OperatingPackageTests(unittest.TestCase):
  setUp=OperatingTests.setUp
@@ -116,7 +116,7 @@ class OperatingPackageTests(unittest.TestCase):
   for i,offset in enumerate(['0x0','0x8000','0x10000']):
    p=source/('image'+str(i)+'.bin');p.write_bytes(b'main fixture')
    segments.append({'offset':offset,'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
-  manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.11','sourceCommit':'a'*40,
+  manifest={'target':'esp32s3','firmwareVersion':'0.1.0-pilot.12','sourceCommit':'a'*40,
             'reproducibleBuild':True,'segments':segments,'flash':{'mode':'dio','frequency':'80m','size':'4MB'}}
   (source/'manifest.json').write_text(json.dumps(manifest))
   (self.root/'firmware/qc-manifest.json').write_text(json.dumps({'tools':self.m['tools'],'tool_files':[]}))

@@ -23,8 +23,17 @@ export class NotificationEscalationOrchestrator {
   tick(now = new Date()): number {
     let created = 0;
     for (const event of this.events.listPending(100)) {
-      if (event.sourceType === "DEVICE" && typeof event.payload.systemHealthId === "number") {
-        created += this.escalateHealth(event.payload.systemHealthId, event.id, event.sourceId, now);
+      if (event.sourceType === "DEVICE") {
+        if (typeof event.payload.systemHealthId === "number") {
+          created += this.escalateHealth(
+            event.payload.systemHealthId,
+            event.id,
+            event.sourceId,
+            now
+          );
+        } else {
+          created += this.escalateDeviceCommunication(event, now);
+        }
         continue;
       }
       if (event.sourceType !== "ALARM") continue;
@@ -65,6 +74,69 @@ export class NotificationEscalationOrchestrator {
         }
       }
     }
+    return created;
+  }
+
+  private escalateDeviceCommunication(
+    event: ReturnType<NotificationEventRepository["listPending"]>[number],
+    now: Date
+  ): number {
+    if (event.eventType === "DEVICE_ONLINE") {
+      const previouslyNotified = this.deliveries.listNotifiedRecipientsForDevice(event.sourceId);
+      this.deliveries.cancelOpenForDeviceCommunication(event.sourceId, now.toISOString());
+      let recovered = 0;
+      for (const recipient of previouslyNotified) {
+        if (
+          this.deliveries.create({
+            notification_event_id: event.id,
+            site_id: recipient.site_id,
+            recipient_id: recipient.recipient_id,
+            channel: recipient.channel,
+            severity: recipient.severity,
+            idempotency_key: `device-recovery:${event.id}:${recipient.recipient_id}:${recipient.channel}`,
+          }).created
+        )
+          recovered += 1;
+      }
+      this.events.markConsumed(event.id, now.toISOString());
+      return recovered;
+    }
+
+    if (event.eventType !== "DEVICE_STALE" && event.eventType !== "DEVICE_OFFLINE") {
+      this.events.markConsumed(event.id, now.toISOString());
+      return 0;
+    }
+
+    const device = this.database
+      .prepare("SELECT id,site_id FROM devices WHERE device_id=?")
+      .get(event.sourceId) as { id: number; site_id: number } | undefined;
+    if (!device) {
+      this.events.markConsumed(event.id, now.toISOString());
+      return 0;
+    }
+
+    const severity = event.eventType === "DEVICE_OFFLINE" ? "CRITICAL" : "WARNING";
+    if (severity === "CRITICAL") {
+      this.deliveries.cancelOpenForDeviceCommunication(event.sourceId, now.toISOString());
+    }
+    let created = 0;
+    for (const channel of ["WHATSAPP", "TELEGRAM", "EMAIL", "SMS"] as const) {
+      for (const recipient of this.recipients.resolveEligible(device.site_id, channel, severity)) {
+        if (
+          this.deliveries.create({
+            notification_event_id: event.id,
+            site_id: device.site_id,
+            recipient_id: recipient.id,
+            channel,
+            severity,
+            idempotency_key: `device:${device.id}:${event.id}:${recipient.id}:${channel}`,
+          }).created
+        ) {
+          created += 1;
+        }
+      }
+    }
+    this.events.markConsumed(event.id, now.toISOString());
     return created;
   }
 

@@ -29,6 +29,11 @@
 #include "freertos/semphr.h"
 #include "gsm.h"
 #include "offline_queue.h"
+#include "offline_alarm_config.h"
+#include "offline_alarm_engine.h"
+#include "sms_journal.h"
+#include "sms_worker.h"
+#include "mbedtls/sha256.h"
 #include "relay_crypto.h"
 #include "rtc.h"
 #include "runtime_policy.h"
@@ -60,6 +65,8 @@ static int wifi_retry_count;
 static bool wifi_running;
 static esp_netif_t *wifi_netif;
 static const char *active_transport = "offline";
+static int64_t primary_unavailable_since_us;
+static bool local_alarm_engine_ready;
 
 typedef struct {
   char *data;
@@ -270,6 +277,7 @@ static bool persist_pairing_response(const char *body) {
   const cJSON *installation = cJSON_GetObjectItemCaseSensitive(root, "installation_id");
   const cJSON *device = cJSON_GetObjectItemCaseSensitive(root, "device_id");
   const cJSON *site = cJSON_GetObjectItemCaseSensitive(root, "site_code");
+  const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(root, "site_uuid");
   const cJSON *mqtt = cJSON_GetObjectItemCaseSensitive(root, "mqtt");
   const cJSON *telemetry = mqtt ? cJSON_GetObjectItemCaseSensitive(mqtt, "telemetry_topic") : NULL;
   const cJSON *heartbeat = mqtt ? cJSON_GetObjectItemCaseSensitive(mqtt, "heartbeat_topic") : NULL;
@@ -286,7 +294,8 @@ static bool persist_pairing_response(const char *body) {
       configured_device ? cJSON_GetObjectItemCaseSensitive(configured_device, "mappings") : NULL;
 
   bool valid = cJSON_IsString(binding) && cJSON_IsString(installation) && cJSON_IsString(device) &&
-               cJSON_IsString(site) && cJSON_IsString(telemetry) && cJSON_IsString(heartbeat) &&
+               cJSON_IsString(site) && cJSON_IsString(site_uuid) && strlen(site_uuid->valuestring) == 36 &&
+               cJSON_IsString(telemetry) && cJSON_IsString(heartbeat) &&
                cJSON_IsNumber(revision) && cJSON_IsString(checksum);
   valid = valid && cJSON_IsString(telemetry_token) && strlen(telemetry_token->valuestring) == 64;
   if (sim_modules &&
@@ -320,6 +329,7 @@ static bool persist_pairing_response(const char *body) {
             nvs_set_text("install_id", installation->valuestring) == ESP_OK &&
             nvs_set_text("device_id", device->valuestring) == ESP_OK &&
             nvs_set_text("site_code", site->valuestring) == ESP_OK &&
+            nvs_set_text("site_uuid", site_uuid->valuestring) == ESP_OK &&
             nvs_set_text("tele_topic", telemetry->valuestring) == ESP_OK &&
             nvs_set_text("heart_topic", heartbeat->valuestring) == ESP_OK &&
             nvs_set_text("config_rev", revision_text) == ESP_OK &&
@@ -462,7 +472,7 @@ static void clear_binding(void) {
   if (nvs_open("bioems", NVS_READWRITE, &handle) != ESP_OK)
     return;
   const char *keys[] = {
-      "binding_id",  "tele_token", "install_id", "device_id",   "site_code", "tele_topic",
+      "binding_id",  "tele_token", "install_id", "device_id",   "site_code", "site_uuid", "tele_topic",
       "heart_topic", "config_rev", "config_sha", "bind_schema", "sim_count", "sim_mask",
   };
   for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
@@ -470,10 +480,14 @@ static void clear_binding(void) {
   }
   nvs_commit(handle);
   nvs_close(handle);
+  bioems_alarm_config_clear();
+  bioems_alarm_engine_clear();
+  local_alarm_engine_ready = false;
   printf("local binding cleared; backend binding must be revoked separately by System Owner\n");
 }
 
-static bool runtime_exchange(const char *binding, const char *type, const char *body) {
+static bool runtime_exchange(const char *binding, const char *type, const char *body, cJSON **response_out) {
+  if (response_out) *response_out = NULL;
   char active[40], token[65], base[MAX_URL], certificate[MAX_CA_PEM];
   if (!nvs_get_text("binding_id", active, sizeof(active)) || strcmp(binding, active) ||
       !nvs_get_text("tele_token", token, sizeof(token)))
@@ -565,8 +579,18 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       cJSON *ack = cJSON_Parse(decrypted), *received = ack ? cJSON_GetObjectItem(ack, "id") : NULL;
       cJSON *accepted = ack ? cJSON_GetObjectItem(ack, "accepted") : NULL;
       ok = cJSON_IsString(received) && !strcmp(received->valuestring, id) && cJSON_IsTrue(accepted);
+      if (ok && response_out) {
+        *response_out = cJSON_Duplicate(ack, true);
+        if (!*response_out) ok = false;
+      }
       if (ok) {
         active_transport = path == 0 ? "ethernet" : path == 1 ? "wifi" : "bluetooth";
+        primary_unavailable_since_us = 0;
+        bioems_sms_worker_set_primary_available(true);
+        const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(ack, "siteUuid");
+        if (cJSON_IsString(site_uuid) && strlen(site_uuid->valuestring) == 36 &&
+            nvs_set_text("site_uuid", site_uuid->valuestring) != ESP_OK)
+          ESP_LOGW(TAG, "SITE_UUID_PERSIST_FAILED");
         runtime_policy_confirm(path == 1);
         runtime_policy_offer(ack);
         cJSON *epoch = cJSON_GetObjectItem(ack, "epoch");
@@ -581,8 +605,11 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       retry_after[path] = ok ? 0 : now + 15000000;
   }
 finish:
-  if (!ok)
+  if (!ok) {
     active_transport = "offline";
+    if (!primary_unavailable_since_us) primary_unavailable_since_us = esp_timer_get_time();
+    bioems_sms_worker_set_primary_available(false);
+  }
   free(plain);
   free(encrypted);
   free(response);
@@ -590,7 +617,7 @@ finish:
   return ok;
 }
 static bool send_sample(const char *binding, const char *body) {
-  return runtime_exchange(binding, "sample", body);
+  return runtime_exchange(binding, "sample", body, NULL);
 }
 
 static void replay_samples(void) {
@@ -700,7 +727,7 @@ static void report_health(void) {
   char binding[40];
   if (!nvs_get_text("binding_id", binding, sizeof(binding)))
     return;
-  if (!atomic_load(&clock_trusted) && !runtime_exchange(binding, "status", "{}"))
+  if (!atomic_load(&clock_trusted) && !runtime_exchange(binding, "status", "{}", NULL))
     return;
   unsigned disk = 0;
   bool healthy = storage_ready && bioems_sd_usage(&disk);
@@ -741,6 +768,29 @@ static void report_health(void) {
   else
     cJSON_AddNullToObject(health, "storageUsedPercent");
   cJSON_AddNumberToObject(health, "queued", offline_queue_count());
+  bool sms_config_ready = local_alarm_engine_ready && bioems_alarm_config_ready();
+  bool sms_alarm_state_ready = bioems_alarm_engine_ready();
+  cJSON_AddBoolToObject(health, "smsFailoverConfigReady", sms_config_ready);
+  cJSON_AddBoolToObject(health, "smsFailoverAlarmStateReady", sms_alarm_state_ready);
+  const cJSON *alarm_bundle = bioems_alarm_config_bundle();
+  const cJSON *sms_policy = alarm_bundle ? cJSON_GetObjectItemCaseSensitive(alarm_bundle, "sms_failover") : NULL;
+  cJSON_AddBoolToObject(health, "smsFailoverEnabled",
+      sms_config_ready && sms_alarm_state_ready &&
+      cJSON_IsTrue(cJSON_GetObjectItem(sms_policy, "enabled")));
+  cJSON_AddBoolToObject(health, "smsWorkerReady", bioems_sms_worker_ready());
+  cJSON_AddBoolToObject(health, "smsFailoverJournalReady", bioems_sms_journal_ready());
+  cJSON_AddNumberToObject(health, "smsFailoverJournalRecords", bioems_sms_journal_count());
+  cJSON_AddNumberToObject(health, "smsFailoverJournalCapacity", bioems_sms_journal_capacity());
+  cJSON_AddNumberToObject(health, "smsFailoverConfigVersion",
+      sms_config_ready ? bioems_alarm_config_version() : 0);
+  const char *config_checksum = bioems_alarm_config_checksum();
+  if (sms_config_ready && config_checksum && config_checksum[0])
+    cJSON_AddStringToObject(health, "smsFailoverConfigChecksum", config_checksum);
+  else
+    cJSON_AddNullToObject(health, "smsFailoverConfigChecksum");
+  cJSON_AddNumberToObject(health, "primaryOutageSeconds",
+      primary_unavailable_since_us > 0 && esp_timer_get_time() >= primary_unavailable_since_us
+        ? (esp_timer_get_time() - primary_unavailable_since_us) / 1000000 : 0);
   runtime_power_read(health);
   char signature[80];
   cJSON *mains = cJSON_GetObjectItem(health, "mains"),
@@ -787,7 +837,7 @@ static void report_health(void) {
     cJSON *event = cJSON_GetArrayItem(journal, 0), *owner = cJSON_GetObjectItem(event, "binding");
     char *body = cJSON_PrintUnformatted(cJSON_GetObjectItem(event, "payload"));
     bool accepted = cJSON_IsString(owner) && !strcmp(owner->valuestring, binding) && body &&
-                    runtime_exchange(binding, "health", body);
+                    runtime_exchange(binding, "health", body, NULL);
     free(body);
     if (!accepted) {
       flushed = false;
@@ -805,12 +855,165 @@ static void report_health(void) {
   if (flushed && !cJSON_GetArraySize(journal)) {
     char *body = cJSON_PrintUnformatted(health);
     if (body)
-      runtime_exchange(binding, "health", body);
+      runtime_exchange(binding, "health", body, NULL);
     free(body);
   }
   cJSON_Delete(journal);
   free(raw);
   cJSON_Delete(health);
+}
+
+static void sync_offline_alarm_config(void) {
+  static int64_t retry_at;
+  int64_t now = esp_timer_get_time();
+  if (!storage_ready || !network_ready() || now < retry_at) return;
+  char binding[40], site_uuid[40], device_id[100];
+  if (!nvs_get_text("binding_id", binding, sizeof(binding)) ||
+      !nvs_get_text("site_uuid", site_uuid, sizeof(site_uuid)) ||
+      !nvs_get_text("device_id", device_id, sizeof(device_id))) return;
+  bioems_alarm_config_init(site_uuid, device_id);
+  bool complete = false;
+  for (int chunk_index = 0; chunk_index < 64 && network_ready(); chunk_index++) {
+    char payload[64];
+    snprintf(payload, sizeof(payload), "{\"offset\":%u}", (unsigned)bioems_alarm_config_next_offset());
+    cJSON *ack = NULL;
+    if (!runtime_exchange(binding, "alarm_config", payload, &ack)) {
+      cJSON_Delete(ack);
+      break;
+    }
+    const cJSON *chunk = ack ? cJSON_GetObjectItemCaseSensitive(ack, "offlineAlarmConfigChunk") : NULL;
+    bioems_config_chunk_result_t result = bioems_alarm_config_accept_chunk(chunk);
+    cJSON_Delete(ack);
+    if (result == BIOEMS_CONFIG_CHUNK_REJECTED) {
+      ESP_LOGE(TAG, "OFFLINE_ALARM_CONFIG_REJECTED: last acknowledged configuration retained");
+      bioems_alarm_config_reset_transfer();
+      break;
+    }
+    if (result == BIOEMS_CONFIG_CHUNK_COMPLETE) {
+      complete = true;
+      break;
+    }
+  }
+  retry_at = esp_timer_get_time() + (complete ? 60000000 : 15000000);
+  if (complete && bioems_alarm_config_ready()) {
+    local_alarm_engine_ready = bioems_alarm_engine_init(bioems_alarm_config_bundle());
+    if (local_alarm_engine_ready)
+      ESP_LOGI(TAG, "OFFLINE_ALARM_CONFIG_APPLIED: revision=%u", bioems_alarm_config_version());
+    else
+      ESP_LOGE(TAG, "OFFLINE_ALARM_STATE_NOT_PERSISTED: SMS failover disabled");
+  }
+  else if (!bioems_alarm_config_ready())
+    ESP_LOGW(TAG, "OFFLINE_ALARM_CONFIG_NOT_READY: no verified applied configuration");
+}
+
+static bool sms_idempotency_key(const char *event_id, unsigned position,
+                                  const char *recipient_uuid, bool recovery, char output[65]) {
+  char material[160];
+  if (recovery)
+    snprintf(material, sizeof(material), "%s:RECOVERY:%s", event_id, recipient_uuid);
+  else
+    snprintf(material, sizeof(material), "%s:%u:%s", event_id, position, recipient_uuid);
+  unsigned char digest[32];
+  static const char hex[] = "0123456789abcdef";
+  if (mbedtls_sha256((const unsigned char *)material, strlen(material), digest, 0)) return false;
+  for (int i = 0; i < 32; i++) {
+    output[i * 2] = hex[digest[i] >> 4];
+    output[i * 2 + 1] = hex[digest[i] & 15];
+  }
+  output[64] = 0;
+  return true;
+}
+
+static const cJSON *alarm_sms_target(const cJSON *targets, const char *recipient_uuid) {
+  const cJSON *target = NULL;
+  cJSON_ArrayForEach(target, targets) {
+    const cJSON *uuid = cJSON_GetObjectItemCaseSensitive(target, "recipient_uuid");
+    if (cJSON_IsString(uuid) && !strcmp(uuid->valuestring, recipient_uuid)) return target;
+  }
+  return NULL;
+}
+
+static bool target_has_severity(const cJSON *target, const char *severity) {
+  const cJSON *severities = cJSON_GetObjectItemCaseSensitive(target, "eligible_severities");
+  const cJSON *item = NULL;
+  cJSON_ArrayForEach(item, severities)
+    if (cJSON_IsString(item) && !strcmp(item->valuestring, severity)) return true;
+  return false;
+}
+
+static void enqueue_alarm_sms_target(const bioems_alarm_event_t *event, const cJSON *target,
+                                     unsigned position, bool recovery) {
+  const cJSON *uuid = cJSON_GetObjectItemCaseSensitive(target, "recipient_uuid");
+  const cJSON *phone = cJSON_GetObjectItemCaseSensitive(target, "sms_address");
+  if (!cJSON_IsString(uuid) || !cJSON_IsString(phone)) return;
+  char parent_alert_key[65], key[65];
+  if (!sms_idempotency_key(event->event_id, position, uuid->valuestring, false,
+                           parent_alert_key)) return;
+  if (recovery) {
+    bioems_sms_journal_status_t status;
+    if (!bioems_sms_journal_get_status(parent_alert_key, &status)) return;
+    if (status != BIOEMS_SMS_JOURNAL_QUEUED &&
+        status != BIOEMS_SMS_JOURNAL_SUBMITTING &&
+        status != BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED) return;
+    if (!sms_idempotency_key(event->event_id, 0, uuid->valuestring, true, key)) return;
+  } else {
+    strlcpy(key, parent_alert_key, sizeof(key));
+  }
+  char timestamp[24] = "TIME-UNKNOWN";
+  time_t event_time = recovery ? time(NULL) : (time_t)event->activated_at_epoch;
+  if (atomic_load(&clock_trusted) && event_time > 0) {
+    struct tm utc;
+    if (gmtime_r(&event_time, &utc)) strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%MZ", &utc);
+  }
+  char message[161];
+  if (recovery)
+    snprintf(message, sizeof(message), "BIO-EMS RECOVERY CH%u %.1fC %s EVT%.8s",
+             event->channel, event->value_celsius, timestamp, event->event_id);
+  else
+    snprintf(message, sizeof(message), "BIO-EMS %s CH%u %.1fC %s EVT%.8s",
+             event->severity, event->channel, event->value_celsius, timestamp, event->event_id);
+  if (recovery)
+    bioems_sms_worker_enqueue_recovery(key, parent_alert_key, uuid->valuestring, phone->valuestring,
+                                       message);
+  else
+    bioems_sms_worker_enqueue(key, uuid->valuestring, phone->valuestring, message);
+}
+
+static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
+  if (!event || (!event->active && !event->recovered) || !bioems_alarm_config_ready() ||
+      !bioems_alarm_engine_ready() || !bioems_sms_worker_ready() ||
+      !primary_unavailable_since_us) return;
+  const cJSON *bundle = bioems_alarm_config_bundle();
+  const cJSON *policy = cJSON_GetObjectItemCaseSensitive(bundle, "sms_failover");
+  const cJSON *targets = cJSON_GetObjectItemCaseSensitive(bundle, "sms_targets");
+  const cJSON *steps = cJSON_GetObjectItemCaseSensitive(bundle, "critical_escalation_steps");
+  const cJSON *enabled = cJSON_GetObjectItemCaseSensitive(policy, "enabled");
+  const cJSON *outage_delay = cJSON_GetObjectItemCaseSensitive(policy, "primary_unavailable_after_seconds");
+  int64_t outage_us = esp_timer_get_time() - primary_unavailable_since_us;
+  if (!cJSON_IsTrue(enabled) || !cJSON_IsNumber(outage_delay) ||
+      outage_us < (int64_t)outage_delay->valueint * 1000000) return;
+
+  if (!strcmp(event->severity, "WARNING")) {
+    const cJSON *target = NULL;
+    cJSON_ArrayForEach(target, targets) {
+      if (!target_has_severity(target, "WARNING")) continue;
+      enqueue_alarm_sms_target(event, target, 0, event->recovered);
+    }
+    return;
+  }
+
+  const cJSON *step = NULL;
+  cJSON_ArrayForEach(step, steps) {
+    const cJSON *position = cJSON_GetObjectItemCaseSensitive(step, "position");
+    const cJSON *delay = cJSON_GetObjectItemCaseSensitive(step, "delay_seconds");
+    const cJSON *recipient = cJSON_GetObjectItemCaseSensitive(step, "recipient_uuid");
+    if (!cJSON_IsNumber(position) || !cJSON_IsNumber(delay) ||
+        !cJSON_IsString(recipient) ||
+        (!event->recovered && event->active_seconds < (unsigned)delay->valueint)) continue;
+    const cJSON *target = alarm_sms_target(targets, recipient->valuestring);
+    if (!target || !target_has_severity(target, "CRITICAL")) continue;
+    enqueue_alarm_sms_target(event, target, (unsigned)position->valueint, event->recovered);
+  }
 }
 
 static void sim_poll_task(void *argument) {
@@ -820,6 +1023,7 @@ static void sim_poll_task(void *argument) {
     bioems_ble_enable(runtime_policy.bluetooth);
     connect_network();
     report_health();
+    sync_offline_alarm_config();
     char count_text[2] = {0};
     char mask_text[9] = {0};
     int count = nvs_get_text("sim_count", count_text, sizeof(count_text)) ? atoi(count_text) : 0;
@@ -841,6 +1045,12 @@ static void sim_poll_task(void *argument) {
         if (sample.status[probe] == 0 && sample.tenths_celsius[probe] != INT16_MIN) {
           ESP_LOGI(TAG, "SIM channel %d = %.1f C", channel,
                    (double)sample.tenths_celsius[probe] / 10.0);
+          bioems_alarm_event_t alarm_event;
+          if (bioems_alarm_engine_evaluate(channel, (double)sample.tenths_celsius[probe] / 10.0,
+                                           esp_timer_get_time(),
+                                           atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
+                                           &alarm_event) && alarm_event.recovered)
+            process_local_alarm_sms(&alarm_event);
           int written = snprintf(readings + used, sizeof(readings) - used,
                                  "%s{\"channel\":%d,\"value\":%.1f}", used ? "," : "", channel,
                                  (double)sample.tenths_celsius[probe] / 10.0);
@@ -854,6 +1064,12 @@ static void sim_poll_task(void *argument) {
         deliver_or_store(readings);
     }
     replay_samples();
+    bioems_alarm_event_t active_alarm_events[16];
+    unsigned active_alarm_count = bioems_alarm_engine_collect_active(
+        esp_timer_get_time(), atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
+        active_alarm_events, sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
+    for (unsigned i = 0; i < active_alarm_count; i++)
+      process_local_alarm_sms(&active_alarm_events[i]);
     if (runtime_policy.wifi && wifi_events &&
         !(xEventGroupGetBits(wifi_events) & WIFI_CONNECTED_BIT))
       esp_wifi_connect();
@@ -1108,6 +1324,21 @@ void app_main(void) {
   bioems_ble_enable(runtime_policy.bluetooth);
   storage_ready = bioems_sd_mount();
   atomic_store(&queued_records, offline_queue_count());
+  char initial_site_uuid[40] = {0}, initial_device_id[100] = {0};
+  bool gsm_ready = bioems_gsm_init();
+  if (!gsm_ready) ESP_LOGW(TAG, "GSM_MODEM_NOT_INITIALIZED");
+  else (void)bioems_gsm_diagnostics(); // Read SIM identity and network state at every boot.
+  bool sms_worker_ready = storage_ready && gsm_ready && bioems_sms_worker_init();
+  if (!sms_worker_ready)
+    ESP_LOGW(TAG, "SMS_FAILOVER_WORKER_NOT_READY: verify SD journal, SIM800L UART and modem build setting");
+  if (storage_ready && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
+      nvs_get_text("device_id", initial_device_id, sizeof(initial_device_id))) {
+    bioems_alarm_config_init(initial_site_uuid, initial_device_id);
+    local_alarm_engine_ready = bioems_alarm_config_ready() &&
+      bioems_alarm_engine_init(bioems_alarm_config_bundle());
+    if (bioems_alarm_config_ready() && !local_alarm_engine_ready)
+      ESP_LOGE(TAG, "OFFLINE_ALARM_STATE_NOT_PERSISTED: SMS failover disabled");
+  }
   if (!storage_ready)
     ESP_LOGW(TAG, "STORAGE_UNAVAILABLE: live delivery only");
   ESP_LOGI(TAG, "BIO-EMS Site Controller boot");

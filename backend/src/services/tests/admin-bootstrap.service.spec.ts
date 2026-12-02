@@ -26,6 +26,7 @@ describe("secure ADMIN bootstrap", () => {
     database.exec(`
       CREATE TABLE sites (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT,
         code TEXT NOT NULL UNIQUE,
         name TEXT NOT NULL,
         location TEXT,
