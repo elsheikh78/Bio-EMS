@@ -374,20 +374,23 @@ bool journal_load_pending_recoveries_unlocked(bioems_sms_journal_recovery_job_t 
       const cJSON *parent_recipient = parent_record
           ? cJSON_GetObjectItemCaseSensitive(parent_record, "recipient_uuid") : NULL;
       const cJSON *recipient = cJSON_GetObjectItemCaseSensitive(record, "recipient_uuid");
-      bool parent_accepted = parent_record && record_valid(parent_record, parent->valuestring) &&
-          cJSON_IsString(parent_status) &&
-          !strcmp(parent_status->valuestring, "MODEM_ACCEPTED") &&
-          cJSON_IsString(parent_recipient) && cJSON_IsString(recipient) &&
+      bool parent_valid = parent_record && record_valid(parent_record, parent->valuestring) &&
+          cJSON_IsString(parent_status) && cJSON_IsString(parent_recipient) &&
+          cJSON_IsString(recipient) &&
           !strcmp(parent_recipient->valuestring, recipient->valuestring);
+      bool parent_accepted = parent_valid && !strcmp(parent_status->valuestring, "MODEM_ACCEPTED");
+      bool parent_pending = parent_valid &&
+          (!strcmp(parent_status->valuestring, "QUEUED") ||
+           !strcmp(parent_status->valuestring, "SUBMITTING"));
       bool attempts_available = cJSON_IsNumber(attempts) && attempts->valueint < 3;
-      if (!parent_accepted || !attempts_available) {
+      if (!attempts_available || (!parent_accepted && !parent_pending)) {
         if (!set_status(record, BIOEMS_SMS_JOURNAL_CANCELLED) || !write_record(key, record)) {
           cJSON_Delete(parent_record);
           cJSON_Delete(record);
           closedir(directory);
           return false;
         }
-      } else if (*count_out < capacity) {
+      } else if (parent_accepted && *count_out < capacity) {
         const cJSON *phone = cJSON_GetObjectItemCaseSensitive(record, "phone");
         const cJSON *message = cJSON_GetObjectItemCaseSensitive(record, "message");
         if (!cJSON_IsString(phone) || !cJSON_IsString(message)) {
