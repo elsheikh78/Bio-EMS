@@ -92,13 +92,27 @@ static void sms_task(void *argument) {
     if (xQueueReceive(queue, &job, pdMS_TO_TICKS(500)) != pdTRUE) continue;
     if (job.parent_alert_key[0]) {
       bioems_sms_journal_status_t parent_status;
-      if (!bioems_sms_journal_get_status(job.parent_alert_key, &parent_status) ||
-          parent_status != BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED) {
+      if (!bioems_sms_journal_get_status(job.parent_alert_key, &parent_status)) {
         bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_CANCELLED);
-        ESP_LOGW(TAG, "Recovery SMS cancelled: parent alert was not MODEM_ACCEPTED");
+        ESP_LOGW(TAG, "Recovery SMS cancelled: parent alert record is unavailable");
         memset(&job, 0, sizeof(job));
         process_pending_journal_actions();
-          continue;
+        continue;
+      }
+      if (parent_status == BIOEMS_SMS_JOURNAL_QUEUED ||
+          parent_status == BIOEMS_SMS_JOURNAL_SUBMITTING) {
+        bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_NOT_SUBMITTED);
+        recovery_scan_not_before_us = esp_timer_get_time() + 1000000;
+        memset(&job, 0, sizeof(job));
+        process_pending_journal_actions();
+        continue;
+      }
+      if (parent_status != BIOEMS_SMS_JOURNAL_MODEM_ACCEPTED) {
+        bioems_sms_journal_finish(job.key, BIOEMS_SMS_JOURNAL_CANCELLED);
+        ESP_LOGW(TAG, "Recovery SMS cancelled: parent alert ended without modem acceptance");
+        memset(&job, 0, sizeof(job));
+        process_pending_journal_actions();
+        continue;
       }
     }
     if (atomic_load(&primary_available)) {
