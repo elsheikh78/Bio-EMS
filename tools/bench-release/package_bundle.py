@@ -61,12 +61,18 @@ def verify_setup(root, prefix, source, version):
 
 
 def verify_nano(reference, read, tester_manifest, source, bootloader):
-    manifest = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
+    manifest_path = reference / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    evidence = json.loads((reference / "build-evidence.json").read_text(encoding="utf-8"))
+    if set(manifest) != {"schemaVersion", "target", "firmwareVersion", "hexFile", "sha256", "baud"}:
+        raise ValueError(f"Nano {bootloader}-bootloader installed manifest fields differ")
     path = f"firmware/operating/nano-{bootloader}/SIM_D4.ino.hex"
     baud = {"old": 57600, "new": 115200}[bootloader]
     target = tester_manifest["targets"][f"nano-{bootloader}"]
-    if (manifest.get("sourceCommit") != source or manifest.get("bootloader") != bootloader
-            or manifest.get("target") != "atmega328p-nano" or manifest.get("baud") != baud
+    if (evidence.get("schemaVersion") != 1 or evidence.get("sourceCommit") != source
+            or evidence.get("bootloader") != bootloader
+            or evidence.get("manifestSha256") != filehash(manifest_path)
+            or manifest.get("schemaVersion") != 1 or manifest.get("target") != "atmega328p-nano" or manifest.get("baud") != baud
             or target.get("board") != "nano" or target.get("baud") != baud
             or target.get("firmware") != manifest.get("firmwareVersion")):
         raise ValueError(f"Nano {bootloader}-bootloader source or settings mismatch")

@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import json
 import tempfile
 import unittest
@@ -62,7 +63,12 @@ class PackageTests(unittest.TestCase):
             (nano / "sim.hex").write_bytes(data)
             (nano / "manifest.json").write_text(json.dumps({
                 "hexFile": "sim.hex", "sha256": checksum, "firmwareVersion": "0.1.0-bench.2",
-                "target": "atmega328p-nano", "sourceCommit": SHA, "bootloader": variant, "baud": baud,
+                "target": "atmega328p-nano", "schemaVersion": 1, "baud": baud,
+            }))
+            manifest_bytes = (nano / "manifest.json").read_bytes()
+            (nano / "build-evidence.json").write_text(json.dumps({
+                "schemaVersion": 1, "sourceCommit": SHA, "bootloader": variant,
+                "manifestSha256": digest(manifest_bytes),
             }))
             nano_path = f"firmware/operating/nano-{variant}/SIM_D4.ino.hex"
             self.tester_files[nano_path] = data
@@ -141,3 +147,29 @@ class PackageTests(unittest.TestCase):
         (self.inputs / "manufacturer/pilot.cer").write_bytes(b"other")
         with self.assertRaisesRegex(ValueError, "Setup signature or source evidence mismatch"):
             build(SHA, VERSION, self.inputs, self.root / "out")
+
+
+    def test_tampered_detached_nano_evidence_is_rejected(self):
+        file = self.inputs / "nano-new/build-evidence.json"
+        record = json.loads(file.read_text())
+        record["manifestSha256"] = "0" * 64
+        file.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "Nano new-bootloader source or settings mismatch"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+    def test_nano_generator_preserves_strict_installed_manifest(self):
+        path = Path(__file__).resolve().parents[2] / "firmware/sim-d4-nano/package_firmware.py"
+        spec = importlib.util.spec_from_file_location("nano_packager", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        image = self.root / "image.hex"
+        image.write_bytes(b":00000001FF\n")
+        target = self.root / "generated"
+        module.package(image, target, "old", SHA)
+        raw = (target / "manifest.json").read_bytes()
+        manifest = json.loads(raw)
+        self.assertEqual(set(manifest), {"schemaVersion", "target", "firmwareVersion", "hexFile", "sha256", "baud"})
+        self.assertEqual(manifest["baud"], 57600)
+        evidence = json.loads((target / "build-evidence.json").read_bytes())
+        self.assertEqual(evidence["manifestSha256"], digest(raw))
+        self.assertEqual(evidence["sourceCommit"], SHA)

@@ -73,6 +73,10 @@ if (-not (Test-Path -LiteralPath $simManifestPath -PathType Leaf)) {
     throw "SIM-D4 Nano firmware package manifest is missing"
 }
 $simManifest = Get-Content -LiteralPath $simManifestPath -Raw | ConvertFrom-Json
+$simManifestFields = @("schemaVersion", "target", "firmwareVersion", "hexFile", "sha256", "baud")
+if (@(Compare-Object -ReferenceObject $simManifestFields -DifferenceObject @($simManifest.PSObject.Properties.Name) -CaseSensitive).Count -ne 0) {
+    throw "SIM-D4 Nano manifest field set does not match the installed provisioner schema"
+}
 if ($simManifest.schemaVersion -ne 1 -or $simManifest.target -ne "atmega328p-nano" -or
     $simManifest.firmwareVersion -ne "0.1.0-bench.2" -or $simManifest.baud -ne 57600 -or
     $simManifest.hexFile -ne "sim.hex" -or $simManifest.sha256 -notmatch '^[a-f0-9]{64}$') {
@@ -218,7 +222,11 @@ Copy-Item (Join-Path $repository "frontend\dist") $frontendStage -Recurse
 New-DeterministicZip $backendStage (Join-Path $staging "payload\backend.zip")
 New-DeterministicZip $frontendStage (Join-Path $staging "payload\frontend.zip")
 New-DeterministicZip $firmwarePackage (Join-Path $staging "payload\firmware-site-controller.zip")
-New-DeterministicZip $simFirmwarePackage (Join-Path $staging "payload\firmware-sim-d4-nano.zip")
+# Keep release provenance metadata out of the installed provisioner payload.
+$simPayload = Join-Path $staging "work\sim-firmware"
+New-Item -ItemType Directory -Path $simPayload -Force | Out-Null
+Copy-Item -LiteralPath $simManifestPath,$simHex -Destination $simPayload
+New-DeterministicZip $simPayload (Join-Path $staging "payload\firmware-sim-d4-nano.zip")
 
 $lock = Get-Content (Join-Path $scriptRoot "vendor-input-lock.json") -Raw | ConvertFrom-Json
 $artifacts = @(

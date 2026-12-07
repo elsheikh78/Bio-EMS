@@ -30,12 +30,20 @@ def package(source: Path, destination: Path, bootloader: str = "old", source_com
         "hexFile": target.name,
         "sha256": hashlib.sha256(data).hexdigest(),
         "baud": 57600 if bootloader == "old" else 115200,
-        "bootloader": bootloader,
-        **({"sourceCommit": source_commit} if source_commit else {}),
     }
-    (destination / "manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
+    # The installed provisioner parses this manifest with a strict schema.
+    manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    (destination / "manifest.json").write_bytes(manifest_bytes)
+    if source_commit is not None:
+        evidence = {
+            "schemaVersion": 1,
+            "sourceCommit": source_commit,
+            "bootloader": bootloader,
+            "manifestSha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        }
+        (destination / "build-evidence.json").write_text(
+            json.dumps(evidence, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":
