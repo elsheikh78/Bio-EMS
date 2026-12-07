@@ -1,0 +1,62 @@
+name: BIO-EMS internal Bench bundle
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+    paths:
+      - ".github/workflows/bioems-bench-bundle.yml"
+      - "tools/bench-release/**"
+permissions:
+  contents: read
+concurrency:
+  group: bioems-bench-bundle-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hardware-tester-network-qualification')
+    uses: ./.github/workflows/windows-internal-setup.yml
+  manufacturer:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hardware-tester-network-qualification')
+    uses: ./.github/workflows/windows-manufacturer-tools.yml
+  tester:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/hardware-tester-network-qualification')
+    uses: ./.github/workflows/hardware-tester.yml
+  bundle:
+    needs: [client, manufacturer, tester]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: BIO-EMS-Setup-${{ github.sha }}-bio-egypt-pilot-signed
+          path: artifacts/client
+      - uses: actions/download-artifact@v4
+        with:
+          name: BIO-EMS-Manufacturer-Tools-${{ github.sha }}-pilot-signed
+          path: artifacts/manufacturer
+      - uses: actions/download-artifact@v4
+        with:
+          name: BIO-EMS-ESP32S3-${{ github.sha }}-pilot
+          path: artifacts/main
+      - uses: actions/download-artifact@v4
+        with:
+          name: BIO-EMS-SIM-D4-${{ github.sha }}-bench
+          path: artifacts/nano
+      - uses: actions/download-artifact@v4
+        with:
+          name: BIO-EMS-Hardware-Tester-Windows
+          path: artifacts/tester
+      - name: Check package assembly tests
+        run: python3 -m unittest discover -s tools/bench-release -p 'test_*.py'
+      - name: Build verified candidate bundle
+        run: python3 tools/bench-release/package_bundle.py --source "$GITHUB_SHA" --version "$(tr -d '[:space:]' < VERSION)" --artifacts artifacts --out delivery
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIO-EMS-Verified-Bench-Bundle-${{ github.sha }}
+          path: |
+            delivery/*.zip
+            delivery/BUNDLE-SHA256.txt
+          if-no-files-found: error
+          retention-days: 14
