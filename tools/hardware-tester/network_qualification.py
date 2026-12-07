@@ -19,9 +19,10 @@ class NetworkObserver:
         self.token = token
         self.context = ssl.create_default_context(cafile=ca_file)
 
-    def get(self, path):
+    def request(self, path, payload=None):
         request = urllib.request.Request(self.origin + "/api/v1/" + path,
-                                         headers={"Authorization": "Bearer " + self.token})
+                                         data=None if payload is None else json.dumps(payload).encode("utf-8"),
+                                         headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
         # Do not forward credentials to redirects.
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *args, **kwargs):
@@ -30,6 +31,22 @@ class NetworkObserver:
             urllib.request.HTTPSHandler(context=self.context), NoRedirect())
         with opener.open(request, timeout=5) as response:
             return json.load(response)
+
+    def get(self, path):
+        return self.request(path)
+
+    def login(self, username, password):
+        result = self.request("auth/login", {"username": username, "password": password})
+        if result.get("password_change_required") or result.get("user", {}).get("role") != "ADMIN":
+            raise ValueError("Active ADMIN account without pending password change required")
+        token = result.get("access_token")
+        if not isinstance(token, str) or not token:
+            raise ValueError("Missing access token")
+        self.token = token
+
+    def controllers(self):
+        rows = self.get("network-settings")["controllers"]
+        return [{"id": str(uuid.UUID(row["id"])), "name": str(row["name"]), "site": str(row["site"])} for row in rows]
 
     def observe(self, binding):
         binding = str(uuid.UUID(binding))
