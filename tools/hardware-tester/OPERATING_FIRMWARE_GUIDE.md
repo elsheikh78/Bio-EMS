@@ -1,11 +1,11 @@
 # Hardware Tester 0.7.3 operating firmware guide
 
-> Current baseline — 1 December 2026: product 0.20.1 maintenance candidate (not yet tagged), Hardware Tester 0.7.3, Main pilot.12, Nano bench.2, HQT-5 / 25 steps. Cross-workflow Main firmware identity is enforced through reproducible build provenance and embedded-manifest verification. This is software/package evidence, not physical acceptance.
+> Delivery baseline recorded 2 December 2026: product 0.20.1 candidate, Hardware Tester 0.7.3, Main pilot.12, Nano bench.2, HQT-5 / 25 steps, merge commit `94e94d2e78ad69655bb64d1457162be689f240d3` (PR #330). Cross-workflow Main firmware identity is enforced through reproducible-build provenance and embedded-manifest verification. This is software/package evidence, not physical acceptance. The prior ZIP filename and digest are recorded in `PROJECT_STATE.md` as a handoff record, not as a fresh artifact verification.
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-PR #316 is merged; software/CI completion and open physical checks are tracked in `PROJECT_STATE.md` (HW-01–HW-12, DEP-01). Do not turn a successful flash into an assembly PASS.
+PR #330 is merged; software/CI completion and open physical checks are tracked in `PROJECT_STATE.md` (HW-01–HW-12, DEP-01). Do not turn a successful flash into an assembly PASS.
 
 Hardware Tester 0.7.3 carries HQT-5 (25 steps). The SMS Failover steps are manual hardware acceptance gates; they require an authorized recipient, the exact applied configuration, actual modem outcomes and separate handset receipt evidence. MODEM_ACCEPTED is not proof of handset delivery. Exercise recovery while the alert is QUEUED/SUBMITTING: recovery SMS must be sent only after the parent alert becomes MODEM_ACCEPTED; no recovery is sent after NOT_SUBMITTED or SUBMISSION_UNKNOWN. No host simulation or successful flash can PASS HQT-5.\n\nThe tester now installs the existing operating firmware without the client platform:
 Main `0.1.0-pilot.12` and Nano `0.1.0-bench.2`. This is separate from tab 5 QC images.
