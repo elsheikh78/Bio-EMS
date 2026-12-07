@@ -6,6 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from network_qualification import NetworkObserver
+from network_evidence import ACTIONS, NetworkEvidence
 
 
 def install_panel(tabs):
@@ -14,10 +15,10 @@ def install_panel(tabs):
     fields = {}
     for label, default in (("HTTPS origin", "https://localhost"), ("Username", ""),
                            ("Password", ""), ("CA certificate file (optional)", ""),
-                           ("Assembly serial", ""), ("Operator", "")):
+                           ("Assembly serial", ""), ("Operator", ""), ("Expected sensor codes (comma separated)", "")):
         row = ttk.Frame(panel)
         row.pack(fill="x", pady=3)
-        ttk.Label(row, text=label, width=32).pack(side="left")
+        ttk.Label(row, text=label, width=40).pack(side="left")
         var = tk.StringVar(value=default)
         fields[label] = var
         ttk.Entry(row, textvariable=var, show="*" if label == "Password" else "").pack(side="left", fill="x", expand=True)
@@ -88,6 +89,12 @@ def install_panel(tabs):
         if observer is None or not 0 <= index < len(controllers) or not unit or not operator:
             messagebox.showerror("Network observations", "Connect, select Main, and enter assembly serial and operator.")
             return
+        codes = [code.strip() for code in fields["Expected sensor codes (comma separated)"].get().split(",")]
+        try:
+            evidence = NetworkEvidence(codes)
+        except ValueError as exc:
+            messagebox.showerror("Network observations", str(exc))
+            return
         path = filedialog.asksaveasfilename(defaultextension=".jsonl", filetypes=[("JSON lines", "*.jsonl")])
         if not path:
             return
@@ -100,10 +107,21 @@ def install_panel(tabs):
         def run():
             try:
                 with open(path, "x", encoding="utf-8") as output:
-                    def save(record):
+                    def emit(record):
                         output.write(json.dumps(record) + "\n")
                         output.flush()
                         events.put(("record", record))
+
+                    def save(record):
+                        before = [(stage["action"], stage["status"]) for stage in evidence.stages]
+                        evidence.record(record)
+                        emit(record)
+                        after = [(stage["action"], stage["status"]) for stage in evidence.stages]
+                        if before != after:
+                            for index, stage in enumerate(evidence.stages):
+                                if index >= len(before) or before[index] != after[index]:
+                                    emit({"kind": "stage_evidence", **stage})
+
                     save({"kind": "session", "unit": unit, "operator": operator, "binding": binding})
                     while not stop.is_set():
                         while not markers.empty():
@@ -124,6 +142,8 @@ def install_panel(tabs):
                         stop.wait(2)
                     while not markers.empty():
                         save(markers.get_nowait())
+                    summary = evidence.summary()
+                    save(summary)
                     save({"kind": "end", "observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()})
             except Exception as exc:
                 events.put(("record", {"error": type(exc).__name__, "status": "collection stopped"}))
@@ -142,8 +162,10 @@ def install_panel(tabs):
     ttk.Button(buttons, text="Stop", command=stop.set).pack(side="left")
     row = ttk.Frame(panel)
     row.pack(anchor="w")
-    for action in ("Ethernet removed", "Wi-Fi removed", "BLE removed", "BLE restored", "Wi-Fi restored", "Ethernet restored"):
+    actions = [name for name, _ in ACTIONS]
+    actions.insert(3, "BLE removed")
+    for action in actions:
         ttk.Button(row, text=action, command=lambda a=action: mark(a)).pack(side="left")
-    ttk.Label(panel, text="Mark actual physical actions. Health timestamps are not sample delivery evidence. No automatic PASS.").pack(anchor="w")
+    ttk.Label(panel, text="Mark each action and wait for stage evidence before proceeding. Observed does not mean hardware PASS.").pack(anchor="w")
     log.pack(fill="both", expand=True)
     poll()

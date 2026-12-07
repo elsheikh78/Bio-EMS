@@ -112,7 +112,7 @@ jobs:
       - name: Package standalone deliverable
         run: |
           New-Item -ItemType Directory -Force package | Out-Null
-          Copy-Item dist/BIO-EMS-Hardware-Tester.exe, README.md, OPERATOR_GUIDE_AR.txt, OPERATING_FIRMWARE_GUIDE.md package/
+          Copy-Item dist/BIO-EMS-Hardware-Tester.exe, README.md, OPERATOR_GUIDE_AR.txt, OPERATING_FIRMWARE_GUIDE.md, NETWORK_QUALIFICATION.md package/
           Copy-Item firmware package/firmware -Recurse
           Copy-Item runtime package/runtime -Recurse
           Copy-Item sample-output/DEMO_QC_Report.pdf package/

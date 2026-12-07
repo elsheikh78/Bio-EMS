@@ -1,13 +1,38 @@
-# Operational network observations (development candidate)
+# Verify network transitions without a USB connection
 
-This panel does not replace HQT-5 or certify hardware. Existing USB QC remains available.
+Use tab **8 Network observations** with an already commissioned Main. This is a
+software-assisted observation, not an HQT-5 hardware verdict.
 
-1. Install matching client backend and manufacturer tools. Flash Nano bench.2 and Main pilot.12 using the operating firmware guide, with external board power isolated.
-2. Use System Owner > Device provisioning > Flash & Bind for initial commissioning over USB. Configure the local HTTPS endpoint and an initial IP path. Register/map sensors. Verify authenticated health.
-3. Open Main connections & battery as ADMIN; enable Ethernet, Wi-Fi and BLE, enter Wi-Fi credentials, save and verify the applied revision. Ethernet uses DHCP. BLE requires the Windows adapter and bundled relay. Keep at least one path enabled.
-4. Power off before removing board USB and reconnecting approved assembly power. Do not energise unresolved hardware holds.
-5. On the same Windows host, open tab 8. Supply certificate-matching HTTPS loopback origin, active binding UUID, valid ADMIN bearer token and CA file if required. Choose a new JSONL evidence file. Never bypass TLS verification.
-6. Record Ethernet baseline, disconnect Main Ethernet, isolate Main Wi-Fi, remove BLE adapter, then restore in reverse. Keep backend running. Compare fresh receivedAt timestamps and transport; unchanged timestamps or API errors are not proof of offline state or successful delivery.
-7. Verify actual fresh sensor readings in the client dashboard separately. Record operator fault-action timestamps and physical evidence in HQT-5. This candidate does not establish per-sample transport, ACK receipt at Main, loss/duplicate counts or automatic PASS.
-
-Open gates: operator-friendly login and binding discovery, sensor acquisition and receipt evidence, fault markers, integrated report, packaging/CI and physical tests. Do not distribute this candidate as a completed qualification package.
+1. Install the matching client platform and the Windows Hardware Tester package.
+   On a new Main, flash the approved firmware and complete **System Owner >
+   Device provisioning > Flash & Bind** over USB. That initial procedure installs
+   the trust material and identifies the device. There is no wireless first
+   commissioning in this build. Register and map the sensors.
+2. As ADMIN, open **Main connections & battery** in the client platform. With
+   the Main connected over its initial IP path, enable Ethernet, Wi-Fi and BLE,
+   enter the Wi-Fi credentials, and verify that Main applies the saved revision.
+   Ethernet uses DHCP; BLE requires the Windows adapter and bundled relay.
+   Never disable all three paths in settings.
+3. Power off before disconnecting USB and reconnecting approved assembly power.
+   Keep the backend running. Leave USB disconnected throughout the test.
+4. In tab 8 use the certificate-matching local HTTPS address, the ADMIN username
+   and password, and the CA file if necessary. Use **Login / discover** and
+   choose the correct Main. Enter the assembly serial number, operator, and
+   the comma-separated codes of the temperature sensors expected on this unit.
+   Choose a new JSONL path. Never disable certificate checks.
+5. Mark **Ethernet baseline**. Wait for stage evidence marked `observed` before
+   moving on. Physically disconnect Ethernet, mark **Ethernet removed**, and
+   wait for Wi-Fi evidence. Isolate the Main from Wi-Fi without stopping the
+   backend, mark **Wi-Fi removed**, and wait for Bluetooth evidence.
+6. Physically remove the BLE path and mark **BLE removed**. This is an operator
+   record, not automatic proof of an outage. Restore BLE and mark **BLE restored**.
+   Restore Wi-Fi, then Ethernet, marking each action and waiting for its entry.
+   Stop to write the summary. A stage with no fresh evidence within 120 seconds,
+   or superseded by the next action, is inconclusive. Retry in a new session if
+   needed. Use the same time basis on Main and the Windows host.
+7. Attach the JSONL and the independent physical observations to the applicable
+   HQT-5 results. A software observation requires fresh controller state with
+   the expected link and applied settings revision, plus a newer snapshot for
+   each expected sensor. It does not attribute individual samples to a link,
+   count lost or duplicate samples, prove an acknowledgement at the Main, or
+   automatically pass any physical test.
