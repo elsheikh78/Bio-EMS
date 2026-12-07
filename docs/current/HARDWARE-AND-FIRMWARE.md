@@ -1,14 +1,14 @@
 # Hardware, Firmware and Standalone Tester
 
-> PR #316 is merged. Current maintenance candidate: product 0.20.1, Main pilot.11, Nano bench.2, Hardware Tester 0.7.2, HQT-4 / 21 steps. PR #325 autonomous SMS Failover is not merged and is excluded pending HQT-5. Physical acceptance remains open under HW-01–HW-12 in [project state](../../PROJECT_STATE.md).
+> Delivery baseline recorded 2 December 2026: product 0.20.1 candidate, Main pilot.12, Nano bench.2, Hardware Tester 0.7.3, HQT-5 / 25 steps, based on merge commit 94e94d2e78ad69655bb64d1457162be689f240d3 (PR #330). Physical acceptance remains open under HW-01–HW-12 and the HQT-5 manual gates in [project state](../../PROJECT_STATE.md).
 
-Reviewed 1 December 2026 after PR #326 and PR #328. Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, Tester `0.7.2`, HQT-4 / 21 steps. Product `0.20.1` is a maintenance release candidate, not yet tagged. Versions alone do not identify a binary: retain its source/image hashes. Earlier HQT-2/pilot.9 evidence is historical and does not qualify the new features.
+Reviewed 2 December 2026 against the merged delivery baseline. Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, Tester `0.7.3`, HQT-5 / 25 steps. Product `0.20.1` remains a candidate unless a separately approved tag/release is confirmed. The previously delivered ZIP name and SHA-256 are recorded in [project state](../../PROJECT_STATE.md) as a conversation handoff record; they were not independently re-downloaded/re-hashed in this documentation update. Before redistribution verify the exact-head package, embedded manifest and reproducible-build image identity. Versions alone do not identify a binary.
 
 ## Responsibility and topology
 
 Tester performs new hardware qualification offline. System Owner retains logical installation, discovery, flash/bind/provisioning and the read-only historical archive. Tester does not require platform login, cloud, MQTT or customer database. New hardware tests cannot be written through the retired platform API. Existing reports are preserved; there is no automatic cross-database import.
 
-The Main operating source uses one shared 9600 8N1 RS485 bus. Nano addresses 1–4 each serve four independent probes, mapped to up to sixteen channels. The integrated automated Tester run selects one address/four probes at a time. The 21-step HQT-4 manual qualification record can link many runs, but cannot itself create simultaneous sixteen-channel acquisition evidence.
+The Main operating source uses one shared 9600 8N1 RS485 bus. Nano addresses 1–4 each serve four independent probes, mapped to up to sixteen channels. The integrated automated Tester run selects one address/four probes at a time. The 25-step HQT-5 manual qualification record can link many runs, but cannot itself create simultaneous sixteen-channel acquisition evidence.
 
 ## Identify modules before wiring
 
@@ -42,7 +42,7 @@ Manifest hashes detect damage and identify the selected package, not malicious r
 
 Run configuration freezes temperature range, duration/sample count, error/span/freshness and optional reference tolerance. These are controlled procedure inputs; defaults are not universally approved acceptance limits. Power evidence needs measured value, ordered approved low/high bounds and instrument ID. Obtain limits for each actual rail/component/load from the approved design/specification; this audit does not invent a blanket ±5% limit. Record no-load/load/transient/far-end behavior, especially modem transmission and backup changeover.
 
-Qualification has 21 ordered steps in `tools/hardware-tester/qualification.py` (revision `HQT-4 / pilot.11 / bench.2`). Required cable metric: `success_rate_percent >= 99.99`. Endurance/full-population metrics `unexplained_reboots` and `unrecovered_faults` must both be nonnegative integers equal to zero. Other required manual evidence, durations, population and linked runs remain necessary. Missing mandatory checks produce incomplete evidence; manual PASS is not independent instrument proof.
+Qualification has 25 ordered steps in `tools/hardware-tester/qualification.py` (revision `HQT-5 / pilot.12 / bench.2`). Required cable metric: `success_rate_percent >= 99.99`. Endurance/full-population metrics `unexplained_reboots` and `unrecovered_faults` must both be nonnegative integers equal to zero. Other required manual evidence, durations, population and linked runs remain necessary. Missing mandatory checks produce incomplete evidence; manual PASS is not independent instrument proof.
 
 The plan requires 5/10/intended maximum up to 20 m sensor-cable runs, short/long RS485, network recovery, explicit SMS, 24-hour selected-population endurance, four bus addresses, 48-hour sixteen-probe population evidence, calibration, at least 30-minute SD offline/replay, RTC retention and at least 30-minute full-load central backup. Record evidence independently for every fitted required function. Do not equate one-SIM USB success with complete assembly acceptance.
 
