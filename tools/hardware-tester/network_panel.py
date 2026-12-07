@@ -91,7 +91,8 @@ def install_panel(tabs):
         path = filedialog.asksaveasfilename(defaultextension=".jsonl", filetypes=[("JSON lines", "*.jsonl")])
         if not path:
             return
-        binding = controllers[index]["id"]
+        controller = controllers[index].copy()
+        binding = controller["id"]
         client = observer
         stop.clear()
         while not markers.empty():
@@ -113,6 +114,13 @@ def install_panel(tabs):
                             record = {"observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                                       "transport": "unknown", "error": type(exc).__name__}
                         save(record)
+                        try:
+                            readings = client.telemetry(controller["site"], controller["name"])
+                            save({"kind": "latest_temperature_snapshot", "binding": binding,
+                                  "observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                                  "readings": readings})
+                        except (OSError, ValueError, KeyError, TypeError) as exc:
+                            save({"kind": "telemetry_error", "error": type(exc).__name__})
                         stop.wait(2)
                     while not markers.empty():
                         save(markers.get_nowait())
