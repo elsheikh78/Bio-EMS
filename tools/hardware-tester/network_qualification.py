@@ -48,6 +48,11 @@ class NetworkObserver:
         rows = self.get("network-settings")["controllers"]
         return [{"id": str(uuid.UUID(row["id"])), "name": str(row["name"]), "site": str(row["site"])} for row in rows]
 
+    def telemetry(self, site, device):
+        rows = self.get("dashboard/latest-telemetry")
+        return [{key: row[key] for key in ("time", "site", "device", "sensor", "sensorType", "unit", "value")}
+                for row in rows if row.get("site") == site and row.get("device") == device]
+
     def observe(self, binding):
         binding = str(uuid.UUID(binding))
         state = self.get("network-settings/" + binding)
@@ -79,7 +84,7 @@ def main():
             except (OSError, ValueError) as exc:
                 record = {"observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                           "error": type(exc).__name__, "transport": "unknown"}
-            output.write(json.dumps(record) + "\\n".replace("\\n", "\n"))
+            output.write(json.dumps(record) + "\n")
             output.flush()
             print(json.dumps(record), flush=True)
             time.sleep(2)
