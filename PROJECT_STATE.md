@@ -6,14 +6,19 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
-## Current maintenance release candidate — 1 December 2026
+## Current delivered operating-firmware package baseline — 2 December 2026
 
-**Source version:** product `0.20.1` (candidate, not yet tagged/published); Hardware Tester `0.7.2`; Main `0.1.0-pilot.11`; Nano `0.1.0-bench.2`; HQT-4 / 21 steps; client migration 37. PR #326 (Tester compatibility fix) and PR #328 (LS1 cancellation / HW-519 3.3V wiring reconciliation) are merged. The candidate contains version metadata and Tester maintenance updates only; Main/Nano firmware runtime behavior and platform alarm behavior are unchanged. Autonomous SMS Failover, System Owner/Client UI readiness and backend heartbeat changes remain isolated in replacement Draft PR #330 (branch `fix/sms-failover-rebase-main-2026-12`), based on current main. The stale-base PR #325 branch is superseded. These changes remain excluded from this maintenance candidate until physical HQT-5 acceptance and separate release approval. Latest published tag remains `v0.20.0` until a separate release approval and tag.
-The earlier 0.20.1 pre-reproducible build (`203a1c88`) produced different Main bootloader/application hashes between independent CI packages and is rejected for distribution. The current candidate enables `CONFIG_APP_REPRODUCIBLE_BUILD`, requires the manifest flag, and makes Hardware Tester verify its Main images against the original governed manifest. Do not distribute until fresh exact-head artifacts prove byte identity across the independent builds.
+**Conversation delivery record:** the package previously handed to the owner was reported as `BIO-EMS-Delivery-94e94d2e.zip`, built for commit `94e94d2e78ad69655bb64d1457162be689f240d3` (merge PR #330). Its reported contents identify product `0.20.1` candidate, Hardware Tester `0.7.3`, Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, and HQT-5 / 25 steps. The reported ZIP SHA-256 is `9d18fcaf2908e0bf03fee4cc5922ce9185b55be027ec8706c6ff9e9623e1f5a7`.
 
+**Evidence qualification:** this is a recorded prior delivery/handoff, not a fresh verification of a currently downloadable artifact. The ZIP and its hash have not been independently retrieved and re-hashed in this documentation update; do not treat the reported ZIP digest as independently verified here. Before redistributing, re-fetch the exact workflow artifact and verify its package manifest, embedded Main manifest, source commit, all bootloader/partition/application image hashes, and independent-build byte identity. The governed build must set `CONFIG_APP_REPRODUCIBLE_BUILD=y` and `reproducibleBuild: true`. Do not substitute the older pilot.11 / Tester 0.7.2 maintenance baseline for this delivered pilot.12 / Tester 0.7.3 package.
 
+PR #330 is merged at `94e94d2e78ad69655bb64d1457162be689f240d3`; its SMS failover and HQT-5 behavior still require the manual physical acceptance evidence defined in the Tester guide. Product `0.20.1` remains a candidate unless a separately approved tag/release is confirmed. Latest published tag remains `v0.20.0` unless subsequent release evidence supersedes it.
 
-Historical baseline reviewed 31 October 2026. This file remains the current-state authority; the 1 December 2026 governance notice above supersedes historical policy statements below where they conflict.
+### Superseded maintenance candidate — 1 December 2026
+
+The earlier candidate was product `0.20.1`, Tester `0.7.2`, Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, HQT-4 / 21 steps. PR #326 and PR #328 were merged at that checkpoint. It is not the firmware/Tester combination recorded in the 2 December delivery handoff. The earlier pre-reproducible build (`203a1c88`) produced different Main image hashes and is rejected for distribution.
+
+Historical baseline reviewed 31 October 2026. This file remains the current-state authority; the governance notice above supersedes historical policy statements below where they conflict.
 
 
 
