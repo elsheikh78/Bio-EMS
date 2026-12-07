@@ -11,20 +11,25 @@ from network_qualification import NetworkObserver
 def install_panel(tabs):
     panel = ttk.Frame(tabs, padding=10)
     tabs.add(panel, text="8  Network observations")
-    ttk.Label(panel, text="Read-only network health evidence; no automatic qualification PASS.").pack(anchor="w")
     fields = {}
-    for label, default in (("HTTPS origin", "https://localhost"), ("Binding UUID", ""),
-                           ("ADMIN access token", ""), ("CA certificate file (optional)", "")):
+    for label, default in (("HTTPS origin", "https://localhost"), ("Username", ""),
+                           ("Password", ""), ("CA certificate file (optional)", ""),
+                           ("Assembly serial", ""), ("Operator", "")):
         row = ttk.Frame(panel)
         row.pack(fill="x", pady=3)
         ttk.Label(row, text=label, width=32).pack(side="left")
         var = tk.StringVar(value=default)
         fields[label] = var
-        ttk.Entry(row, textvariable=var, show="*" if "token" in label else "").pack(side="left", fill="x", expand=True)
+        ttk.Entry(row, textvariable=var, show="*" if label == "Password" else "").pack(side="left", fill="x", expand=True)
+    selection = ttk.Combobox(panel, state="readonly")
+    selection.pack(fill="x")
     log = tk.Text(panel, height=15, state="disabled")
     events = queue.Queue()
+    markers = queue.Queue()
     stop = threading.Event()
     worker = None
+    observer = None
+    controllers = []
 
     def display(record):
         log.configure(state="normal")
@@ -35,50 +40,102 @@ def install_panel(tabs):
         log.configure(state="disabled")
 
     def poll():
+        nonlocal observer, controllers
         while True:
             try:
-                display(events.get_nowait())
+                kind, value = events.get_nowait()
             except queue.Empty:
                 break
+            if kind == "connected":
+                observer, controllers = value
+                selection["values"] = [f"{x['site']} / {x['name']} / {x['id']}" for x in controllers]
+                if controllers:
+                    selection.current(0)
+                display({"status": "connected", "controllers": len(controllers)})
+            else:
+                display(value)
         panel.after(200, poll)
+
+    def busy():
+        return worker is not None and worker.is_alive()
+
+    def connect():
+        nonlocal worker, observer, controllers
+        if busy():
+            return
+        origin, username, password, ca = [fields[k].get() for k in ("HTTPS origin", "Username", "Password", "CA certificate file (optional)")]
+        fields["Password"].set("")
+        observer = None
+        controllers = []
+        selection.set("")
+        selection["values"] = []
+        def run():
+            try:
+                client = NetworkObserver(origin.strip(), "", ca.strip() or None)
+                client.login(username.strip(), password)
+                events.put(("connected", (client, client.controllers())))
+            except Exception as exc:
+                events.put(("record", {"status": "login/discovery failed", "error": type(exc).__name__}))
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
 
     def start():
         nonlocal worker
-        if worker is not None and worker.is_alive():
+        if busy():
             return
-        origin, binding, token, ca = [v.get().strip() for v in fields.values()]
-        if not binding or not token:
-            messagebox.showerror("Network observations", "Binding UUID and ADMIN token required.")
+        index = selection.current()
+        unit, operator = [fields[k].get().strip() for k in ("Assembly serial", "Operator")]
+        if observer is None or not 0 <= index < len(controllers) or not unit or not operator:
+            messagebox.showerror("Network observations", "Connect, select Main, and enter assembly serial and operator.")
             return
         path = filedialog.asksaveasfilename(defaultextension=".jsonl", filetypes=[("JSON lines", "*.jsonl")])
         if not path:
             return
+        binding = controllers[index]["id"]
+        client = observer
         stop.clear()
-        fields["ADMIN access token"].set("")
-
+        while not markers.empty():
+            markers.get_nowait()
         def run():
             try:
-                observer = NetworkObserver(origin, token, ca or None)
                 with open(path, "x", encoding="utf-8") as output:
+                    def save(record):
+                        output.write(json.dumps(record) + "\n")
+                        output.flush()
+                        events.put(("record", record))
+                    save({"kind": "session", "unit": unit, "operator": operator, "binding": binding})
                     while not stop.is_set():
+                        while not markers.empty():
+                            save(markers.get_nowait())
                         try:
-                            record = observer.observe(binding)
+                            record = client.observe(binding)
                         except (OSError, ValueError) as exc:
                             record = {"observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                                       "transport": "unknown", "error": type(exc).__name__}
-                        output.write(json.dumps(record) + "\n")
-                        output.flush()
-                        events.put(record)
+                        save(record)
                         stop.wait(2)
+                    while not markers.empty():
+                        save(markers.get_nowait())
+                    save({"kind": "end", "observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()})
             except Exception as exc:
-                events.put({"error": type(exc).__name__, "status": "collection stopped"})
+                events.put(("record", {"error": type(exc).__name__, "status": "collection stopped"}))
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
 
+    def mark(action):
+        if busy() and not stop.is_set():
+            markers.put({"kind": "operator_action", "action": action,
+                         "observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+
     buttons = ttk.Frame(panel)
     buttons.pack(anchor="w", pady=8)
+    ttk.Button(buttons, text="Login / discover", command=connect).pack(side="left")
     ttk.Button(buttons, text="Start / save new evidence", command=start).pack(side="left")
     ttk.Button(buttons, text="Stop", command=stop.set).pack(side="left")
-    ttk.Label(panel, text="Unplug Main Ethernet, isolate Main Wi-Fi, then remove BLE adapter. Restore in reverse.\nOld receivedAt values are stale evidence; compare timestamps. Do not infer sample delivery from health alone.").pack(anchor="w")
+    row = ttk.Frame(panel)
+    row.pack(anchor="w")
+    for action in ("Ethernet removed", "Wi-Fi removed", "BLE removed", "BLE restored", "Wi-Fi restored", "Ethernet restored"):
+        ttk.Button(row, text=action, command=lambda a=action: mark(a)).pack(side="left")
+    ttk.Label(panel, text="Mark actual physical actions. Health timestamps are not sample delivery evidence. No automatic PASS.").pack(anchor="w")
     log.pack(fill="both", expand=True)
     poll()
