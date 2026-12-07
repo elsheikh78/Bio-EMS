@@ -1,0 +1,72 @@
+"""Read-only network evidence collector; not a physical qualification verdict."""
+import argparse
+import datetime
+import json
+import ssl
+import time
+import urllib.request
+import urllib.parse
+import uuid
+import getpass
+
+
+class NetworkObserver:
+    def __init__(self, origin, token, ca_file=None):
+        parsed = urllib.parse.urlsplit(origin)
+        if parsed.scheme != "https" or parsed.hostname not in ("localhost", "127.0.0.1", "::1") or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+            raise ValueError("Use the certificate-matching local HTTPS loopback origin")
+        self.origin = origin.rstrip("/")
+        self.token = token
+        self.context = ssl.create_default_context(cafile=ca_file)
+
+    def get(self, path):
+        request = urllib.request.Request(self.origin + "/api/v1/" + path,
+                                         headers={"Authorization": "Bearer " + self.token})
+        # Do not forward credentials to redirects.
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+            urllib.request.HTTPSHandler(context=self.context), NoRedirect())
+        with opener.open(request, timeout=5) as response:
+            return json.load(response)
+
+    def observe(self, binding):
+        binding = str(uuid.UUID(binding))
+        state = self.get("network-settings/" + binding)
+        transport = state.get("transport")
+        if transport not in ("ethernet", "wifi", "bluetooth", "offline", "unknown"):
+            raise ValueError("Unexpected transport")
+        return {"binding": binding, "observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "transport": transport, "receivedAt": state.get("receivedAt"),
+                "revision": state.get("revision"), "appliedRevision": state.get("appliedRevision"),
+                "policyError": state.get("policyError")}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--origin", default="https://localhost")
+    parser.add_argument("--ca-file")
+    parser.add_argument("--binding", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--duration", type=int, default=300)
+    args = parser.parse_args()
+    if not 1 <= args.duration <= 86400:
+        parser.error("duration must be 1..86400 seconds")
+    observer = NetworkObserver(args.origin, getpass.getpass("Customer ADMIN access token: "), args.ca_file)
+    deadline = time.monotonic() + args.duration
+    with open(args.output, "x", encoding="utf-8") as output:
+        while time.monotonic() < deadline:
+            try:
+                record = observer.observe(args.binding)
+            except (OSError, ValueError) as exc:
+                record = {"observedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                          "error": type(exc).__name__, "transport": "unknown"}
+            output.write(json.dumps(record) + "\\n".replace("\\n", "\n"))
+            output.flush()
+            print(json.dumps(record), flush=True)
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()
