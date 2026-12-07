@@ -2,13 +2,15 @@
 [CmdletBinding()]
 param(
     [string]$CertificatePath,
-    [string]$ThumbprintPath
+    [string]$ThumbprintPath,
+    [switch]$ManufacturerTools
 )
 
 $ErrorActionPreference = "Stop"
 $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ([string]::IsNullOrWhiteSpace($CertificatePath)) {
-    $CertificatePath = Join-Path $scriptDirectory "BIO-EMS-Pilot-Code-Signing.cer"
+    $certificateName = if ($ManufacturerTools) { "BIO-EMS-Manufacturer-Tools-Pilot-Code-Signing.cer" } else { "BIO-EMS-Pilot-Code-Signing.cer" }
+    $CertificatePath = Join-Path $scriptDirectory $certificateName
 }
 if ([string]::IsNullOrWhiteSpace($ThumbprintPath)) {
     $ThumbprintPath = Join-Path $scriptDirectory "CERTIFICATE-THUMBPRINT.txt"
@@ -27,7 +29,8 @@ $expectedThumbprint = (Get-Content -LiteralPath $thumbprintFile -Raw).Trim().ToU
 if ($expectedThumbprint -notmatch '^[A-F0-9]{40}$' -or $certificate.Thumbprint -ne $expectedThumbprint) {
     throw "BIO-EMS pilot certificate thumbprint mismatch"
 }
-if ($certificate.Subject -ne "CN=BIO-EMS Pilot Internal Code Signing") {
+$expectedSubject = if ($ManufacturerTools) { "CN=BIO-EMS Manufacturer Tools Pilot Code Signing" } else { "CN=BIO-EMS Pilot Internal Code Signing" }
+if ($certificate.Subject -ne $expectedSubject) {
     throw "Unexpected pilot certificate subject"
 }
 $codeSigningOid = "1.3.6.1.5.5.7.3.3"

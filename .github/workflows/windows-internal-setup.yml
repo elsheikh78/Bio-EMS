@@ -55,11 +55,22 @@ jobs:
           arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old \
             --output-dir sim-build firmware/sim-d4-nano/SIM_D4
           python3 firmware/sim-d4-nano/package_firmware.py \
-            --hex sim-build/SIM_D4.ino.hex --output-dir sim-package
+            --hex sim-build/SIM_D4.ino.hex --output-dir sim-package --bootloader old --source-commit "$GITHUB_SHA"
+          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 \
+            --output-dir sim-new-build firmware/sim-d4-nano/SIM_D4
+          python3 firmware/sim-d4-nano/package_firmware.py \
+            --hex sim-new-build/SIM_D4.ino.hex --output-dir sim-new-package --bootloader new --source-commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: BIO-EMS-SIM-D4-${{ github.sha }}-bench
           path: sim-package/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIO-EMS-SIM-D4-${{ github.sha }}-bench-new-bootloader
+          path: sim-new-package/**
           if-no-files-found: error
           retention-days: 14
 

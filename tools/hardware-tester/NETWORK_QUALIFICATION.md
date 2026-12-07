@@ -36,3 +36,11 @@ software-assisted observation, not an HQT-5 hardware verdict.
    each expected sensor. It does not attribute individual samples to a link,
    count lost or duplicate samples, prove an acknowledgement at the Main, or
    automatically pass any physical test.
+
+## Receipt evidence boundary
+
+The controller telemetry ingress stores accepted sample IDs for deduplication,
+and the Main validates relay acknowledgements. Tab 8 reads the dashboard
+snapshots and controller health, not the ingress receipt store or the Main's
+acknowledgement history. A snapshot therefore cannot establish loss counts,
+prove a returned acknowledgement, or attribute a sample to its exact path.

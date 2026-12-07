@@ -42,14 +42,40 @@ def only(root, pattern):
     return matches[0]
 
 
-def verify_setup(root, prefix):
+def verify_setup(root, prefix, source, version):
     setup = only(root, prefix + "*-x64.exe")
     expected = expected_hashes((root / "SHA256SUMS.txt").read_text(encoding="utf-8-sig"))
-    if expected != {setup.name: filehash(setup)}:
+    setup_hash = filehash(setup)
+    if expected != {setup.name: setup_hash}:
         raise ValueError(f"Setup hash mismatch: {setup.name}")
-    only(root, "*.cer")
-    only(root, "CERTIFICATE-THUMBPRINT.txt")
-    return setup.name, expected[setup.name]
+    certificate = only(root, "*.cer")
+    # Authenticode thumbprints are SHA-1 certificate identifiers, not file integrity checks.
+    thumbprint = hashlib.sha1(certificate.read_bytes(), usedforsecurity=False).hexdigest()
+    reported = only(root, "CERTIFICATE-THUMBPRINT.txt").read_text(encoding="utf-8-sig").strip().lower()
+    signing = json.loads((root / "build-evidence.json").read_text(encoding="utf-8-sig"))
+    if (thumbprint != reported or signing.get("signerThumbprint", "").lower() != thumbprint
+            or signing.get("signedSetupSha256") != setup_hash or signing.get("signatureStatus") != "Valid"
+            or signing.get("sourceCommit") != source or signing.get("productVersion") != version
+            or signing.get("setupFile") != setup.name or setup.name != prefix + version + "-x64.exe"):
+        raise ValueError(f"Setup signature or source evidence mismatch: {setup.name}")
+
+
+def verify_nano(reference, read, tester_manifest, source, bootloader):
+    manifest = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
+    path = f"firmware/operating/nano-{bootloader}/SIM_D4.ino.hex"
+    baud = {"old": 57600, "new": 115200}[bootloader]
+    target = tester_manifest["targets"][f"nano-{bootloader}"]
+    if (manifest.get("sourceCommit") != source or manifest.get("bootloader") != bootloader
+            or manifest.get("target") != "atmega328p-nano" or manifest.get("baud") != baud
+            or target.get("board") != "nano" or target.get("baud") != baud
+            or target.get("firmware") != manifest.get("firmwareVersion")):
+        raise ValueError(f"Nano {bootloader}-bootloader source or settings mismatch")
+    checksum = manifest["sha256"]
+    if (target.get("images") != [{"path": path, "sha256": checksum}]
+            or filehash(reference / checked_member(manifest["hexFile"])) != checksum
+            or digest(read(path)) != checksum):
+        raise ValueError(f"Nano {bootloader}-bootloader firmware differs")
+    return manifest
 
 
 def build(source, version, artifacts, out):
@@ -59,16 +85,11 @@ def build(source, version, artifacts, out):
     manufacturer = artifacts / "manufacturer"
     main = artifacts / "main"
     nano = artifacts / "nano"
+    nano_new = artifacts / "nano-new"
     tester = only(artifacts / "tester", "BIO-EMS-Hardware-Tester-Windows.zip")
-    client_name, client_hash = verify_setup(client, "BIO-EMS-Setup-")
-    manufacturer_name, _ = verify_setup(manufacturer, "BIO-EMS-Manufacturer-Tools-Setup-")
-    if (version not in client_name.split("-") or version not in manufacturer_name.split("-")):
-        raise ValueError("Setup product version mismatch")
-    signing = json.loads((client / "build-evidence.json").read_text(encoding="utf-8-sig"))
-    if signing.get("signedSetupSha256") != client_hash or signing.get("signatureStatus") != "Valid":
-        raise ValueError("Client signature evidence mismatch")
+    verify_setup(client, "BIO-EMS-Setup-", source, version)
+    verify_setup(manufacturer, "BIO-EMS-Manufacturer-Tools-Setup-", source, version)
     manifest = json.loads((main / "manifest.json").read_text(encoding="utf-8"))
-    nano_manifest = json.loads((nano / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("sourceCommit") != source or manifest.get("reproducibleBuild") is not True:
         raise ValueError("Main must come from the same reproducible source build")
     with ZipFile(tester) as archive:
@@ -92,7 +113,26 @@ def build(source, version, artifacts, out):
         for name, checksum in expected.items():
             if digest(read(name)) != checksum:
                 raise ValueError(f"Tester hash mismatch: {name}")
-        if json.loads(read("firmware/operating/main/manifest.json")) != manifest:
+        exe_name = "BIO-EMS-Hardware-Tester.exe"
+        if exe_name not in expected:
+            raise ValueError("Tester executable missing from the package")
+        with archive.open(members[exe_name]) as exe:
+            header = exe.read(64)
+            if len(header) != 64 or header[:2] != b"MZ":
+                raise ValueError("Tester executable is not a Windows program")
+            address = int.from_bytes(header[60:64], "little")
+            if not 64 <= address <= 1048576:
+                raise ValueError("Tester executable PE header location invalid")
+            exe.seek(address)
+            if exe.read(4) != b"PE\0\0":
+                raise ValueError("Tester executable PE header invalid")
+        tester_manifest = json.loads(read("firmware/operating-manifest.json"))
+        embedded_main = "firmware/operating/main/manifest.json"
+        if (tester_manifest.get("source_commit") != source
+                or tester_manifest.get("main_firmware_reproducible") is not True
+                or tester_manifest.get("main_firmware_manifest") != {
+                    "path": embedded_main, "sha256": expected[embedded_main]}
+                or json.loads(read(embedded_main)) != manifest):
             raise ValueError("Client and Tester Main manifests differ")
         if not manifest["segments"]:
             raise ValueError("Main package contains no segments")
@@ -101,17 +141,17 @@ def build(source, version, artifacts, out):
             hashes = [filehash(main / name), digest(read("firmware/operating/main/" + name))]
             if any(value != segment["sha256"] for value in hashes):
                 raise ValueError(f"Client and Tester Main firmware differ: {name}")
-        nano_name = checked_member(nano_manifest["hexFile"])
-        hashes = [filehash(nano / nano_name), digest(read("firmware/operating/nano-old/SIM_D4.ino.hex"))]
-        if any(value != nano_manifest["sha256"] for value in hashes):
-            raise ValueError("Client and Tester Nano old-bootloader firmware differ")
-        read("firmware/operating/nano-new/SIM_D4.ino.hex")
+        nano_manifest = verify_nano(nano, read, tester_manifest, source, "old")
+        new_manifest = verify_nano(nano_new, read, tester_manifest, source, "new")
+        if nano_manifest["firmwareVersion"] != new_manifest["firmwareVersion"]:
+            raise ValueError("Nano old/new firmware versions differ")
         read("NETWORK_QUALIFICATION.md")
 
     stage = out / "staged"
     stage.mkdir(parents=True)
     for source_dir, name in [(client, "01-Client-Setup"), (manufacturer, "02-Manufacturer-Setup"),
-                             (main, "04-Operating-Firmware/Main"), (nano, "04-Operating-Firmware/Nano")]:
+                             (main, "04-Operating-Firmware/Main"), (nano, "04-Operating-Firmware/Nano-old"),
+                             (nano_new, "04-Operating-Firmware/Nano-new")]:
         shutil.copytree(source_dir, stage / name)
     (stage / "03-Hardware-Tester").mkdir()
     shutil.copy2(tester, stage / "03-Hardware-Tester" / tester.name)
@@ -123,6 +163,8 @@ def build(source, version, artifacts, out):
     (stage / "START-HERE.txt").write_text(
         "Internal BIO-EMS bench candidate, not a production release.\n"
         "Verify SHA256SUMS.txt and review the client pilot signing / installation notes and the Tester guides.\n"
+        "For a controlled offline pilot lab only, the Manufacturer pilot-signing helper requires the\n"
+        "-ManufacturerTools switch to verify its separate certificate subject and thumbprint.\n"
         "Install the matching Client and Manufacturer tools. Open the Tester archive for the Windows EXE,\n"
         "operating firmware for both Nano bootloaders and the network qualification guide.\n"
         "First enrollment of an uncommissioned Main still requires the approved USB procedure.\n"

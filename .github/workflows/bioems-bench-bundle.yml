@@ -46,6 +46,10 @@ jobs:
           path: artifacts/nano
       - uses: actions/download-artifact@v4
         with:
+          name: BIO-EMS-SIM-D4-${{ github.sha }}-bench-new-bootloader
+          path: artifacts/nano-new
+      - uses: actions/download-artifact@v4
+        with:
           name: BIO-EMS-Hardware-Tester-Windows
           path: artifacts/tester
       - name: Check package assembly tests

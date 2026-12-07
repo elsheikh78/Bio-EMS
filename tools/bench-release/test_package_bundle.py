@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ class PackageTests(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         self.inputs = self.root / "artifacts"
-        for name in ("client", "manufacturer", "main", "nano", "tester"):
+        for name in ("client", "manufacturer", "main", "nano", "nano-new", "tester"):
             (self.inputs / name).mkdir(parents=True)
         for name, part in (("client", ""), ("manufacturer", "-Manufacturer-Tools")):
             root = self.inputs / name
@@ -24,12 +25,15 @@ class PackageTests(unittest.TestCase):
             (root / filename).write_bytes(name.encode())
             checksum = digest(name.encode())
             (root / "SHA256SUMS.txt").write_text(f"{checksum}  {filename}\n")
-            (root / "pilot.cer").write_bytes(b"fixture certificate")
-            (root / "CERTIFICATE-THUMBPRINT.txt").write_text("fixture")
-            if name == "client":
-                (root / "build-evidence.json").write_text(json.dumps({
-                    "signedSetupSha256": checksum, "signatureStatus": "Valid"
-                }))
+            certificate = name.encode() + b" fixture certificate"
+            thumbprint = hashlib.sha1(certificate, usedforsecurity=False).hexdigest().upper()
+            (root / "pilot.cer").write_bytes(certificate)
+            (root / "CERTIFICATE-THUMBPRINT.txt").write_text(thumbprint)
+            (root / "build-evidence.json").write_text(json.dumps({
+                "signedSetupSha256": checksum, "signatureStatus": "Valid",
+                "sourceCommit": SHA, "productVersion": VERSION, "setupFile": filename,
+                "signerThumbprint": thumbprint,
+            }))
         main = self.inputs / "main"
         main_manifest = json.dumps({
             "sourceCommit": SHA, "reproducibleBuild": True, "firmwareVersion": "0.1.0-pilot.12",
@@ -37,19 +41,36 @@ class PackageTests(unittest.TestCase):
         }).encode()
         (main / "manifest.json").write_bytes(main_manifest)
         (main / "app.bin").write_bytes(b"main")
-        nano = self.inputs / "nano"
-        (nano / "sim.hex").write_bytes(b"old")
-        (nano / "manifest.json").write_text(json.dumps({
-            "hexFile": "sim.hex", "sha256": digest(b"old"), "firmwareVersion": "0.1.0-bench.2"
-        }))
+        main_path = "firmware/operating/main/manifest.json"
+        operating = {
+            "source_commit": SHA,
+            "main_firmware_reproducible": True,
+            "main_firmware_manifest": {"path": main_path, "sha256": digest(main_manifest)},
+            "targets": {},
+        }
         self.tester_files = {
             "SOURCE_COMMIT.txt": (SHA + "\r\n").encode(),
             "NETWORK_QUALIFICATION.md": b"guide",
-            "firmware/operating/main/manifest.json": main_manifest,
+            "BIO-EMS-Hardware-Tester.exe": b"MZ" + bytes(58) + (64).to_bytes(4, "little") + b"PE\0\0",
+            main_path: main_manifest,
             "firmware/operating/main/app.bin": b"main",
-            "firmware/operating/nano-old/SIM_D4.ino.hex": b"old",
-            "firmware/operating/nano-new/SIM_D4.ino.hex": b"new",
         }
+        for folder, variant, baud in [("nano", "old", 57600), ("nano-new", "new", 115200)]:
+            nano = self.inputs / folder
+            data = variant.encode()
+            checksum = digest(data)
+            (nano / "sim.hex").write_bytes(data)
+            (nano / "manifest.json").write_text(json.dumps({
+                "hexFile": "sim.hex", "sha256": checksum, "firmwareVersion": "0.1.0-bench.2",
+                "target": "atmega328p-nano", "sourceCommit": SHA, "bootloader": variant, "baud": baud,
+            }))
+            nano_path = f"firmware/operating/nano-{variant}/SIM_D4.ino.hex"
+            self.tester_files[nano_path] = data
+            operating["targets"][f"nano-{variant}"] = {
+                "board": "nano", "baud": baud, "firmware": "0.1.0-bench.2",
+                "images": [{"path": nano_path, "sha256": checksum}],
+            }
+        self.tester_files["firmware/operating-manifest.json"] = json.dumps(operating).encode()
         self.make_tester()
 
     def make_tester(self):
@@ -88,4 +109,35 @@ class PackageTests(unittest.TestCase):
     def test_changed_setup_is_rejected(self):
         next((self.inputs / "client").glob("*.exe")).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Setup hash mismatch"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+
+    def test_missing_executable_is_rejected_even_with_self_consistent_zip(self):
+        del self.tester_files["BIO-EMS-Hardware-Tester.exe"]
+        self.make_tester()
+        with self.assertRaisesRegex(ValueError, "Tester executable missing"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+    def test_non_windows_executable_is_rejected(self):
+        self.tester_files["BIO-EMS-Hardware-Tester.exe"] = b"not a Windows program"
+        self.make_tester()
+        with self.assertRaisesRegex(ValueError, "not a Windows program"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+    def test_nano_new_reference_mismatch_is_rejected(self):
+        (self.inputs / "nano-new/sim.hex").write_bytes(b"wrong")
+        with self.assertRaisesRegex(ValueError, "Nano new-bootloader firmware differs"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+    def test_unverified_manufacturer_signer_is_rejected(self):
+        file = self.inputs / "manufacturer/build-evidence.json"
+        evidence = json.loads(file.read_text())
+        evidence["signatureStatus"] = "UnknownError"
+        file.write_text(json.dumps(evidence))
+        with self.assertRaisesRegex(ValueError, "Setup signature or source evidence mismatch"):
+            build(SHA, VERSION, self.inputs, self.root / "out")
+
+    def test_mismatched_manufacturer_certificate_is_rejected(self):
+        (self.inputs / "manufacturer/pilot.cer").write_bytes(b"other")
+        with self.assertRaisesRegex(ValueError, "Setup signature or source evidence mismatch"):
             build(SHA, VERSION, self.inputs, self.root / "out")

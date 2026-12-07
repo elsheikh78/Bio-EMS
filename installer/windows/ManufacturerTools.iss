@@ -5,12 +5,17 @@
   #error ProductVersion must be supplied by the controlled build
 #endif
 
+#ifndef SourceCommit
+  #error SourceCommit must be supplied by the controlled build
+#endif
+
 #define ProductName "BIO-EMS Manufacturer Tools"
 
 [Setup]
 AppId={{DAF41B2F-793B-4D49-B746-8D1476EA3994}
 AppName={#ProductName}
 AppVersion={#ProductVersion}
+VersionInfoProductTextVersion={#ProductVersion}+{#SourceCommit}
 DefaultDirName={autopf}\BIO-EMS Manufacturer Tools
 DefaultGroupName=BIO-EMS Manufacturer Tools
 ArchitecturesAllowed=x64compatible

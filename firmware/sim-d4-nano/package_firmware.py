@@ -3,13 +3,18 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 
 VERSION = "0.1.0-bench.2"
 
 
-def package(source: Path, destination: Path) -> None:
+def package(source: Path, destination: Path, bootloader: str = "old", source_commit: str | None = None) -> None:
+    if bootloader not in ("old", "new"):
+        raise ValueError("Unsupported Nano bootloader")
+    if source_commit is not None and not re.fullmatch(r"[a-f0-9]{40}", source_commit):
+        raise ValueError("Invalid source commit")
     if not source.is_file():
         raise FileNotFoundError(source)
     data = source.read_bytes()
@@ -24,7 +29,9 @@ def package(source: Path, destination: Path) -> None:
         "firmwareVersion": VERSION,
         "hexFile": target.name,
         "sha256": hashlib.sha256(data).hexdigest(),
-        "baud": 57600,
+        "baud": 57600 if bootloader == "old" else 115200,
+        "bootloader": bootloader,
+        **({"sourceCommit": source_commit} if source_commit else {}),
     }
     (destination / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -35,5 +42,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--hex", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--bootloader", choices=("old", "new"), default="old")
+    parser.add_argument("--source-commit")
     args = parser.parse_args()
-    package(args.hex, args.output_dir)
+    package(args.hex, args.output_dir, args.bootloader, args.source_commit)
