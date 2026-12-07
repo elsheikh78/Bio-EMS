@@ -118,7 +118,14 @@ jobs:
           $setup = Get-ChildItem -LiteralPath $output -Filter "BIO-EMS-Manufacturer-Tools-Setup-*-x64.exe" -File
           if (@($setup).Count -ne 1) { throw "Expected one Manufacturer Tools Setup" }
           $version = (Get-Content .\VERSION -Raw).Trim()
-          if ($setup.VersionInfo.ProductVersion -ne "$version+$env:GITHUB_SHA") { throw "Manufacturer Setup source metadata mismatch" }
+          $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup.FullName)
+          $productText = ([string]$versionInfo.ProductVersion).Trim()
+          $expectedProductText = "$version+${env:GITHUB_SHA}"
+          if ($productText -cne $expectedProductText -or
+              ([string]$versionInfo.ProductName).Trim() -cne "BIO-EMS Manufacturer Tools" -or
+              ([string]$versionInfo.FileDescription).Trim() -cne "BIO-EMS Manufacturer Tools Setup") {
+            throw "Manufacturer Setup source metadata mismatch (expected '$expectedProductText', got '$productText')"
+          }
           $evidencePath = Join-Path $output "build-evidence.json"
           @{
             schemaVersion = 1
