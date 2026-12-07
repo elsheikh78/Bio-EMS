@@ -35,6 +35,8 @@ class App:
   manual.bind('<Configure>',lambda event:manual_canvas.configure(scrollregion=manual_canvas.bbox('all')))
   manual_canvas.bind('<Configure>',lambda event:manual_canvas.itemconfigure(manual_window,width=event.width))
   self.tabs=tabs
+  from network_panel import install_panel
+  install_panel(tabs)
   firmware=ttk.Frame(tabs,padding=10); tabs.add(firmware,text='5  Flash QC firmware')
   ttk.Label(firmware,text='Flash isolated test firmware directly over USB',style='Status.TLabel').pack(anchor='w')
   ttk.Label(firmware,text='No Arduino IDE, Python or platform installation needed in the Windows package.\nThis replaces operating firmware. Restore the governed operating package before integrated use.\nESP32-S3: disconnect SD and other peripherals; test probe uses GPIO4 and 3V3.\nNano: disconnect HW-519 D0/D1 for flashing AND sensor readings. Use USB-only board power.',wraplength=1000).pack(anchor='w',pady=8)
