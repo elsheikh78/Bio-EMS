@@ -4,6 +4,7 @@ import re
 import time
 
 PROTOCOL = 'bioems-main-scan/1'
+CURRENT_MAIN_FIRMWARE = '0.1.0-pilot.12'
 
 
 def exchange(port, command, stop, timeout=12, clock=time.monotonic):
@@ -42,7 +43,7 @@ def identify(text):
     uid, firmware = field('hardware-uid'), field('firmware')
     if not re.fullmatch(r'[0-9a-fA-F]{12,64}', uid):
         raise ValueError('Invalid Main hardware UID')
-    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11'):
+    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11',CURRENT_MAIN_FIRMWARE):
         raise ValueError('Main firmware is not in the validated operational compatibility set')
     return uid, firmware
 
