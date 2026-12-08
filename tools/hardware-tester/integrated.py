@@ -4,14 +4,22 @@ import re
 import time
 
 PROTOCOL = 'bioems-main-scan/1'
+CURRENT_MAIN_FIRMWARE = '0.1.0-pilot.12'
+SERIAL_WRITE_TIMEOUT = 3
 
 
 def exchange(port, command, stop, timeout=12, clock=time.monotonic):
     # Only these read-only commands are permitted in this transport.
     if command not in ('status', 'simscan'):
         raise ValueError('Unsupported integrated test command')
-    port.reset_input_buffer()
-    port.write((command + '\n').encode('ascii'))
+    try:
+        port.reset_input_buffer()
+    except OSError as exc:
+        raise RuntimeError(f'Main {command}: USB receive buffer failed: {exc}') from exc
+    try:
+        port.write((command + '\n').encode('ascii'))
+    except OSError as exc:
+        raise RuntimeError(f'Main {command}: USB write failed: {exc}') from exc
     deadline = clock() + timeout
     lines = []
     total = 0
@@ -42,7 +50,7 @@ def identify(text):
     uid, firmware = field('hardware-uid'), field('firmware')
     if not re.fullmatch(r'[0-9a-fA-F]{12,64}', uid):
         raise ValueError('Invalid Main hardware UID')
-    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11'):
+    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11',CURRENT_MAIN_FIRMWARE):
         raise ValueError('Main firmware is not in the validated operational compatibility set')
     return uid, firmware
 

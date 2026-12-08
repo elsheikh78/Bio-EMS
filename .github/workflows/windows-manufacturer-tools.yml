@@ -6,6 +6,7 @@ name: Windows Manufacturer Tools
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     branches:
       - main
@@ -18,6 +19,8 @@ on:
       - "installer/windows/Start-ManufacturerOwnerSigner.ps1"
       - "installer/windows/New-ManufacturerToolsStaging.ps1"
       - "installer/windows/ManufacturerTools.iss"
+      - "installer/windows/Complete-SetupSigningEvidence.ps1"
+      - "installer/windows/Install-PilotSigningCertificate.ps1"
       - "VERSION"
   push:
     branches:
@@ -31,6 +34,8 @@ on:
       - "installer/windows/Start-ManufacturerOwnerSigner.ps1"
       - "installer/windows/New-ManufacturerToolsStaging.ps1"
       - "installer/windows/ManufacturerTools.iss"
+      - "installer/windows/Complete-SetupSigningEvidence.ps1"
+      - "installer/windows/Install-PilotSigningCertificate.ps1"
       - "VERSION"
 
 permissions:
@@ -101,7 +106,8 @@ jobs:
         run: |
           $stage = Join-Path $env:RUNNER_TEMP "bioems-manufacturer-tools"
           $version = (Get-Content .\VERSION -Raw).Trim()
-          & $env:BIOEMS_INNO_COMPILER "/Qp" "/DStageRoot=$stage" "/DProductVersion=$version" ".\installer\windows\ManufacturerTools.iss"
+          if ($env:GITHUB_SHA -notmatch '^[a-f0-9]{40}$' -or ("$version+$env:GITHUB_SHA").Length -gt 50) { throw "Invalid source-bound ProductVersion" }
+          & $env:BIOEMS_INNO_COMPILER "/Qp" "/DStageRoot=$stage" "/DProductVersion=$version" "/DSourceCommit=$env:GITHUB_SHA" ".\installer\windows\ManufacturerTools.iss"
           if ($LASTEXITCODE -ne 0) { throw "Manufacturer Tools compilation failed" }
 
       - name: Sign and verify Setup
@@ -111,6 +117,23 @@ jobs:
           $output = Join-Path $stage "output"
           $setup = Get-ChildItem -LiteralPath $output -Filter "BIO-EMS-Manufacturer-Tools-Setup-*-x64.exe" -File
           if (@($setup).Count -ne 1) { throw "Expected one Manufacturer Tools Setup" }
+          $version = (Get-Content .\VERSION -Raw).Trim()
+          $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup.FullName)
+          $productText = ([string]$versionInfo.ProductVersion).Trim()
+          $expectedProductText = "$version+${env:GITHUB_SHA}"
+          if ($productText -cne $expectedProductText -or
+              ([string]$versionInfo.ProductName).Trim() -cne "BIO-EMS Manufacturer Tools" -or
+              ([string]$versionInfo.FileDescription).Trim() -cne "BIO-EMS Manufacturer Tools Setup") {
+            throw "Manufacturer Setup source metadata mismatch (expected '$expectedProductText', got '$productText')"
+          }
+          $evidencePath = Join-Path $output "build-evidence.json"
+          @{
+            schemaVersion = 1
+            sourceCommit = $env:GITHUB_SHA
+            productVersion = $version
+            setupFile = $setup.Name
+            setupSha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          } | ConvertTo-Json | Set-Content -LiteralPath $evidencePath -Encoding ASCII
           $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=BIO-EMS Manufacturer Tools Pilot Code Signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(1)
           $certificatePath = Join-Path $output "BIO-EMS-Manufacturer-Tools-Pilot-Code-Signing.cer"
           Export-Certificate -Cert $certificate -FilePath $certificatePath -Type CERT | Out-Null
@@ -123,6 +146,10 @@ jobs:
           $certificate.Thumbprint | Set-Content -LiteralPath (Join-Path $output "CERTIFICATE-THUMBPRINT.txt") -Encoding ASCII
           $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($setup.Name)" | Set-Content -LiteralPath (Join-Path $output "SHA256SUMS.txt") -Encoding ASCII
+          $thumbprintPath = Join-Path $output "CERTIFICATE-THUMBPRINT.txt"
+          Copy-Item -LiteralPath ".\installer\windows\Install-PilotSigningCertificate.ps1" -Destination (Join-Path $output "Install-PilotSigningCertificate.ps1")
+          & (Join-Path $output "Install-PilotSigningCertificate.ps1") -CertificatePath $certificatePath -ThumbprintPath $thumbprintPath -ManufacturerTools
+          & ".\installer\windows\Complete-SetupSigningEvidence.ps1" -SetupPath $setup.FullName -EvidencePath $evidencePath -ChecksumPath (Join-Path $output "SHA256SUMS.txt") -ExpectedThumbprint $certificate.Thumbprint
 
       - name: Install and verify offline runtime
         shell: powershell
@@ -152,6 +179,8 @@ jobs:
           path: |
             ${{ runner.temp }}\bioems-manufacturer-tools\output\BIO-EMS-Manufacturer-Tools-Setup-*-x64.exe
             ${{ runner.temp }}\bioems-manufacturer-tools\output\SHA256SUMS.txt
+            ${{ runner.temp }}\bioems-manufacturer-tools\output\build-evidence.json
+            ${{ runner.temp }}\bioems-manufacturer-tools\output\Install-PilotSigningCertificate.ps1
             ${{ runner.temp }}\bioems-manufacturer-tools\output\CERTIFICATE-THUMBPRINT.txt
             ${{ runner.temp }}\bioems-manufacturer-tools\output\BIO-EMS-Manufacturer-Tools-Pilot-Code-Signing.cer
           if-no-files-found: error

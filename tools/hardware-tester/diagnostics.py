@@ -1,5 +1,6 @@
 from security_status import summarize as summarize_security
-"""Bounded capture of pilot.11 bench commands. Never flashes, pairs or sends SMS."""
+from integrated import CURRENT_MAIN_FIRMWARE
+"""Bounded capture of operating Main bench commands. Never flashes, pairs or sends SMS."""
 import re
 import time
 
@@ -8,8 +9,14 @@ COMMANDS = (('status', 5), ('storage', 3), ('rtc', 3), ('simscan', 12), ('gsmdia
 def collect(port, clock=time.monotonic):
  records=[]; total=0
  for command, timeout in COMMANDS:
-  port.reset_input_buffer()
-  port.write((command+'\n').encode('ascii'))
+  try:
+   port.reset_input_buffer()
+  except OSError as exc:
+   raise RuntimeError(f'{command}: USB receive buffer failed: {exc}') from exc
+  try:
+   port.write((command+'\n').encode('ascii'))
+  except OSError as exc:
+   raise RuntimeError(f'{command}: USB write failed: {exc}') from exc
   deadline=clock()+timeout; chunks=[]; complete=False
   while clock()<deadline:
    raw=port.read_until(b'\n',size=4097)
@@ -23,5 +30,5 @@ def collect(port, clock=time.monotonic):
     complete=True
     break
   records.append({'command':command,'complete':complete,'output':''.join(chunks)})
- return {'expected_firmware':'0.1.0-pilot.11','source':'USB operational console',
+ return {'expected_firmware':CURRENT_MAIN_FIRMWARE,'source':'USB operational console',
          'commands':records,'security_status':summarize_security('\n'.join(r['output'] for r in records if r['command']=='status')),'automatic_disposition':False}

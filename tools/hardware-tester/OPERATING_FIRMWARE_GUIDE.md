@@ -43,6 +43,15 @@ Do not interpret successful upload as restoration of platform commissioning.
    pilot.12 and valid hardware UID. No network, platform login or pairing is needed.
 5. Preserve logs under `%LOCALAPPDATA%/BIO-EMS-Hardware-Tester/firmware-events`.
 
+## Check Main without programming again
+
+For an isolated USB-only ESP32-S3, stop any run, select its COM port in
+Test setup, and choose **Read Main status (no flash)** in tab 6. This
+asks for live console status and checks the reported firmware. It does
+not run the upload tool, pair, or validate the RS485 wiring. If the port
+fails on write or no status is returned, stop and check the selected
+USB-UART port rather than flashing again.
+
 ## Reconnect and run
 
 Power OFF before wiring. Use the verified project RS485 interface and approved

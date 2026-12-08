@@ -55,6 +55,7 @@ if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
 $evidence = [ordered]@{
     schemaVersion = 1
     productVersion = $version
+    sourceCommit = $sourceCommit
     setupFile = [System.IO.Path]::GetFileName($setupPath)
     # This is intentionally the unsigned compiler output hash; the signing workflow records signedSetupSha256 after Authenticode signing.
     setupSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath).Hash.ToLowerInvariant()

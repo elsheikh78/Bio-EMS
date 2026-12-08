@@ -100,12 +100,29 @@ class OperatingTests(unittest.TestCase):
   stream=MagicMock();stream.read.return_value=self.reply(2);serial=MagicMock();serial.Serial.return_value.__enter__.return_value=stream
   with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'):
    r=operating.verify_runtime('COM7','nano-new',2)
-  self.assertEqual(r['sim_address'],2);serial.Serial.assert_called_once_with('COM7',9600,timeout=.4)
+  self.assertEqual(r['sim_address'],2);serial.Serial.assert_called_once_with('COM7',9600,timeout=.4,write_timeout=3)
  def test_main_runtime_uses_status_not_provisioning(self):
-  serial=MagicMock()
-  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('integrated.exchange',return_value='status') as exchange,patch('integrated.identify',return_value=('a'*12,'0.1.0-pilot.12')):
-   r=operating.verify_runtime('COM3','esp32s3',1)
-  self.assertEqual(r['firmware'],'0.1.0-pilot.12');self.assertEqual(exchange.call_args.args[1],'status')
+  stream=MagicMock()
+  serial=MagicMock();serial.Serial.return_value.__enter__.return_value=stream
+  stream.read_until.side_effect=[b'hardware-uid: aabbccddeeff\r\n',b'firmware: 0.1.0-pilot.12\r\n',b'bioems> ']
+  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('operating.run_command'):
+   r,_=operating.perform(self.root,'esp32s3','COM3','unit','op',self.root/'events',lambda s:None)
+  self.assertTrue(r['success'],r.get('error'));self.assertEqual(r['runtime']['firmware'],'0.1.0-pilot.12')
+  self.assertEqual(r['runtime']['uid'],'aabbccddeeff');stream.write.assert_called_once_with(b'status\n')
+  serial.Serial.assert_called_once_with('COM3',115200,timeout=.3,write_timeout=3)
+ def test_main_usb_write_timeout_reports_stage_without_flash(self):
+  stream=MagicMock();stream.write.side_effect=OSError('Write timeout')
+  serial=MagicMock();serial.Serial.return_value.__enter__.return_value=stream
+  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('operating.run_command') as upload:
+   with self.assertRaisesRegex(RuntimeError,'status: USB write failed: Write timeout'):
+    operating.verify_runtime('COM3','esp32s3',1)
+  upload.assert_not_called();stream.read_until.assert_not_called()
+ def test_main_flash_fails_if_runtime_reports_other_compatible_version(self):
+  stream=MagicMock();serial=MagicMock();serial.Serial.return_value.__enter__.return_value=stream
+  stream.read_until.side_effect=[b'hardware-uid: aabbccddeeff\n',b'firmware: 0.1.0-pilot.11\n',b'bioems> ']
+  with patch.dict(sys.modules,{'serial':serial}),patch('operating.time.sleep'),patch('operating.run_command'):
+   r,_=operating.perform(self.root,'esp32s3','COM3','unit','op',self.root/'events',lambda s:None)
+  self.assertFalse(r['success']);self.assertIn('expected 0.1.0-pilot.12',r['error'])
 
 class OperatingPackageTests(unittest.TestCase):
  setUp=OperatingTests.setUp
