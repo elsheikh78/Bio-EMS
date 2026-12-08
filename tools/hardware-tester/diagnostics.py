@@ -9,8 +9,14 @@ COMMANDS = (('status', 5), ('storage', 3), ('rtc', 3), ('simscan', 12), ('gsmdia
 def collect(port, clock=time.monotonic):
  records=[]; total=0
  for command, timeout in COMMANDS:
-  port.reset_input_buffer()
-  port.write((command+'\n').encode('ascii'))
+  try:
+   port.reset_input_buffer()
+  except OSError as exc:
+   raise RuntimeError(f'{command}: USB receive buffer failed: {exc}') from exc
+  try:
+   port.write((command+'\n').encode('ascii'))
+  except OSError as exc:
+   raise RuntimeError(f'{command}: USB write failed: {exc}') from exc
   deadline=clock()+timeout; chunks=[]; complete=False
   while clock()<deadline:
    raw=port.read_until(b'\n',size=4097)

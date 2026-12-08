@@ -60,6 +60,7 @@ class App:
   actions=ttk.Frame(operating); actions.pack(anchor='w',pady=8)
   ttk.Button(actions,text='Detect operating target',command=lambda:self.flash_operating(True)).pack(side='left',padx=4)
   ttk.Button(actions,text='Flash operating firmware and verify',command=lambda:self.flash_operating(False)).pack(side='left',padx=4)
+  ttk.Button(actions,text='Read Main status (no flash)',command=self.read_main_status).pack(side='left',padx=4)
   self.operating_state=tk.StringVar(value='Ready. Operating images are separate from isolated QC images.')
   ttk.Label(operating,textvariable=self.operating_state,wraplength=1000).pack(anchor='w',pady=5)
   self.operating_log=tk.Text(operating,height=18,wrap='word',state='disabled');self.operating_log.pack(fill='both',expand=True)
@@ -168,7 +169,8 @@ class App:
     import serial
     if not self.fields['port'].get(): raise ValueError('Select a USB serial port')
     if PROFILES[c['profile']][0]=='main-rs485' and not messagebox.askokcancel('Integrated operational test','Connect Main USB-UART only to the PC. Both boards require operating firmware, not QC sketches. Confirm approved power/RS485 wiring. Nano USB must be disconnected. Opening COM may reset Main. This test polls Main simscan; it does not flash or commission.'): return
-    self.port=serial.Serial(self.fields['port'].get(),115200,timeout=.3)
+    from integrated import SERIAL_WRITE_TIMEOUT
+    self.port=serial.Serial(self.fields['port'].get(),115200,timeout=.3,write_timeout=SERIAL_WRITE_TIMEOUT)
     self.port.reset_input_buffer()
    self.rid=self.store.start(c,'DEMO' if demo else 'HARDWARE'); self.capture=Capture(self.store,self.rid,time.monotonic)
    if not demo and self.last_flash and self.last_flash['success'] and self.last_flash['operation']=='flash' and self.last_flash['unit']==c['unit'] and self.last_flash['port']==self.fields['port'].get() and self.last_flash.get('runtime',{}).get('board')==PROFILES[c['profile']][0]:
@@ -232,6 +234,13 @@ class App:
    except queue.Empty: break
    if kind=='operating_log':
     self.operating_log.configure(state='normal');self.operating_log.insert('end',value+'\n');self.operating_log.see('end');self.operating_log.configure(state='disabled');continue
+   if kind=='main_status_done':
+    self.flash_running=False; ok,output=value
+    self.operating_state.set(output)
+    self.operating_log.configure(state='normal'); self.operating_log.insert('end',output+'\n'); self.operating_log.see('end'); self.operating_log.configure(state='disabled')
+    if ok:messagebox.showinfo('Main status',output)
+    else:messagebox.showerror('Main status unavailable',output)
+    continue
    if kind=='operating_done':
     self.flash_running=False;record,path=value
     self.operating_state.set(('SUCCESS' if record['success'] else 'FAILED')+' | Evidence: '+str(path))
@@ -343,6 +352,24 @@ class App:
    except Exception as exc:record={'success':False,'operation':'detect' if detect else 'flash','error':str(exc)};path=self.home/'firmware-events'
    self.messages.put((None,'operating_done',(record,path)))
   threading.Thread(target=work,daemon=True).start()
+ def read_main_status(self):
+  if self.active or self.diag_running or self.flash_running:
+   return messagebox.showwarning('Operation active','Finish the current operation first.')
+  name=self.fields['port'].get()
+  if not name:return messagebox.showwarning('Select port','Select the Main USB-UART COM port in Test setup.')
+  if not messagebox.askokcancel('Read Main status','Confirm one isolated Main on USB-UART only. This sends status only; it does not flash or pair. Opening COM may reset Main.'):return
+  self.flash_running=True;self.operating_state.set(f'Reading Main status on {name}. No flash write.')
+  def work():
+   try:
+    from operating import verify_runtime
+    from integrated import CURRENT_MAIN_FIRMWARE
+    status=verify_runtime(name,'esp32s3',1)
+    firmware=status['firmware']
+    ok=firmware==CURRENT_MAIN_FIRMWARE
+    result=f"{name}: Main replied; firmware: {firmware}. Expected: {CURRENT_MAIN_FIRMWARE}. No flash write."
+   except Exception as exc: ok,result=False,f'{name}: {exc}'
+   self.messages.put((None,'main_status_done',(ok,result)))
+  threading.Thread(target=work,daemon=True).start()
  def main_diagnostics(self):
   if not self.active or self.demo or PROFILES[self.capture.config['profile']][1]!=0:
    return messagebox.showwarning('Manual hardware run required','Start Main + 1 SIM / Rev B (or Assembly manual scope) in HARDWARE mode first.')
@@ -355,7 +382,8 @@ class App:
    try:
     import serial
     from diagnostics import collect
-    with serial.Serial(name,115200,timeout=.25) as port:
+    from integrated import SERIAL_WRITE_TIMEOUT
+    with serial.Serial(name,115200,timeout=.25,write_timeout=SERIAL_WRITE_TIMEOUT) as port:
      time.sleep(2)
      result=collect(port)
    except Exception as exc: result={'error':str(exc),'automatic_disposition':False}

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from flashing import checked_file, run_command
-from integrated import CURRENT_MAIN_FIRMWARE
+from integrated import CURRENT_MAIN_FIRMWARE, SERIAL_WRITE_TIMEOUT
 
 TARGETS = {'Main ESP32-S3 pilot.12':'esp32s3', 'Nano bench.2 classic bootloader 57600':'nano-old',
            'Nano bench.2 new bootloader 115200':'nano-new'}
@@ -85,10 +85,10 @@ def verify_runtime(port,target,address):
     if target=='esp32s3':
         from integrated import exchange,identify
         import threading
-        with serial.Serial(port,115200,timeout=.3) as stream:
+        with serial.Serial(port,115200,timeout=.3,write_timeout=SERIAL_WRITE_TIMEOUT) as stream:
             time.sleep(2);uid,firmware=identify(exchange(stream,'status',threading.Event()))
         return {'board':'esp32s3','uid':uid,'firmware':firmware,'verification':'Main console identity; no commissioning performed'}
-    with serial.Serial(port,9600,timeout=.4) as stream:
+    with serial.Serial(port,9600,timeout=.4,write_timeout=SERIAL_WRITE_TIMEOUT) as stream:
         time.sleep(2)
         request=bytes([address,3,0,0,0,4]);request+=crc16(request).to_bytes(2,'little')
         for _ in range(3):

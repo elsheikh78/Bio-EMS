@@ -18,6 +18,11 @@ class DiagnosticTests(unittest.TestCase):
   self.assertFalse(r['automatic_disposition'])
   self.assertNotIn(b'gsmtest',b''.join(p.sent))
   self.assertNotIn(b'settime',b''.join(p.sent))
+ def test_usb_write_fails_at_the_current_command(self):
+  p=FakePort()
+  def write(_):raise OSError('Write timeout')
+  p.write=write
+  with self.assertRaisesRegex(RuntimeError,'status: USB write failed: Write timeout'):collect(p)
  def test_output_limit(self):
   p=FakePort();p.read_until=lambda *a,**k:b'x'*4097
   with self.assertRaises(ValueError):collect(p)
