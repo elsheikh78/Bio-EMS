@@ -37,6 +37,20 @@ export class DeviceProvisioningLocalClient {
       });
       const payload = (await response.json()) as unknown;
       if (!response.ok) {
+        if (
+          path === "/flash" &&
+          response.status === 409 &&
+          payload &&
+          typeof payload === "object" &&
+          "code" in payload &&
+          payload.code === "DEVICE_FIRMWARE_VERSION_MISMATCH"
+        ) {
+          throw new AppError(
+            "Controlled firmware does not match the installation device target; no flash performed",
+            409,
+            "DEVICE_FIRMWARE_VERSION_MISMATCH"
+          );
+        }
         throw unavailable(
           `Local device provisioner rejected the operation with HTTP ${response.status}`
         );
@@ -119,14 +133,14 @@ export class DeviceProvisioningLocalClient {
     }>("/validate-tls", { method: "POST", body: { platformUrl } });
   }
 
-  flash(port: string) {
+  flash(port: string, expectedFirmwareVersion?: string) {
     return this.request<{
       port: string;
       firmwareVersion: string;
       protocolVersion: string;
       bindingSchemaVersion: number;
       toolOutput: string;
-    }>("/flash", { method: "POST", body: { port }, timeoutMs: 210_000 });
+    }>("/flash", { method: "POST", body: { port, expectedFirmwareVersion }, timeoutMs: 210_000 });
   }
 
   provision(

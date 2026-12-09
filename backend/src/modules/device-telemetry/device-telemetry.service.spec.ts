@@ -47,6 +47,19 @@ describe("device telemetry ingress", () => {
       })
     );
   });
+  it("routes all 16 Direct channel readings without exposing physical bus/ROM metadata", async () => {
+    process.mockClear();
+    const sensors = Array.from({ length: 16 }, (_, index) => ({
+      channel: index + 1,
+      value: index + 0.5,
+    }));
+    expect(await service.accept(bindingId, token, { sensors })).toBe(true);
+    expect(process).toHaveBeenCalledWith(
+      "bioems/MANIAL/telemetry/D001",
+      expect.objectContaining({ sensors })
+    );
+  });
+
   it("rejects a wrong secret and duplicate or out-of-range channels", async () => {
     process.mockClear();
     expect(

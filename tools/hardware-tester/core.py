@@ -35,6 +35,8 @@ BASE_CHECK_KEYS = tuple(CHECKS)
 # Shared power semantics keep numeric meter validation for the qualification scope.
 CHECKS.update({k:v for k,v in QUALIFICATION_CHECKS.items() if k not in CHECKS})
 PROFILES[QUALIFICATION_PROFILE] = ('manual', 0)
+for _n in range(1, 17):
+ PROFILES[f'Main Direct / {_n} DS18B20'] = ('main-direct', _n)
 
 def utc():
  return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -49,6 +51,8 @@ def validate_config(c):
  if PROFILES[c['profile']][0] == 'main-rs485':
   if type(c.get('sim_address')) is not int or c['sim_address'] not in range(1,5): raise ValueError('SIM address must be 1 to 4')
   if c['stale_s'] < 20: raise ValueError('Integrated polling requires freshness gap >= 20 s')
+ if PROFILES[c['profile']][0] == 'main-direct' and c['stale_s'] < 20:
+  raise ValueError('Direct polling requires freshness gap >= 20 s')
  for k in ('unit', 'operator', 'procedure'):
   if not str(c.get(k, '')).strip(): raise ValueError('Required: ' + k)
  for k in ('minimum_c','maximum_c','duration_s','min_samples','max_error_pct','max_span_c','stale_s'):
@@ -117,16 +121,18 @@ CREATE TABLE IF NOT EXISTS seals(run_id TEXT PRIMARY KEY, event_count INTEGER, l
   return {'id':row[0], 'started':row[1], 'ended':row[2], 'config':json.loads(row[3]), 'mode':row[4], 'events':events, 'integrity':bool(intact), 'last_hash':previous}
 
 def parse_frame(line, expected_board):
+ expected_protocol={'main-rs485':'bioems-main-scan/1','main-direct':'bioems-direct-scan/1'}.get(expected_board, PROTOCOL)
+ limit=16 if expected_board=='main-direct' else 4
  frame=json.loads(line)
- if not isinstance(frame,dict) or frame.get('protocol') != ('bioems-main-scan/1' if expected_board=='main-rs485' else PROTOCOL) or frame.get('board') != expected_board: raise ValueError('Wrong protocol / board: use supplied QC firmware')
+ if not isinstance(frame,dict) or frame.get('protocol') != expected_protocol or frame.get('board') != expected_board: raise ValueError('Wrong protocol / board: use supplied QC firmware')
  if not isinstance(frame.get('uid'),str) or not frame['uid'] or len(frame['uid']) > 64: raise ValueError('Missing board identity')
  if not isinstance(frame.get('firmware'),str) or not frame['firmware']: raise ValueError('Missing firmware identity')
  for k in ('seq','uptime_ms'):
   if isinstance(frame.get(k),bool) or not isinstance(frame.get(k),int) or frame[k]<0: raise ValueError('Invalid sequence/time')
- if not isinstance(frame.get('channels'),list) or len(frame['channels'])>4: raise ValueError('Invalid channels')
+ if not isinstance(frame.get('channels'),list) or len(frame['channels'])>limit: raise ValueError('Invalid channels')
  seen=set()
  for c in frame['channels']:
-  if not isinstance(c,dict) or type(c.get('channel')) is not int or c['channel'] not in range(1,5) or c['channel'] in seen: raise ValueError('Invalid/duplicate channel')
+  if not isinstance(c,dict) or type(c.get('channel')) is not int or c['channel'] not in range(1,limit+1) or c['channel'] in seen: raise ValueError('Invalid/duplicate channel')
   seen.add(c['channel'])
   if c.get('status') not in ('ok','missing','crc','invalid','multiple','parasite'): raise ValueError('Unknown channel status')
   if c['status']=='ok':
@@ -144,6 +150,7 @@ class Capture:
   try:
    f=parse_frame(line,board)
    identity=(f['board'],f['uid'],f['firmware'])
+   if board=='main-direct' and {x['channel'] for x in f['channels']}!=set(range(1,channels+1)): raise ValueError('Wrong Direct-16 run population')
    if board=='main-rs485' and f.get('sim_address')!=self.config['sim_address']: raise ValueError('Wrong SIM address')
    if self.identity and self.identity!=identity: raise ValueError('Device/firmware identity changed: start a separate run')
    if self.seq is not None and (f['seq']<=self.seq or f['uptime_ms']<=self.uptime): raise ValueError('Duplicate/out-of-order sample or board reset')

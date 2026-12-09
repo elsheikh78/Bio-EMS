@@ -1,5 +1,24 @@
 # BIO-EMS Hardware Tester 0.7.3
 
+## Direct-16 engineering candidate
+
+For Main ESP32-S3 operating firmware **pilot.13**, use **1 Test setup → Main
+Direct / 1–16 DS18B20**, choose the Main USB-UART COM port, enter
+the bench unit and operator, then **Start hardware run**. Tab 2 shows the bus,
+ROM, temperature and fault status of each channel. This is read-only and
+requires no platform login or SIM address. On an unbound bench board,
+the tester sorts the first full population by bus and ROM and keeps those
+channels stable for the run; these are not operational bindings. On a bound
+Direct device it uses the configured channel assignments. Stop and start a
+new run when adding or physically moving a probe. Tab **6 Operating firmware**
+can read Main status without flashing.
+
+Do not use GPIO4 from the older single-sensor QC sketch with the operating SD
+module. See the [Direct-16 wiring and qualification candidate](../../docs/current/DIRECT-16-DS18B20.md).
+The sections below describe legacy operation and historical evidence; a
+Direct bench run does not qualify installed wiring or production readiness.
+
+
 > Current baseline — 1 December 2026: product 0.20.1 maintenance candidate (not yet tagged/published), Hardware Tester 0.7.3, Main pilot.12, Nano bench.2, HQT-5 / 25 steps. The historical 0.7.0/HQT-3 section below is retained as a dated record; current qualification and release authority is [HARDWARE-AND-FIRMWARE](../../docs/current/HARDWARE-AND-FIRMWARE.md) and [PROJECT_STATE](../../PROJECT_STATE.md). Use the current pilot.12 operating firmware, not the superseded pilot.11 instructions.
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/tools/hardware-tester/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.

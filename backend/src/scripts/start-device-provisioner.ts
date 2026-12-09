@@ -8,7 +8,10 @@ import {
   localProvisionerProvisionSchema,
   localProvisionerTlsSchema,
 } from "../modules/device-provisioning/device-provisioning.schema";
-import { LocalProvisioningRunner } from "../modules/device-provisioning/device-provisioning.runner";
+import {
+  DeviceFirmwareVersionMismatch,
+  LocalProvisioningRunner,
+} from "../modules/device-provisioning/device-provisioning.runner";
 import { SimFlashingRunner } from "../modules/device-provisioning/sim-flashing.runner";
 
 function required(name: string): string {
@@ -101,7 +104,7 @@ export function createDeviceProvisionerApp(
   app.post("/flash", async (request, response, next) => {
     try {
       const input = localProvisionerFlashSchema.parse(request.body);
-      response.json(await runner.flash(input.port));
+      response.json(await runner.flash(input.port, input.expectedFirmwareVersion));
     } catch (error) {
       next(error);
     }
@@ -125,6 +128,10 @@ export function createDeviceProvisionerApp(
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
     if (error instanceof z.ZodError) {
       response.status(400).json({ code: "PROVISIONER_REQUEST_INVALID" });
+      return;
+    }
+    if (error instanceof DeviceFirmwareVersionMismatch) {
+      response.status(409).json({ code: "DEVICE_FIRMWARE_VERSION_MISMATCH" });
       return;
     }
     const message = error instanceof Error ? error.message : "Provisioning operation failed";

@@ -148,6 +148,7 @@ export const listDeviceProvisioningTargets = asyncHandler(
               siteName: site?.name ?? device.siteCode,
               model: device.model ?? null,
               firmwareVersion: device.firmwareVersion ?? null,
+              ...(device.sensorAcquisition ? { sensorAcquisition: device.sensorAcquisition } : {}),
               bound: Boolean(binding),
               hardwareUid: binding?.hardwareUid ?? null,
               platformBindingId: binding?.platformBindingId ?? null,
@@ -228,7 +229,10 @@ export const flashAndBindInstallationDevice = asyncHandler(
       );
     }
 
-    const flashed = await deviceProvisioningLocalClient.flash(port);
+    const flashed = await deviceProvisioningLocalClient.flash(
+      port,
+      target.device.firmwareVersion ?? undefined
+    );
     if (
       target.device.firmwareVersion &&
       flashed.firmwareVersion !== target.device.firmwareVersion

@@ -6,6 +6,50 @@
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
+## Direct-16 acquisition — pilot.13 candidate
+
+This firmware supports the `direct-ds18b20` device profile, up to 16 individually
+mapped DS18B20s on eight independent 1-Wire data buses. No Nano, SIM-D4, HW-519, or
+RS485 wiring is needed in Direct mode. SIM800L is the independent cellular modem
+and remains available. W5500 (GPIO10–13), microSD (GPIO4–7), RTC I²C
+(GPIO8/9), and SIM800L UART (GPIO14/21) retain their existing electrical contracts;
+an enabled peripheral or configurable mains/battery input conflicting with the
+Direct GPIOs prevents Direct initialization.
+
+| Direct bus | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ESP32-S3 data GPIO | 1 | 2 | 15 | 16 | 39 | 40 | 41 | 42 |
+
+These are candidate pins for the documented ESP32-S3 DevKitC-1, not validation of
+an unknown clone or existing extension-board wiring. B5–B8 require the external
+GPIO JTAG group unused. GPIO17/18 remain available for legacy builds and do not
+participate in Direct acquisition. Use an isolated bench assembly first.
+Each populated bus starts with one 4.7 kΩ pull-up to regulated 3.3 V; never pull an
+ESP32-S3 pin to 5 V. Probes use externally powered three-wire wiring, with data
+and ground routed as a pair. Begin with one probe per cable/bus for Manial and qualify
+the actual cable runs. Do not fan long point-to-point cables out as a passive
+star from a single bus. A resistance value and GPIO assignment do not establish
+an allowed cable length; qualify rises, CRC, sensor faults, noise, and recovery.
+
+The controlled installation profile maps `channel` 1–16 to `sensorBus` 1–8 and
+a 16-digit uppercase family-28 `sensorRom` (CRC last). Use the same binding,
+health, HTTPS telemetry, alarm and SD replay protocols; missing or invalid
+probes never shift downstream channels or emit guessed data. For a new Direct
+site use a fresh logical-device configuration, record the ROM for each location,
+and pair through the usual governed workflow. Existing queued records are not
+converted when changing profile; back them up or resolve them before reassignment.
+Legacy installations with missing acquisition metadata keep RS485 behavior.
+
+`directscan` is a read-only USB command for an unbound bench board or bound Direct
+device. It reports bus numbering/GPIO, bus status, ROM, status and temperature
+for discovered probes; configured probes also report channel, and mapped missing
+probes retain their slots. Status 0 is OK, 1 is missing, 2 is CRC/data error and 3
+is a bus fault (including unsupported parasite powering). A truncated inventory is
+not acceptance. A successful diagnostic establishes neither site commissioning nor
+continuous monitoring. Verify 2, 4 and 8 probes at Manial, then qualify 16 before
+claiming release capacity; check traces and a full cold start, disconnect/reconnect,
+temperature/reference comparison, W5500/SD/RTC coexistence and SIM800L activity.
+
 ## Current operating/testing boundary — 31 October 2026
 
 Tester 0.7.2 flashes isolated QC in tab 5 and restores operating pilot.11 in tab 6; tab 7 records HQT-4 with 21 ordered checks for new runs. Main uses one shared 9600 RS485 bus. Automated integrated Tester acquisition observes one selected Nano/four probes. Physical acceptance remains open. The pilot firmware sends live/replay samples over HTTPS through the device telemetry bridge; native MQTT topic configuration does not prove native MQTT publishing. HTTPS endpoint-name checking is required in this candidate. Provisioning verifies the controlled certificate SAN against the configured DNS/IP origin before flashing; existing installations need the coordinated rollout in docs/security/MAIN-TLS-ENDPOINT-IDENTITY-WORK-PACKAGE.md.

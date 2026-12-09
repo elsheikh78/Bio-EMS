@@ -236,3 +236,54 @@ describe("InstallationBuilder identifiers and snapshot", () => {
     expect(validBuilder(areas, devices)).toBe(false);
   });
 });
+
+describe("Direct DS18B20 installation builder", () => {
+  it("starts in Direct mode and round-trips 1-Wire slot metadata without SIM-D4", () => {
+    const { devices } = builderStateFromSnapshot(undefined, context.site.code);
+    expect(devices).toEqual([
+      { deviceId: "D001", sensorAcquisition: "direct-ds18b20" },
+    ]);
+    const areas = [
+      {
+        code: "A01",
+        name: "Cold room",
+        telemetries: [
+          {
+            code: "S1",
+            name: "Probe",
+            type: "TEMPERATURE" as const,
+            unit: "°C",
+            deviceId: "D001",
+            channel: 16,
+            sensorBus: 8,
+            sensorRom: "2801000000000029",
+            warningDelaySeconds: 0,
+            criticalDelaySeconds: 0,
+            calibrationOffset: 0,
+          },
+        ],
+      },
+    ];
+    expect(validBuilder(areas, devices)).toBe(true);
+    const snapshot = buildSnapshot(context, areas, devices);
+    const [device] = snapshot.devices;
+    expect(device).not.toHaveProperty("simModules");
+    expect(device?.firmwareVersion).toBe("0.1.0-pilot.13");
+    expect(builderStateFromSnapshot(snapshot, context.site.code).areas).toEqual(
+      areas,
+    );
+    expect(
+      validBuilder(
+        [
+          {
+            ...areas[0]!,
+            telemetries: [
+              { ...areas[0]!.telemetries[0]!, sensorRom: "2801000000000000" },
+            ],
+          },
+        ],
+        devices,
+      ),
+    ).toBe(false);
+  });
+});

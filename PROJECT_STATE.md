@@ -6,6 +6,16 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
+## Direct-16 general-purpose engineering candidate — 9 December 2026
+
+The general-purpose Direct-16 profile targets one ESP32-S3 with up to sixteen
+DS18B20 probes, configured per site. El Manial is the first planned eight-probe
+installation, not a fixed device profile. The new topology omits
+Nano/SIM-D4 and RS485 and retains W5500, microSD, RTC and SIM800L. It is a
+separate engineering candidate and does not alter the delivered baseline
+below or approve field wiring, a rollout, or a release. See the
+[Direct-16 design and acceptance plan](docs/current/DIRECT-16-DS18B20.md).
+
 ## Current delivered operating-firmware package baseline — 2 December 2026
 
 **Conversation delivery record:** the package previously handed to the owner was reported as `BIO-EMS-Delivery-94e94d2e.zip`, built for commit `94e94d2e78ad69655bb64d1457162be689f240d3` (merge PR #330). Its reported contents identify product `0.20.1` candidate, Hardware Tester `0.7.3`, Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, and HQT-5 / 25 steps. The reported ZIP SHA-256 is `9d18fcaf2908e0bf03fee4cc5922ce9185b55be027ec8706c6ff9e9623e1f5a7`.

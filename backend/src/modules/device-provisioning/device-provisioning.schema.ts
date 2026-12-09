@@ -97,6 +97,7 @@ export const deviceProvisioningFlashBindSchema = z
 export const localProvisionerFlashSchema = z
   .object({
     port: windowsSerialPortSchema,
+    expectedFirmwareVersion: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 

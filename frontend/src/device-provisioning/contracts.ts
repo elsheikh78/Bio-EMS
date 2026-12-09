@@ -64,6 +64,9 @@ export const deviceProvisioningTargetsSchema = z
                 siteName: z.string().min(1),
                 model: z.string().nullable(),
                 firmwareVersion: z.string().nullable(),
+                sensorAcquisition: z
+                  .enum(["direct-ds18b20", "rs485-sim-d4"])
+                  .optional(),
                 bound: z.boolean(),
                 hardwareUid: z.string().nullable(),
                 platformBindingId: z.string().uuid().nullable(),

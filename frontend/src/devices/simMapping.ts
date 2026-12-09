@@ -7,3 +7,8 @@ export function simMappingLabel(channel: number, ar: boolean): string {
     ? `SIM ${address} · المدخل ${input} · القناة ${channel}`
     : `SIM ${address} · Input ${input} · Channel ${channel}`;
 }
+
+// Inventory and commissioning views can contain either controller topology.
+export function sensorChannelLabel(channel: number, ar: boolean): string {
+  return ar ? `القناة ${channel}` : `Channel ${channel}`;
+}
