@@ -1,4 +1,4 @@
-# BIO-EMS Hardware Tester 0.7.3
+# BIO-EMS Hardware Tester 0.8.0 candidate
 
 ## Direct-16 engineering candidate
 
