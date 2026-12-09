@@ -1,4 +1,4 @@
-import { simMappingLabel } from "../devices/simMapping";
+import { sensorChannelLabel } from "../devices/simMapping";
 import {
   Alert,
   Box,
@@ -401,7 +401,7 @@ export function CommissioningPage() {
                     <TableCell>{item.roomCode}</TableCell>
                     <TableCell>
                       {item.deviceIdentity} ·{" "}
-                      {simMappingLabel(item.channel, language === "ar")}
+                      {sensorChannelLabel(item.channel, language === "ar")}
                     </TableCell>
                     <TableCell>
                       <Chip

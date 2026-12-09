@@ -1,4 +1,4 @@
-import { simMappingLabel } from "../devices/simMapping";
+import { sensorChannelLabel } from "../devices/simMapping";
 import {
   Alert,
   Box,
@@ -263,7 +263,11 @@ export function SensorsCalibrationPage() {
                           {sensor.code} ·{" "}
                           {sensor.device_identity ??
                             `Device #${sensor.device_id}`}{" "}
-                          · {simMappingLabel(sensor.channel, language === "ar")}
+                          ·{" "}
+                          {sensorChannelLabel(
+                            sensor.channel,
+                            language === "ar",
+                          )}
                         </Typography>
                       </TableCell>
                       <TableCell>

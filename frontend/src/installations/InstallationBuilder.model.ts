@@ -18,6 +18,8 @@ export type DraftTelemetry = {
   unit: string;
   deviceId: string;
   channel: number;
+  sensorBus?: number;
+  sensorRom?: string;
   warningLow?: number;
   alarmLow?: number;
   warningHigh?: number;
@@ -33,10 +35,26 @@ export type DraftArea = {
   telemetries: DraftTelemetry[];
 };
 
+export type SensorAcquisition = "direct-ds18b20" | "rs485-sim-d4";
+
 export type DraftDevice = {
   deviceId: string;
   simModules?: number;
+  sensorAcquisition?: SensorAcquisition;
+  firmwareVersion?: string;
 };
+
+export function isDirectDevice(device: DraftDevice | undefined) {
+  return device?.sensorAcquisition === "direct-ds18b20";
+}
+
+export function maxDeviceChannel(device: DraftDevice | undefined) {
+  return isDirectDevice(device) ? 16 : (device?.simModules ?? 4) * 4;
+}
+
+export function newDirectDevice(deviceId: string): DraftDevice {
+  return { deviceId, sensorAcquisition: "direct-ds18b20" };
+}
 
 export type InstallationBuilderSnapshot = {
   companyName: string;
@@ -72,10 +90,13 @@ export type InstallationBuilderSnapshot = {
     model: string;
     firmwareVersion: string;
     simModules?: number;
+    sensorAcquisition?: SensorAcquisition;
     mappings: Array<{
       areaCode: string;
       telemetryCode: string;
       channel: number;
+      sensorBus?: number;
+      sensorRom?: string;
     }>;
   }>;
 };
@@ -137,6 +158,18 @@ export function nextChannel(areas: DraftArea[], deviceId: string) {
   return channel;
 }
 
+function validDirectRom(rom: string) {
+  if (!/^28[A-F0-9]{14}$/.test(rom)) return false;
+  let crc = 0;
+  for (let index = 0; index < 14; index += 2) {
+    crc ^= Number.parseInt(rom.slice(index, index + 2), 16);
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0x8c : 0);
+    }
+  }
+  return crc === Number.parseInt(rom.slice(14), 16);
+}
+
 export function validBuilder(areas: DraftArea[], devices: DraftDevice[]) {
   if (areas.length === 0 || devices.length === 0) return false;
   if (areas.some((area) => !area.name.trim() || area.telemetries.length === 0))
@@ -144,21 +177,40 @@ export function validBuilder(areas: DraftArea[], devices: DraftDevice[]) {
 
   const mappedByDevice = new Map<string, number>();
   const channelsByDevice = new Map<string, Set<number>>();
+  const romsByDevice = new Map<string, Set<string>>();
 
   for (const area of areas) {
     for (const telemetry of area.telemetries) {
+      const device = devices.find(
+        (item) => item.deviceId === telemetry.deviceId,
+      );
       if (
         !telemetry.name.trim() ||
         !telemetry.unit.trim() ||
-        !devices.some((device) => device.deviceId === telemetry.deviceId) ||
+        !device ||
         !Number.isInteger(telemetry.channel) ||
         telemetry.channel < 1 ||
-        telemetry.channel >
-          (devices.find((device) => device.deviceId === telemetry.deviceId)
-            ?.simModules ?? 4) *
-            4
+        telemetry.channel > maxDeviceChannel(device)
       ) {
         return false;
+      }
+      if (isDirectDevice(device)) {
+        const rom = telemetry.sensorRom?.trim().toUpperCase() ?? "";
+        const sensorBus = telemetry.sensorBus;
+        const roms = romsByDevice.get(device.deviceId) ?? new Set<string>();
+        if (
+          telemetry.type !== "TEMPERATURE" ||
+          telemetry.unit.trim() !== "°C" ||
+          !validDirectRom(rom) ||
+          roms.has(rom) ||
+          sensorBus === undefined ||
+          !Number.isInteger(sensorBus) ||
+          sensorBus < 1 ||
+          sensorBus > 8
+        )
+          return false;
+        roms.add(rom);
+        romsByDevice.set(device.deviceId, roms);
       }
       const limits = [
         telemetry.alarmLow,
@@ -198,7 +250,7 @@ export function builderStateFromSnapshot(
   snapshot: Record<string, unknown> | undefined,
   siteCode: string,
 ): { areas: DraftArea[]; devices: DraftDevice[] } {
-  if (!snapshot) return { areas: [], devices: [{ deviceId: "D001" }] };
+  if (!snapshot) return { areas: [], devices: [newDirectDevice("D001")] };
 
   const rawDevices = Array.isArray(snapshot.devices) ? snapshot.devices : [];
   const deviceRecords = rawDevices.filter(
@@ -207,11 +259,20 @@ export function builderStateFromSnapshot(
   );
   const devices = deviceRecords
     .filter((device) => device.siteCode === siteCode)
-    .flatMap((device) =>
+    .flatMap<DraftDevice>((device) =>
       typeof device.deviceId === "string" && device.deviceId.length > 0
         ? [
             {
               deviceId: device.deviceId,
+              ...(device.sensorAcquisition === "direct-ds18b20" ||
+              device.sensorAcquisition === "rs485-sim-d4"
+                ? {
+                    sensorAcquisition: device.sensorAcquisition,
+                  }
+                : {}),
+              ...(typeof device.firmwareVersion === "string"
+                ? { firmwareVersion: device.firmwareVersion }
+                : {}),
               ...(typeof device.simModules === "number"
                 ? { simModules: device.simModules }
                 : {}),
@@ -222,7 +283,12 @@ export function builderStateFromSnapshot(
 
   const mappingByTelemetry = new Map<
     string,
-    { deviceId: string; channel: number }
+    {
+      deviceId: string;
+      channel: number;
+      sensorBus?: number;
+      sensorRom?: string;
+    }
   >();
   for (const device of deviceRecords) {
     if (
@@ -243,6 +309,12 @@ export function builderStateFromSnapshot(
         mappingByTelemetry.set(`${row.areaCode}/${row.telemetryCode}`, {
           deviceId: device.deviceId,
           channel: row.channel,
+          ...(typeof row.sensorBus === "number"
+            ? { sensorBus: row.sensorBus }
+            : {}),
+          ...(typeof row.sensorRom === "string"
+            ? { sensorRom: row.sensorRom }
+            : {}),
         });
       }
     }
@@ -296,6 +368,12 @@ export function builderStateFromSnapshot(
                 : defaultUnit(type),
             deviceId: mapping?.deviceId ?? fallbackDevice,
             channel: mapping?.channel ?? 1,
+            ...(mapping?.sensorBus !== undefined
+              ? { sensorBus: mapping.sensorBus }
+              : {}),
+            ...(mapping?.sensorRom !== undefined
+              ? { sensorRom: mapping.sensorRom }
+              : {}),
             ...(typeof telemetry.warningLow === "number"
               ? { warningLow: telemetry.warningLow }
               : {}),
@@ -329,7 +407,7 @@ export function builderStateFromSnapshot(
 
   return {
     areas,
-    devices: devices.length > 0 ? devices : [{ deviceId: "D001" }],
+    devices: devices.length > 0 ? devices : [newDirectDevice("D001")],
   };
 }
 
@@ -380,8 +458,13 @@ export function buildSnapshot(
       protocol: "mqtt",
       manufacturer: "BIO-EMS",
       model: "BIO-EMS-SC-V1",
-      firmwareVersion: "0.1.0-pilot.4",
-      ...(device.simModules !== undefined
+      firmwareVersion: isDirectDevice(device)
+        ? "0.1.0-pilot.13"
+        : (device.firmwareVersion ?? "0.1.0-pilot.4"),
+      ...(device.sensorAcquisition
+        ? { sensorAcquisition: device.sensorAcquisition }
+        : {}),
+      ...(!isDirectDevice(device) && device.simModules !== undefined
         ? { simModules: device.simModules }
         : {}),
       mappings: areas.flatMap((area) =>
@@ -391,6 +474,12 @@ export function buildSnapshot(
             areaCode: area.code,
             telemetryCode: telemetry.code,
             channel: telemetry.channel,
+            ...(isDirectDevice(device)
+              ? {
+                  sensorBus: telemetry.sensorBus,
+                  sensorRom: telemetry.sensorRom?.trim().toUpperCase(),
+                }
+              : {}),
           })),
       ),
     })),

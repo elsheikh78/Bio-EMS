@@ -20,6 +20,14 @@ type ProcessExecutor = (
   options: { timeout: number; maxBuffer: number; windowsHide: boolean; env?: NodeJS.ProcessEnv }
 ) => Promise<ProcessResult>;
 
+export class DeviceFirmwareVersionMismatch extends Error {
+  override name = "DeviceFirmwareVersionMismatch";
+
+  constructor() {
+    super("Controlled firmware does not match the installation device target; no flash performed");
+  }
+}
+
 export interface LocalProvisioningRunnerConfig {
   applicationRoot: string;
   esptoolPath: string;
@@ -185,7 +193,7 @@ export class LocalProvisioningRunner {
     };
   }
 
-  async flash(portInput: string) {
+  async flash(portInput: string, expectedFirmwareVersion?: string) {
     const port = windowsSerialPortSchema.parse(portInput);
     const manifestPath = this.config.firmwareManifestPath;
     if (!manifestPath || !existsSync(manifestPath)) {
@@ -197,6 +205,9 @@ export class LocalProvisioningRunner {
     const manifest = firmwareManifestSchema.parse(
       JSON.parse(readFileSync(manifestFile, "utf8"))
     ) as FirmwareManifest;
+    if (expectedFirmwareVersion && manifest.firmwareVersion !== expectedFirmwareVersion) {
+      throw new DeviceFirmwareVersionMismatch();
+    }
     const firmwareRoot = dirname(manifestFile);
 
     const segmentArgs: string[] = [];

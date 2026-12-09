@@ -99,6 +99,45 @@ describe("DevicePairingService", () => {
 
   afterEach(() => database.close());
 
+  it("delivers a Direct sensor channel and full ROM to the firmware at pairing", () => {
+    const row = database
+      .prepare("SELECT snapshot_json FROM platform_installation_revisions")
+      .get() as { snapshot_json: string };
+    const snapshot = JSON.parse(row.snapshot_json);
+    const mapping = {
+      areaCode: "CR1",
+      telemetryCode: "T1",
+      channel: 16,
+      sensorBus: 8,
+      sensorRom: "2801000000000029",
+    };
+    Object.assign(snapshot.devices[0], {
+      sensorAcquisition: "direct-ds18b20",
+      firmwareVersion: "0.1.0-pilot.13",
+      mappings: [mapping],
+    });
+    database
+      .prepare("UPDATE platform_installation_revisions SET snapshot_json=?")
+      .run(JSON.stringify(snapshot));
+    const issued = service.issuePairingCode(
+      "11111111-1111-4111-8111-111111111111",
+      "CTRL-001",
+      "system-owner#owner"
+    );
+    const claimed = service.claim({
+      pairing_code: issued.pairing_code,
+      hardware_uid: "AABBCCDDEEFF",
+      firmware_version: "0.1.0-pilot.13",
+      protocol_version: "1.3",
+      binding_schema_version: 1,
+    });
+    expect(claimed.configuration.device).toMatchObject({
+      sensorAcquisition: "direct-ds18b20",
+      mappings: [mapping],
+    });
+    expect(claimed.configuration.device).not.toHaveProperty("simModules");
+  });
+
   it("issues a short-lived numeric code and persists only its hash", () => {
     const issued = service.issuePairingCode(
       "11111111-1111-4111-8111-111111111111",

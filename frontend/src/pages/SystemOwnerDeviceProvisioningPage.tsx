@@ -182,13 +182,16 @@ export function SystemOwnerDeviceProvisioningPage() {
     targetOptions.find((item) => item.key === selectedTarget) ??
     (targetOptions.length === 1 ? targetOptions[0] : undefined);
 
+  const showLegacySim =
+    Boolean(effectiveTarget) &&
+    effectiveTarget?.sensorAcquisition !== "direct-ds18b20";
   const serviceReady =
     health.data?.status === "UP" &&
     health.data.esptoolReady &&
     health.data.firmwareReady;
-  const simReady = Boolean(
-    simHealth.data?.toolReady && simHealth.data.firmwareReady,
-  );
+  const simReady =
+    showLegacySim &&
+    Boolean(simHealth.data?.toolReady && simHealth.data.firmwareReady);
   const boardReady =
     detect.data?.port === effectivePort && detect.data.supported;
   const formReady =
@@ -356,164 +359,174 @@ export function SystemOwnerDeviceProvisioningPage() {
         </CardContent>
       </Card>
 
-      <Card variant="outlined" sx={{ mb: 3 }}>
-        <CardContent>
-          <Typography component="h2" variant="h6" sx={{ mb: 1 }}>
-            {text.simTitle}
-          </Typography>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            {text.simInfo}
-          </Alert>
-          {!simHealth.data?.toolReady || !simHealth.data.firmwareReady ? (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              {text.simUnavailable}
-            </Alert>
-          ) : null}
-          <Stack spacing={2}>
-            <Typography>
-              {text.simVersion}: {simHealth.data?.firmwareVersion ?? "—"}
-            </Typography>
-            <Button
-              variant="outlined"
-              disabled={
-                !effectivePort ||
-                !simReady ||
-                simDetect.isPending ||
-                simFlash.isPending ||
-                simScan.isPending ||
-                flashBind.isPending ||
-                detect.isPending
-              }
-              onClick={() => {
-                simFlash.reset();
-                simDetect.mutate(effectivePort);
-              }}
-            >
-              {ar ? "اكتشاف Nano / SIM" : "Detect Nano / SIM"}
-            </Button>
-            {simDetect.isError ? (
-              <Alert severity="error">
-                {ar
-                  ? "تعذر اكتشاف Nano. راجع منفذ USB والتوصيلات."
-                  : "Nano detection failed. Check the USB port and wiring."}
+      {showLegacySim ? (
+        <>
+          <Card variant="outlined" sx={{ mb: 3 }}>
+            <CardContent>
+              <Typography component="h2" variant="h6" sx={{ mb: 1 }}>
+                {text.simTitle}
+              </Typography>
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {text.simInfo}
               </Alert>
-            ) : null}
-            {simDetect.data?.port === effectivePort ? (
-              <Alert
-                severity={simDetect.data.supported ? "success" : "warning"}
-              >
-                {simDetect.data.supported
-                  ? `${effectivePort}: ATmega328P · ${simDetect.data.baud} baud`
-                  : ar
-                    ? "لم يُكتشف متحكم ATmega328P متوافق. لا يمكن الفلاش."
-                    : "No compatible ATmega328P bootloader detected. Flashing is blocked."}
-              </Alert>
-            ) : null}
-            <Button
-              variant="contained"
-              disabled={
-                simDetect.data?.port !== effectivePort ||
-                !simDetect.data?.supported ||
-                simDetect.isPending ||
-                simScan.isPending ||
-                flashBind.isPending ||
-                detect.isPending ||
-                !effectivePort ||
-                !simHealth.data?.firmwareVersion ||
-                !simHealth.data.toolReady ||
-                !simHealth.data.firmwareReady ||
-                simFlash.isPending
-              }
-              onClick={() => {
-                if (simHealth.data?.firmwareVersion)
-                  simFlash.mutate({
-                    port: effectivePort,
-                    firmwareVersion: simHealth.data.firmwareVersion,
-                  });
-              }}
-            >
-              {simFlash.isPending ? text.simBusy : text.simFlash}
-            </Button>
-            {simFlash.isSuccess ? (
-              <Alert severity="success">
-                {text.simSuccess} {simFlash.data.firmwareVersion}
-              </Alert>
-            ) : null}
-            {simFlash.isError ? (
-              <Alert severity="error">{simFlash.error.message}</Alert>
-            ) : null}
-          </Stack>
-        </CardContent>
-      </Card>
-
-      <Card variant="outlined" sx={{ mb: 3 }}>
-        <CardContent>
-          <Stack spacing={2}>
-            <Typography variant="h6">
-              {ar
-                ? "فحص وحدات SIM عبر ESP32"
-                : "Scan SIM modules through ESP32"}
-            </Typography>
-            <Alert severity="info">
-              {ar
-                ? "وصل ESP32 بالـUSB ووحدات SIM عبر RS485 ثم اختر منفذ ESP32. الفحص يعرض ما يستجيب الآن، ولا يغيّر ربط الحساسات."
-                : "Connect ESP32 by USB and the SIM modules over RS485, then select the ESP32 port. The scan reports current responses and does not change sensor mappings."}
-            </Alert>
-            <Button
-              variant="outlined"
-              disabled={
-                !effectivePort ||
-                simScan.isPending ||
-                simDetect.isPending ||
-                simFlash.isPending ||
-                flashBind.isPending ||
-                detect.isPending
-              }
-              onClick={() => simScan.mutate(effectivePort)}
-            >
-              {ar ? "فحص SIMs والحساسات" : "Scan SIMs and sensors"}
-            </Button>
-            {simScan.isError ? (
-              <Alert severity="error">
-                {ar
-                  ? "تعذر الفحص. راجع منفذ ESP32 وإصدار الفيرموير والتوصيلات."
-                  : "Scan failed. Check the ESP32 port, firmware version and wiring."}
-              </Alert>
-            ) : null}
-            {simScan.data?.port === effectivePort ? (
-              <>
+              {!simHealth.data?.toolReady || !simHealth.data.firmwareReady ? (
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                  {text.simUnavailable}
+                </Alert>
+              ) : null}
+              <Stack spacing={2}>
                 <Typography>
-                  {ar ? "هوية ESP32" : "ESP32 hardware UID"}:{" "}
-                  {simScan.data.hardwareUid}
+                  {text.simVersion}: {simHealth.data?.firmwareVersion ?? "—"}
                 </Typography>
-                {simScan.data.modules.map((module) => (
-                  <Box key={module.address}>
+                <Button
+                  variant="outlined"
+                  disabled={
+                    !effectivePort ||
+                    !simReady ||
+                    simDetect.isPending ||
+                    simFlash.isPending ||
+                    simScan.isPending ||
+                    flashBind.isPending ||
+                    detect.isPending
+                  }
+                  onClick={() => {
+                    simFlash.reset();
+                    simDetect.mutate(effectivePort);
+                  }}
+                >
+                  {ar ? "اكتشاف Nano / SIM" : "Detect Nano / SIM"}
+                </Button>
+                {simDetect.isError ? (
+                  <Alert severity="error">
+                    {ar
+                      ? "تعذر اكتشاف Nano. راجع منفذ USB والتوصيلات."
+                      : "Nano detection failed. Check the USB port and wiring."}
+                  </Alert>
+                ) : null}
+                {simDetect.data?.port === effectivePort ? (
+                  <Alert
+                    severity={simDetect.data.supported ? "success" : "warning"}
+                  >
+                    {simDetect.data.supported
+                      ? `${effectivePort}: ATmega328P · ${simDetect.data.baud} baud`
+                      : ar
+                        ? "لم يُكتشف متحكم ATmega328P متوافق. لا يمكن الفلاش."
+                        : "No compatible ATmega328P bootloader detected. Flashing is blocked."}
+                  </Alert>
+                ) : null}
+                <Button
+                  variant="contained"
+                  disabled={
+                    simDetect.data?.port !== effectivePort ||
+                    !simDetect.data?.supported ||
+                    simDetect.isPending ||
+                    simScan.isPending ||
+                    flashBind.isPending ||
+                    detect.isPending ||
+                    !effectivePort ||
+                    !simHealth.data?.firmwareVersion ||
+                    !simHealth.data.toolReady ||
+                    !simHealth.data.firmwareReady ||
+                    simFlash.isPending
+                  }
+                  onClick={() => {
+                    if (simHealth.data?.firmwareVersion)
+                      simFlash.mutate({
+                        port: effectivePort,
+                        firmwareVersion: simHealth.data.firmwareVersion,
+                      });
+                  }}
+                >
+                  {simFlash.isPending ? text.simBusy : text.simFlash}
+                </Button>
+                {simFlash.isSuccess ? (
+                  <Alert severity="success">
+                    {text.simSuccess} {simFlash.data.firmwareVersion}
+                  </Alert>
+                ) : null}
+                {simFlash.isError ? (
+                  <Alert severity="error">{simFlash.error.message}</Alert>
+                ) : null}
+              </Stack>
+            </CardContent>
+          </Card>
+
+          <Card variant="outlined" sx={{ mb: 3 }}>
+            <CardContent>
+              <Stack spacing={2}>
+                <Typography variant="h6">
+                  {ar
+                    ? "فحص وحدات SIM عبر ESP32"
+                    : "Scan SIM modules through ESP32"}
+                </Typography>
+                <Alert severity="info">
+                  {ar
+                    ? "وصل ESP32 بالـUSB ووحدات SIM عبر RS485 ثم اختر منفذ ESP32. الفحص يعرض ما يستجيب الآن، ولا يغيّر ربط الحساسات."
+                    : "Connect ESP32 by USB and the SIM modules over RS485, then select the ESP32 port. The scan reports current responses and does not change sensor mappings."}
+                </Alert>
+                <Button
+                  variant="outlined"
+                  disabled={
+                    !effectivePort ||
+                    simScan.isPending ||
+                    simDetect.isPending ||
+                    simFlash.isPending ||
+                    flashBind.isPending ||
+                    detect.isPending
+                  }
+                  onClick={() => simScan.mutate(effectivePort)}
+                >
+                  {ar ? "فحص SIMs والحساسات" : "Scan SIMs and sensors"}
+                </Button>
+                {simScan.isError ? (
+                  <Alert severity="error">
+                    {ar
+                      ? "تعذر الفحص. راجع منفذ ESP32 وإصدار الفيرموير والتوصيلات."
+                      : "Scan failed. Check the ESP32 port, firmware version and wiring."}
+                  </Alert>
+                ) : null}
+                {simScan.data?.port === effectivePort ? (
+                  <>
                     <Typography>
-                      SIM {module.address}:{" "}
-                      {module.responding
-                        ? ar
-                          ? "تستجيب"
-                          : "Responding"
-                        : ar
-                          ? "لا توجد استجابة صحيحة"
-                          : "No valid response"}
+                      {ar ? "هوية ESP32" : "ESP32 hardware UID"}:{" "}
+                      {simScan.data.hardwareUid}
                     </Typography>
-                    {module.inputs.map((input) => (
-                      <Typography variant="body2" key={input.input}>
-                        {ar ? "المدخل" : "Input"} {input.input} · CH{" "}
-                        {input.channel} ·{" "}
-                        {input.value !== undefined && input.status === 0
-                          ? `${input.value} °C`
-                          : `${ar ? "قراءة غير صالحة؛ حالة" : "Invalid reading; status"} ${input.status}`}
-                      </Typography>
+                    {simScan.data.modules.map((module) => (
+                      <Box key={module.address}>
+                        <Typography>
+                          SIM {module.address}:{" "}
+                          {module.responding
+                            ? ar
+                              ? "تستجيب"
+                              : "Responding"
+                            : ar
+                              ? "لا توجد استجابة صحيحة"
+                              : "No valid response"}
+                        </Typography>
+                        {module.inputs.map((input) => (
+                          <Typography variant="body2" key={input.input}>
+                            {ar ? "المدخل" : "Input"} {input.input} · CH{" "}
+                            {input.channel} ·{" "}
+                            {input.value !== undefined && input.status === 0
+                              ? `${input.value} °C`
+                              : `${ar ? "قراءة غير صالحة؛ حالة" : "Invalid reading; status"} ${input.status}`}
+                          </Typography>
+                        ))}
+                      </Box>
                     ))}
-                  </Box>
-                ))}
-              </>
-            ) : null}
-          </Stack>
-        </CardContent>
-      </Card>
+                  </>
+                ) : null}
+              </Stack>
+            </CardContent>
+          </Card>
+        </>
+      ) : effectiveTarget?.sensorAcquisition === "direct-ds18b20" ? (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          {ar
+            ? "هذا الجهاز يقرأ DS18B20 مباشرة. افحص أرقام ROM وأرقام الخطوط من Hardware Tester قبل الربط."
+            : "This controller reads DS18B20 directly. Check sensor ROMs and bus numbers in Hardware Tester before binding."}
+        </Alert>
+      ) : null}
 
       <Card variant="outlined">
         <CardContent>

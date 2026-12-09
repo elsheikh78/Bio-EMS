@@ -20,6 +20,9 @@ import {
   buildSnapshot,
   builderStateFromSnapshot,
   defaultUnit,
+  isDirectDevice,
+  maxDeviceChannel,
+  newDirectDevice,
   nextAreaCode,
   nextChannel,
   nextDeviceCode,
@@ -345,33 +348,41 @@ export function InstallationBuilder({
                 {device.deviceId}
               </Typography>
               <Typography variant="caption">BIO-EMS-SC-V1</Typography>
-              <TextField
-                select
-                size="small"
-                sx={{ display: "block", mt: 1, minWidth: 190 }}
-                label={
-                  language === "ar"
-                    ? "وحدات SIM-D4 المركبة"
-                    : "Fitted SIM-D4 modules"
-                }
-                value={device.simModules ?? 1}
-                onChange={(event) =>
-                  setDevices((current) =>
-                    current.map((item) =>
-                      item.deviceId === device.deviceId
-                        ? { ...item, simModules: Number(event.target.value) }
-                        : item,
-                    ),
-                  )
-                }
-              >
-                {[1, 2, 3, 4].map((count) => (
-                  <MenuItem key={count} value={count}>
-                    {count} SIM · {count * 4}{" "}
-                    {language === "ar" ? "قنوات" : "channels"}
-                  </MenuItem>
-                ))}
-              </TextField>
+              {isDirectDevice(device) ? (
+                <Typography variant="body2">
+                  {language === "ar"
+                    ? "DS18B20 مباشر · 16 قناة"
+                    : "Direct DS18B20 · 16 channels"}
+                </Typography>
+              ) : (
+                <TextField
+                  select
+                  size="small"
+                  sx={{ display: "block", mt: 1, minWidth: 190 }}
+                  label={
+                    language === "ar"
+                      ? "وحدات SIM-D4 المركبة"
+                      : "Fitted SIM-D4 modules"
+                  }
+                  value={device.simModules ?? 1}
+                  onChange={(event) =>
+                    setDevices((current) =>
+                      current.map((item) =>
+                        item.deviceId === device.deviceId
+                          ? { ...item, simModules: Number(event.target.value) }
+                          : item,
+                      ),
+                    )
+                  }
+                >
+                  {[1, 2, 3, 4].map((count) => (
+                    <MenuItem key={count} value={count}>
+                      {count} SIM · {count * 4}{" "}
+                      {language === "ar" ? "قنوات" : "channels"}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
               {devices.length > 1 ? (
                 <Button
                   size="small"
@@ -404,7 +415,7 @@ export function InstallationBuilder({
           onClick={() =>
             setDevices((current) => [
               ...current,
-              { deviceId: nextDeviceCode(current), simModules: 1 },
+              newDirectDevice(nextDeviceCode(current)),
             ])
           }
         >
@@ -478,169 +489,226 @@ export function InstallationBuilder({
               </Typography>
             ) : null}
 
-            {area.telemetries.map((telemetry) => (
-              <Box
-                key={telemetry.code}
-                sx={{
-                  display: "grid",
-                  gap: 1.5,
-                  gridTemplateColumns: {
-                    xs: "1fr",
-                    md: "0.7fr 1.5fr 1fr 0.8fr 1fr 0.7fr auto",
-                  },
-                  mb: 1.5,
-                }}
-              >
-                <TextField
-                  label={text.telemetryCode}
-                  value={telemetry.code}
-                  slotProps={{ htmlInput: { readOnly: true } }}
-                />
-                <TextField
-                  required
-                  label={text.telemetryName}
-                  value={telemetry.name}
-                  onChange={(event) =>
-                    updateTelemetry(area.code, telemetry.code, {
-                      name: event.target.value,
-                    })
-                  }
-                />
-                <TextField
-                  select
-                  label={text.telemetryType}
-                  value={telemetry.type}
-                  onChange={(event) => {
-                    const nextType = event.target.value as TelemetryType;
-                    updateTelemetry(area.code, telemetry.code, {
-                      type: nextType,
-                      unit: defaultUnit(nextType),
-                    });
-                  }}
-                >
-                  {telemetryTypes.map((type) => (
-                    <MenuItem key={type} value={type}>
-                      {text.types[type]}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  required
-                  label={text.unit}
-                  value={telemetry.unit}
-                  onChange={(event) =>
-                    updateTelemetry(area.code, telemetry.code, {
-                      unit: event.target.value,
-                    })
-                  }
-                />
-                <TextField
-                  select
-                  required
-                  label={text.device}
-                  value={telemetry.deviceId}
-                  onChange={(event) => {
-                    const nextDeviceId = event.target.value;
-                    updateTelemetry(area.code, telemetry.code, {
-                      deviceId: nextDeviceId,
-                      channel: nextChannel(areas, nextDeviceId),
-                    });
-                  }}
-                >
-                  {devices.map((device) => (
-                    <MenuItem key={device.deviceId} value={device.deviceId}>
-                      {device.deviceId}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  required
-                  type="number"
-                  label={text.channel}
-                  value={telemetry.channel}
-                  helperText={simMappingLabel(
-                    telemetry.channel,
-                    language === "ar",
-                  )}
-                  slotProps={{
-                    htmlInput: {
-                      min: 1,
-                      max:
-                        (devices.find(
-                          (device) => device.deviceId === telemetry.deviceId,
-                        )?.simModules ?? 4) * 4,
-                      step: 1,
+            {area.telemetries.map((telemetry) => {
+              const device = devices.find(
+                (item) => item.deviceId === telemetry.deviceId,
+              );
+              const direct = isDirectDevice(device);
+              return (
+                <Box
+                  key={telemetry.code}
+                  sx={{
+                    display: "grid",
+                    gap: 1.5,
+                    gridTemplateColumns: {
+                      xs: "1fr",
+                      md: "0.7fr 1.5fr 1fr 0.8fr 1fr 0.7fr auto",
                     },
+                    mb: 1.5,
                   }}
-                  onChange={(event) =>
-                    updateTelemetry(area.code, telemetry.code, {
-                      channel: Number(event.target.value),
-                    })
-                  }
-                />
-                {telemetry.type === "TEMPERATURE" ? (
-                  <Box
-                    sx={{
-                      gridColumn: "1 / -1",
-                      display: "grid",
-                      gap: 1,
-                      gridTemplateColumns: {
-                        xs: "1fr 1fr",
-                        md: "repeat(4, 1fr)",
-                      },
+                >
+                  <TextField
+                    label={text.telemetryCode}
+                    value={telemetry.code}
+                    slotProps={{ htmlInput: { readOnly: true } }}
+                  />
+                  <TextField
+                    required
+                    label={text.telemetryName}
+                    value={telemetry.name}
+                    onChange={(event) =>
+                      updateTelemetry(area.code, telemetry.code, {
+                        name: event.target.value,
+                      })
+                    }
+                  />
+                  <TextField
+                    select
+                    label={text.telemetryType}
+                    disabled={direct}
+                    value={telemetry.type}
+                    onChange={(event) => {
+                      const nextType = event.target.value as TelemetryType;
+                      updateTelemetry(area.code, telemetry.code, {
+                        type: nextType,
+                        unit: defaultUnit(nextType),
+                      });
                     }}
                   >
-                    {(
-                      [
-                        [
-                          "alarmLow",
-                          language === "ar" ? "إنذار منخفض °C" : "Low alarm °C",
-                        ],
-                        [
-                          "warningLow",
-                          language === "ar"
-                            ? "تحذير منخفض °C"
-                            : "Low warning °C",
-                        ],
-                        [
-                          "warningHigh",
-                          language === "ar"
-                            ? "تحذير مرتفع °C"
-                            : "High warning °C",
-                        ],
-                        [
-                          "alarmHigh",
-                          language === "ar"
-                            ? "إنذار مرتفع °C"
-                            : "High alarm °C",
-                        ],
-                      ] as const
-                    ).map(([field, label]) => (
+                    {telemetryTypes.map((type) => (
+                      <MenuItem key={type} value={type}>
+                        {text.types[type]}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField
+                    required
+                    label={text.unit}
+                    disabled={direct}
+                    value={telemetry.unit}
+                    onChange={(event) =>
+                      updateTelemetry(area.code, telemetry.code, {
+                        unit: event.target.value,
+                      })
+                    }
+                  />
+                  <TextField
+                    select
+                    required
+                    label={text.device}
+                    value={telemetry.deviceId}
+                    onChange={(event) => {
+                      const nextDeviceId = event.target.value;
+                      const nextIsDirect = isDirectDevice(
+                        devices.find((item) => item.deviceId === nextDeviceId),
+                      );
+                      updateTelemetry(area.code, telemetry.code, {
+                        deviceId: nextDeviceId,
+                        channel: nextChannel(areas, nextDeviceId),
+                        sensorBus: undefined,
+                        sensorRom: undefined,
+                        ...(nextIsDirect
+                          ? { type: "TEMPERATURE", unit: "°C" }
+                          : {}),
+                      });
+                    }}
+                  >
+                    {devices.map((device) => (
+                      <MenuItem key={device.deviceId} value={device.deviceId}>
+                        {device.deviceId}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField
+                    required
+                    type="number"
+                    label={text.channel}
+                    value={telemetry.channel}
+                    helperText={
+                      direct
+                        ? undefined
+                        : simMappingLabel(telemetry.channel, language === "ar")
+                    }
+                    slotProps={{
+                      htmlInput: {
+                        min: 1,
+                        max: maxDeviceChannel(device),
+                        step: 1,
+                      },
+                    }}
+                    onChange={(event) =>
+                      updateTelemetry(area.code, telemetry.code, {
+                        channel: Number(event.target.value),
+                      })
+                    }
+                  />
+                  {direct ? (
+                    <>
                       <TextField
-                        key={field}
-                        type="number"
-                        label={label}
-                        value={telemetry[field] ?? ""}
-                        slotProps={{ htmlInput: { step: "any" } }}
+                        required
+                        select
+                        label={language === "ar" ? "خط 1-Wire" : "1-Wire bus"}
+                        value={telemetry.sensorBus ?? ""}
                         onChange={(event) =>
                           updateTelemetry(area.code, telemetry.code, {
-                            [field]:
-                              event.target.value === ""
-                                ? undefined
-                                : Number(event.target.value),
+                            sensorBus: Number(event.target.value),
                           })
                         }
+                      >
+                        {Array.from({ length: 8 }, (_, index) => index + 1).map(
+                          (bus) => (
+                            <MenuItem key={bus} value={bus}>
+                              {bus}
+                            </MenuItem>
+                          ),
+                        )}
+                      </TextField>
+                      <TextField
+                        required
+                        label={
+                          language === "ar" ? "رقم ROM للحساس" : "Sensor ROM"
+                        }
+                        helperText={
+                          language === "ar"
+                            ? "انسخ رقم الحساس من Hardware Tester"
+                            : "Copy the sensor ROM from Hardware Tester"
+                        }
+                        value={telemetry.sensorRom ?? ""}
+                        onChange={(event) =>
+                          updateTelemetry(area.code, telemetry.code, {
+                            sensorRom: event.target.value.toUpperCase(),
+                          })
+                        }
+                        slotProps={{ htmlInput: { maxLength: 16, dir: "ltr" } }}
                       />
-                    ))}
-                  </Box>
-                ) : null}
-                <Button
-                  onClick={() => removeTelemetry(area.code, telemetry.code)}
-                >
-                  {text.remove}
-                </Button>
-              </Box>
-            ))}
+                    </>
+                  ) : null}
+                  {telemetry.type === "TEMPERATURE" ? (
+                    <Box
+                      sx={{
+                        gridColumn: "1 / -1",
+                        display: "grid",
+                        gap: 1,
+                        gridTemplateColumns: {
+                          xs: "1fr 1fr",
+                          md: "repeat(4, 1fr)",
+                        },
+                      }}
+                    >
+                      {(
+                        [
+                          [
+                            "alarmLow",
+                            language === "ar"
+                              ? "إنذار منخفض °C"
+                              : "Low alarm °C",
+                          ],
+                          [
+                            "warningLow",
+                            language === "ar"
+                              ? "تحذير منخفض °C"
+                              : "Low warning °C",
+                          ],
+                          [
+                            "warningHigh",
+                            language === "ar"
+                              ? "تحذير مرتفع °C"
+                              : "High warning °C",
+                          ],
+                          [
+                            "alarmHigh",
+                            language === "ar"
+                              ? "إنذار مرتفع °C"
+                              : "High alarm °C",
+                          ],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <TextField
+                          key={field}
+                          type="number"
+                          label={label}
+                          value={telemetry[field] ?? ""}
+                          slotProps={{ htmlInput: { step: "any" } }}
+                          onChange={(event) =>
+                            updateTelemetry(area.code, telemetry.code, {
+                              [field]:
+                                event.target.value === ""
+                                  ? undefined
+                                  : Number(event.target.value),
+                            })
+                          }
+                        />
+                      ))}
+                    </Box>
+                  ) : null}
+                  <Button
+                    onClick={() => removeTelemetry(area.code, telemetry.code)}
+                  >
+                    {text.remove}
+                  </Button>
+                </Box>
+              );
+            })}
           </CardContent>
         </Card>
       ))}

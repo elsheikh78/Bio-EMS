@@ -164,7 +164,7 @@ describe("DEP-01-02 frozen inputs and build source", () => {
     const releaseManifest = JSON.parse(
       readFileSync(join(repositoryRoot, "release-manifest.json"), "utf8")
     ) as { version: string };
-    expect(sourceVersion).toBe("0.20.1");
+    expect(sourceVersion).toBe("0.21.0");
     expect(backendPackage.version).toBe(sourceVersion);
     expect(releaseManifest.version).toBe(sourceVersion);
   });

@@ -111,3 +111,43 @@ describe("Installation identity customer record", () => {
     ]);
   });
 });
+
+it("submits a new installation through the Direct 1-Wire controls, without SIM-D4 fields", async () => {
+  const submit = show();
+  expect(screen.getByText("Direct DS18B20 · 16 channels")).toBeInTheDocument();
+  expect(screen.queryByText("Fitted SIM-D4 modules")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Area name" }), {
+    target: { value: "Cold room" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add monitored area" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add telemetry" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Telemetry name" }), {
+    target: { value: "Probe 1" },
+  });
+  fireEvent.mouseDown(screen.getByRole("combobox", { name: "1-Wire bus" }));
+  fireEvent.click(await screen.findByRole("option", { name: "8" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Sensor ROM" }), {
+    target: { value: "2801000000000029" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create installation draft" }),
+  );
+  expect(submit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      devices: [
+        expect.objectContaining({
+          sensorAcquisition: "direct-ds18b20",
+          mappings: [
+            {
+              areaCode: "A01",
+              telemetryCode: "S1",
+              channel: 1,
+              sensorBus: 8,
+              sensorRom: "2801000000000029",
+            },
+          ],
+        }),
+      ],
+    }),
+  );
+});

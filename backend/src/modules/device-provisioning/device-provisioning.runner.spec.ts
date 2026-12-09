@@ -159,7 +159,9 @@ describe("LocalProvisioningRunner", () => {
       }
     );
 
-    await expect(runner.flash("COM8")).resolves.toMatchObject({
+    await expect(runner.flash("COM8", "0.1.0-pilot.13")).rejects.toThrow("no flash performed");
+    expect(calls).toHaveLength(0);
+    await expect(runner.flash("COM8", "0.1.0-pilot.1")).resolves.toMatchObject({
       port: "COM8",
       firmwareVersion: "0.1.0-pilot.1",
       protocolVersion: "1.3",

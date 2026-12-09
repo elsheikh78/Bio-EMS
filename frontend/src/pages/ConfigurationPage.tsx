@@ -1,4 +1,4 @@
-import { simMappingLabel } from "../devices/simMapping";
+import { sensorChannelLabel } from "../devices/simMapping";
 import {
   Alert,
   Box,
@@ -119,7 +119,7 @@ export function ConfigurationPage() {
                       {" · "}
                       {sensor.device_identity ??
                         `Device #${sensor.device_id}`}{" "}
-                      · {simMappingLabel(sensor.channel, ar)}
+                      · {sensorChannelLabel(sensor.channel, ar)}
                     </Typography>
                   </Box>
                   <Button

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from flashing import checked_file, run_command
 
-TARGETS = {'Main ESP32-S3 pilot.12':'esp32s3', 'Nano bench.2 classic bootloader 57600':'nano-old',
+TARGETS = {'Main ESP32-S3 pilot.13':'esp32s3', 'Nano bench.2 classic bootloader 57600':'nano-old',
            'Nano bench.2 new bootloader 115200':'nano-new'}
 
 def load_target(root, target):
@@ -22,14 +22,14 @@ def load_target(root, target):
         raise ValueError('Original Main firmware manifest is missing')
     main_manifest_path=checked_file(root,manifest_entry)
     main_manifest=json.loads(main_manifest_path.read_text(encoding='utf-8'))
-    if (main_manifest.get('target')!='esp32s3' or main_manifest.get('firmwareVersion')!='0.1.0-pilot.12'
+    if (main_manifest.get('target')!='esp32s3' or main_manifest.get('firmwareVersion')!='0.1.0-pilot.13'
         or main_manifest.get('sourceCommit')!=m.get('source_commit')
         or main_manifest.get('reproducibleBuild') is not True):
         raise ValueError('Original Main firmware manifest does not match reproducible pilot provenance')
     if target not in TARGETS.values() or not re.fullmatch('[0-9a-f]{40}',m.get('source_commit','')):
         raise ValueError('Invalid target or source commit')
     t=m['targets'][target];board='esp32s3' if target=='esp32s3' else 'nano'
-    if t.get('board')!=board or t.get('firmware')!=('0.1.0-pilot.12' if board=='esp32s3' else '0.1.0-bench.2'):
+    if t.get('board')!=board or t.get('firmware')!=('0.1.0-pilot.13' if board=='esp32s3' else '0.1.0-bench.2'):
         raise ValueError('Wrong operating board or firmware version')
     images=[(entry,checked_file(root,entry)) for entry in t['images']]
     if board=='esp32s3':
@@ -84,10 +84,10 @@ def verify_runtime(port,target,address):
     if target=='esp32s3':
         from integrated import exchange,identify
         import threading
-        with serial.Serial(port,115200,timeout=.3) as stream:
+        with serial.Serial(port,115200,timeout=.3,write_timeout=3) as stream:
             time.sleep(2);uid,firmware=identify(exchange(stream,'status',threading.Event()))
         return {'board':'esp32s3','uid':uid,'firmware':firmware,'verification':'Main console identity; no commissioning performed'}
-    with serial.Serial(port,9600,timeout=.4) as stream:
+    with serial.Serial(port,9600,timeout=.4,write_timeout=3) as stream:
         time.sleep(2)
         request=bytes([address,3,0,0,0,4]);request+=crc16(request).to_bytes(2,'little')
         for _ in range(3):
@@ -110,7 +110,10 @@ def perform(root,target,port,unit,operator,evidence_dir,emit,detect=False,addres
         record.update(source_commit=m['source_commit'],firmware=t['firmware'],images=t['images'],sim_address=address)
         log('Detecting operating target.' if detect else 'Writing operating firmware. Do not unplug. No credentials or binding are created.')
         run_command(cmd,log)
-        if not detect:record['runtime']=verify_runtime(port,target,address)
+        if not detect:
+            record['runtime']=verify_runtime(port,target,address)
+            if target=='esp32s3' and record['runtime'].get('firmware')!=t['firmware']:
+                raise ValueError('Live Main firmware differs from the operating image manifest')
         record['success']=True
         log('DETECTION OK; no write performed.' if detect else 'OPERATING UPLOAD AND RUNTIME VERIFIED. Hardware acceptance is a separate run.')
     except Exception as exc:record['error']=str(exc);log('FAILED: '+str(exc))
