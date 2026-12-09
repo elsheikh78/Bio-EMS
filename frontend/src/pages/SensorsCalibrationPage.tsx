@@ -263,7 +263,11 @@ export function SensorsCalibrationPage() {
                           {sensor.code} ·{" "}
                           {sensor.device_identity ??
                             `Device #${sensor.device_id}`}{" "}
-                          · {sensorChannelLabel(sensor.channel, language === "ar")}
+                          ·{" "}
+                          {sensorChannelLabel(
+                            sensor.channel,
+                            language === "ar",
+                          )}
                         </Typography>
                       </TableCell>
                       <TableCell>

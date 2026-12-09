@@ -259,7 +259,7 @@ export function builderStateFromSnapshot(
   );
   const devices = deviceRecords
     .filter((device) => device.siteCode === siteCode)
-    .flatMap((device) =>
+    .flatMap<DraftDevice>((device) =>
       typeof device.deviceId === "string" && device.deviceId.length > 0
         ? [
             {
@@ -267,8 +267,7 @@ export function builderStateFromSnapshot(
               ...(device.sensorAcquisition === "direct-ds18b20" ||
               device.sensorAcquisition === "rs485-sim-d4"
                 ? {
-                    sensorAcquisition:
-                      device.sensorAcquisition as SensorAcquisition,
+                    sensorAcquisition: device.sensorAcquisition,
                   }
                 : {}),
               ...(typeof device.firmwareVersion === "string"

@@ -276,9 +276,9 @@ describe("Direct DS18B20 installation builder", () => {
       validBuilder(
         [
           {
-            ...areas[0]!,
+            ...areas[0],
             telemetries: [
-              { ...areas[0]!.telemetries[0]!, sensorRom: "2801000000000000" },
+              { ...areas[0].telemetries[0], sensorRom: "2801000000000000" },
             ],
           },
         ],
