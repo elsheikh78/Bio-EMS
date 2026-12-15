@@ -82,7 +82,10 @@ const device = z
   .strict()
   .superRefine((device, ctx) => {
     if (device.sensorAcquisition === "direct-ds18b20") {
-      if (!["0.1.0-pilot.13", "0.1.0-pilot.14"].includes(device.firmwareVersion)) {
+      if (
+        device.firmwareVersion !== "0.1.0-pilot.13" &&
+        device.firmwareVersion !== "0.1.0-pilot.14"
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["firmwareVersion"],
