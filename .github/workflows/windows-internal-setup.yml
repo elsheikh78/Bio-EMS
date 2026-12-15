@@ -353,6 +353,12 @@ jobs:
           if ($setupLogText -notmatch '(?s)Test-PostInstallHealth\.ps1.*?Process exit code: 0') {
             throw "BIO-EMS elevated post-install health did not report exit code 0"
           }
+          $healthEvidence = Get-Content -LiteralPath "C:\ProgramData\BIO-EMS\logs\post-install-health.json" -Raw | ConvertFrom-Json
+          if ($healthEvidence.status -ne "PASS" -or
+              $healthEvidence.checks.'provisioner:loopback' -ne $true -or
+              $healthEvidence.checks.'direct:firmware-package' -ne $true) {
+            throw "Clean install did not pass the Direct-only health checks"
+          }
           if ($setupLogText -notmatch '(?s)Initialize-PilotAdmin\.ps1.*?Process exit code: 0') {
             throw "BIO-EMS elevated customer administrator bootstrap did not report exit code 0"
           }
