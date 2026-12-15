@@ -97,3 +97,78 @@ class DirectTest(unittest.TestCase):
     def test_direct_error_is_explicit(self):
         with self.assertRaisesRegex(ValueError, 'Use unbound bench'):
             DirectScan(1).frame('{"error":"Use unbound bench"}', UID, FW, 1, 1000)
+
+
+class DirectRecoveryTest(unittest.TestCase):
+    def test_pilot14_status_waits_for_solicited_end_not_boot_prompt(self):
+        from integrated import identify
+
+        class Port:
+            def __init__(self):
+                self.reads = iter([
+                    b'  firmware: 0.1.0-pilot.14\r\n',
+                    b'  hardware-uid: 3030F95BF948\r\n',
+                    b'bioems> ',
+                    b'\r\n',
+                    b'  firmware: 0.1.0-pilot.14\r\n',
+                    b'  hardware-uid: 3030F95BF948\r\n',
+                    b'BIOEMS_STA',
+                    b'TUS_END\r\n',
+                ])
+
+            def reset_input_buffer(self):
+                pass
+
+            def write(self, value):
+                return len(value)
+
+            def read_until(self, *_args, **_kwargs):
+                return next(self.reads)
+
+        reply = exchange(Port(), 'status', threading.Event())
+        self.assertIn('BIOEMS_STATUS_END', reply)
+        self.assertEqual(identify(reply), (UID, '0.1.0-pilot.14'))
+
+    def test_serial_write_failure_is_not_retried_as_bad_frame(self):
+        from unittest.mock import patch
+        from integrated import read_main_identity
+
+        with patch('integrated.exchange', side_effect=OSError('serial write failed')) as send:
+            with self.assertRaisesRegex(OSError, 'serial write failed'):
+                read_main_identity(object(), threading.Event())
+            self.assertEqual(send.call_count, 1)
+
+    def test_startup_timeout_retries_status_once(self):
+        from unittest.mock import Mock, patch
+        from integrated import MainFramingError, read_main_identity
+
+        on_retry = Mock()
+        response = f'firmware: 0.1.0-pilot.14\nhardware-uid: {UID}\nBIOEMS_STATUS_END\n'
+        with patch('integrated.exchange', side_effect=[MainFramingError('startup'), response]) as send:
+            self.assertEqual(read_main_identity(object(), threading.Event(), on_retry), (UID, '0.1.0-pilot.14'))
+        self.assertEqual([call.args[1] for call in send.call_args_list], ['status', 'status'])
+        on_retry.assert_called_once_with('startup')
+
+    def test_worker_logs_corrupt_frame_then_accepts_only_verified_samples(self):
+        from queue import Queue
+        from unittest.mock import Mock, patch
+        from app import App
+
+        obj = Mock(messages=Queue())
+        cfg = {'profile': 'Main Direct / 1 DS18B20', 'sim_address': 1}
+        stop = Mock()
+        stop.wait.side_effect = [False, False, True]
+        stop.is_set.return_value = False
+        with patch('integrated.read_main_identity', return_value=(UID, '0.1.0-pilot.14')), \
+                patch('integrated.exchange', side_effect=['{"probes": [', scan([probe(1)])]) as send:
+            App.integrated_worker(obj, stop, cfg, object(), 'test')
+        self.assertEqual(send.call_count, 2)
+        _, kind, fault = obj.messages.get_nowait()
+        self.assertEqual(kind, 'fault')
+        self.assertIn('reply rejected', fault)
+        _, kind, accepted = obj.messages.get_nowait()
+        self.assertEqual(kind, 'line')
+        accepted = json.loads(accepted)
+        self.assertEqual(accepted['seq'], 1)
+        self.assertEqual(accepted['channels'][0]['rom'], probe(1)['sensorRom'])
+        self.assertTrue(obj.messages.empty())

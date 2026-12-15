@@ -1,5 +1,13 @@
 # BIO-EMS Changelog
 
+## 2026-12-15 — Direct-16 UART maintenance candidate
+
+- Main pilot.14 buffers UART commands until line termination and rejects oversized
+  commands without executing their prefix. Direct-16 scans start on a clean line;
+  solicited status has an explicit completion marker. Hardware Tester 0.8.1
+  retries a bounded number of broken scan replies while retaining the transport faults.
+  This is a bench candidate; physical UART and sensor qualification are still required.
+
 ## 2026-12-09 — 0.21.0 Direct-16 source candidate
 
 - General-purpose Direct-16 firmware (Main pilot.13) maps up to sixteen DS18B20

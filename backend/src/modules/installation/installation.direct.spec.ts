@@ -68,6 +68,17 @@ describe("Direct DS18B20 installation configuration", () => {
     }
   );
 
+  it.each(["0.1.0-pilot.13", "0.1.0-pilot.14", "0.1.0-pilot.12"])(
+    "checks Direct firmware compatibility for %s",
+    (firmwareVersion) => {
+      const input = direct(1);
+      input.devices[0]!.firmwareVersion = firmwareVersion;
+      expect(installationSnapshotSchema.safeParse(input).success).toBe(
+        firmwareVersion !== "0.1.0-pilot.12"
+      );
+    }
+  );
+
   it("rejects a 17th channel, RS485 fields, duplicate ROMs, bad CRC and unsupported telemetry", () => {
     expect(installationSnapshotSchema.safeParse(direct(17)).success).toBe(false);
     const sim = direct(1);
