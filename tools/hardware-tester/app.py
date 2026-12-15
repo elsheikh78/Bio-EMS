@@ -50,9 +50,9 @@ class App:
   self.flash_log=tk.Text(firmware,height=18,wrap='word',state='disabled'); self.flash_log.pack(fill='both',expand=True)
   operating=ttk.Frame(tabs,padding=10); tabs.add(operating,text='6  Operating firmware')
   ttk.Label(operating,text='Install Direct‑16 Main firmware or legacy Nano firmware',style='Status.TLabel').pack(anchor='w')
-  ttk.Label(operating,text='Offline Main pilot.13 (Direct‑16 or legacy); Nano bench.2 is for legacy only.\nDisconnect external board power and RS485. Connect ONE board over USB.\nNano: D0/D1 disconnected; set SIM address in Test setup to match D7/D8.\nThis changes firmware and may change partition layout. It does not commission or restore credentials.\nUse a bench board; preserve the installation backup before changing a commissioned device.',wraplength=1000).pack(anchor='w',pady=8)
+  ttk.Label(operating,text='Offline Main pilot.14 (Direct‑16 or legacy); Nano bench.2 is for legacy only.\nDisconnect external board power and RS485. Connect ONE board over USB.\nNano: D0/D1 disconnected; set SIM address in Test setup to match D7/D8.\nThis changes firmware and may change partition layout. It does not commission or restore credentials.\nUse a bench board; preserve the installation backup before changing a commissioned device.',wraplength=1000).pack(anchor='w',pady=8)
   import operating as operating_module
-  self.operating_target=tk.StringVar(value='Main ESP32-S3 pilot.13')
+  self.operating_target=tk.StringVar(value='Main ESP32-S3 pilot.14')
   ttk.Combobox(operating,textvariable=self.operating_target,values=list(operating_module.TARGETS),state='readonly',width=50).pack(anchor='w',pady=5)
   ttk.Label(operating,text='Uses the selected unit, operator and COM. Direct‑16 requires Main only; reconnect wiring only with power OFF.').pack(anchor='w')
   actions=ttk.Frame(operating); actions.pack(anchor='w',pady=8)
@@ -214,19 +214,27 @@ class App:
       else: self.messages.put((rid,'line',raw.decode('utf-8',errors='replace').strip()))
   except Exception as e: self.messages.put((rid,'fault','Serial acquisition stopped: '+str(e)))
  def integrated_worker(self,stop,c,port,rid):
-  from integrated import DirectScan, exchange, identify, frame
+  from integrated import DIRECT_FIRMWARE, DirectScan, MainFramingError, exchange, frame, read_main_identity
   try:
    if stop.wait(2): return
-   uid,firmware=identify(exchange(port,'status',stop))
+   uid,firmware=read_main_identity(port,stop,lambda message: self.messages.put((rid,'fault','Main status retry: '+message)))
    direct=PROFILES[c['profile']][0]=='main-direct'
-   if direct and firmware!='0.1.0-pilot.13': raise ValueError('Direct sensing requires operating Main pilot.13')
+   if direct and firmware not in DIRECT_FIRMWARE: raise ValueError('Direct sensing requires operating Main pilot.13 or pilot.14')
    scanner=DirectScan(PROFILES[c['profile']][1]) if direct else None
-   seq=0; started=time.monotonic()
+   seq=0; started=time.monotonic(); failures=0
    while not stop.is_set():
-    raw=exchange(port,'directscan' if direct else 'simscan',stop)
-    seq+=1
-    elapsed=int((time.monotonic()-started)*1000)
-    f=scanner.frame(raw,uid,firmware,seq,elapsed) if direct else frame(raw,uid,firmware,c['sim_address'],seq,elapsed)
+    try:
+     raw=exchange(port,'directscan' if direct else 'simscan',stop)
+     elapsed=int((time.monotonic()-started)*1000)
+     f=scanner.frame(raw,uid,firmware,seq+1,elapsed) if direct else frame(raw,uid,firmware,c['sim_address'],seq+1,elapsed)
+    except (MainFramingError,json.JSONDecodeError) as exc:
+     if stop.is_set(): return
+     if not direct or failures>=2: raise
+     failures+=1
+     self.messages.put((rid,'fault',f'Direct-16 reply rejected; retry {failures}/2: {exc}'))
+     if stop.wait(.3): return
+     continue
+    failures=0;seq+=1
     if not direct and not f['module_responding']: self.messages.put((rid,'fault','Selected SIM did not respond to Main RS485 request'))
     self.messages.put((rid,'line',json.dumps(f)))
     if stop.wait(3): return

@@ -459,7 +459,9 @@ export function buildSnapshot(
       manufacturer: "BIO-EMS",
       model: "BIO-EMS-SC-V1",
       firmwareVersion: isDirectDevice(device)
-        ? "0.1.0-pilot.13"
+        ? device.firmwareVersion === "0.1.0-pilot.13"
+          ? device.firmwareVersion
+          : "0.1.0-pilot.14"
         : (device.firmwareVersion ?? "0.1.0-pilot.4"),
       ...(device.sensorAcquisition
         ? { sensorAcquisition: device.sensorAcquisition }

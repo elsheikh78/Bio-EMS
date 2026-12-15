@@ -82,11 +82,14 @@ const device = z
   .strict()
   .superRefine((device, ctx) => {
     if (device.sensorAcquisition === "direct-ds18b20") {
-      if (device.firmwareVersion !== "0.1.0-pilot.13") {
+      if (
+        device.firmwareVersion !== "0.1.0-pilot.13" &&
+        device.firmwareVersion !== "0.1.0-pilot.14"
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["firmwareVersion"],
-          message: "Direct DS18B20 requires the approved 0.1.0-pilot.13 firmware",
+          message: "Direct DS18B20 requires supported Main pilot.13 or pilot.14 firmware",
         });
       }
       if (device.simModules !== undefined) {

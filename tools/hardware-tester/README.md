@@ -1,8 +1,8 @@
-# BIO-EMS Hardware Tester 0.8.0 candidate
+# BIO-EMS Hardware Tester 0.8.1 candidate
 
 ## Direct-16 engineering candidate
 
-For Main ESP32-S3 operating firmware **pilot.13**, use **1 Test setup → Main
+For Main ESP32-S3 operating firmware **pilot.14**, use **1 Test setup → Main
 Direct / 1–16 DS18B20**, choose the Main USB-UART COM port, enter
 the bench unit and operator, then **Start hardware run**. Tab 2 shows the bus,
 ROM, temperature and fault status of each channel. This is read-only and

@@ -5,7 +5,12 @@ import time
 
 PROTOCOL = 'bioems-main-scan/1'
 DIRECT_PROTOCOL = 'bioems-direct-scan/1'
+DIRECT_FIRMWARE = ('0.1.0-pilot.13', '0.1.0-pilot.14')
 SCAN_PREFIX = {'simscan': 'BIOEMS_SIM_SCAN:', 'directscan': 'BIOEMS_DIRECT_SCAN:'}
+
+
+class MainFramingError(ValueError):
+    """Missing or malformed console reply; physical serial write errors are separate."""
 
 
 def exchange(port, command, stop, timeout=12, clock=time.monotonic):
@@ -13,7 +18,10 @@ def exchange(port, command, stop, timeout=12, clock=time.monotonic):
     if command not in ('status', 'simscan', 'directscan'):
         raise ValueError('Unsupported integrated test command')
     port.reset_input_buffer()
-    port.write((command + '\n').encode('ascii'))
+    request = (command + '\n').encode('ascii')
+    written = port.write(request)
+    if written is not None and written != len(request):
+        raise OSError('Short UART write for Main ' + command)
     deadline = clock() + timeout
     lines = []
     total = 0
@@ -25,24 +33,29 @@ def exchange(port, command, stop, timeout=12, clock=time.monotonic):
         total += len(raw)
         pending.extend(raw)
         if len(pending) > 4096 or total > 32768:
-            raise ValueError('Main output exceeded capture limit')
+            raise MainFramingError('Main output exceeded capture limit')
         text = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', pending.decode('utf-8', errors='replace'))
         # pyserial can return partial lines on timeout. Keep the partial read and
         # require a real newline before accepting a scan; a console prompt after
         # status is normally not newline-terminated.
-        if command == 'status' and 'firmware:' in ''.join(lines) and 'bioems> ' in text:
-            return ''.join(lines) + text
+        if command == 'status':
+            status = ''.join(lines) + text
+            version = re.search(r'^\s*firmware:\s*(\S+)\s*$', status, re.M)
+            have_uid = re.search(r'^\s*hardware-uid:\s*[0-9a-fA-F]{12,64}\s*$', status, re.M)
+            if version and have_uid:
+                if text in ('BIOEMS_STATUS_END\n', 'BIOEMS_STATUS_END\r\n'):
+                    return status
+                if version[1] != '0.1.0-pilot.14' and re.match(r'^bioems> ', text):
+                    return status
         if not raw.endswith(b'\n'):
             continue
         pending.clear()
         lines.append(text)
         if command in SCAN_PREFIX and SCAN_PREFIX[command] in text:
             return text.split(SCAN_PREFIX[command], 1)[1].strip()
-        if command == 'status' and 'firmware:' in ''.join(lines) and 'bioems> ' in text:
-            return ''.join(lines)
     if command in SCAN_PREFIX and SCAN_PREFIX[command].encode() in pending:
-        raise ValueError('Truncated SIM scan' if command == 'simscan' else 'Truncated direct scan')
-    raise ValueError('Main ' + command + ' timed out or stopped')
+        raise MainFramingError('Truncated SIM scan' if command == 'simscan' else 'Truncated direct scan')
+    raise MainFramingError('Main ' + command + ' timed out or stopped')
 
 
 def identify(text):
@@ -54,9 +67,21 @@ def identify(text):
     uid, firmware = field('hardware-uid'), field('firmware')
     if not re.fullmatch(r'[0-9a-fA-F]{12,64}', uid):
         raise ValueError('Invalid Main hardware UID')
-    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11','0.1.0-pilot.12','0.1.0-pilot.13'):
+    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11','0.1.0-pilot.12') + DIRECT_FIRMWARE:
         raise ValueError('Main firmware is not in the validated operational compatibility set')
     return uid, firmware
+
+
+def read_main_identity(port, stop, on_retry=None):
+    """Allow a command interrupted by ESP boot to be reissued once."""
+    try:
+        return identify(exchange(port, 'status', stop, timeout=8))
+    except MainFramingError as exc:
+        if stop.is_set():
+            raise
+        if on_retry:
+            on_retry(str(exc))
+    return identify(exchange(port, 'status', stop))
 
 
 def frame(raw, uid, firmware, address, seq, elapsed_ms):

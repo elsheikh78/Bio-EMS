@@ -22,6 +22,7 @@
 #include "usb_update.h"
 
 #include "bioems_version.h"
+#include "console_line.h"
 #include "ble_relay.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -46,7 +47,6 @@
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAILED_BIT BIT1
-#define MAX_LINE 256
 #define MAX_URL 192
 #define MAX_NVS_TEXT 192
 #define MAX_CA_PEM 4096
@@ -1223,24 +1223,34 @@ static void print_sim_scan(void) {
   cJSON_Delete(root);
 }
 
-static void add_direct_scan_probe(cJSON *array, const bioems_direct_probe_t *probe, unsigned channel) {
+static bool add_direct_scan_probe(cJSON *array, const bioems_direct_probe_t *probe, unsigned channel) {
   cJSON *row = cJSON_CreateObject();
-  if (!row) return;
+  if (!row) return false;
   char rom[17];
   bioems_direct_rom_format(probe->rom, rom);
-  cJSON_AddNumberToObject(row, "sensorBus", probe->bus);
-  cJSON_AddStringToObject(row, "sensorRom", rom);
-  if (channel) cJSON_AddNumberToObject(row, "channel", channel);
-  cJSON_AddNumberToObject(row, "status", probe->status);
-  if (probe->status == DIRECT_OK) cJSON_AddNumberToObject(row, "value", probe->value);
-  cJSON_AddItemToArray(array, row);
+  if (!cJSON_AddNumberToObject(row, "sensorBus", probe->bus) ||
+      !cJSON_AddStringToObject(row, "sensorRom", rom) ||
+      (channel && !cJSON_AddNumberToObject(row, "channel", channel)) ||
+      !cJSON_AddNumberToObject(row, "status", probe->status) ||
+      (probe->status == DIRECT_OK && !cJSON_AddNumberToObject(row, "value", probe->value)) ||
+      !cJSON_AddItemToArray(array, row)) {
+    cJSON_Delete(row);
+    return false;
+  }
+  return true;
+}
+
+static void emit_direct_scan(const char *json) {
+  // Start at a clean line even if the interactive prompt or logs preceded us.
+  printf("\nBIOEMS_DIRECT_SCAN:%s\n", json);
+  fflush(stdout);
 }
 
 static void print_direct_scan(void) {
   char binding[40];
   bool direct = direct_profile_active();
   if (!direct_bus_ready || (!direct && nvs_get_text("binding_id", binding, sizeof(binding)))) {
-    printf("BIOEMS_DIRECT_SCAN:{\"error\":\"Use unbound bench or Direct mode with non-conflicting pins\"}\n");
+    emit_direct_scan("{\"error\":\"Use unbound bench or Direct mode with non-conflicting pins\"}");
     return;
   }
   bioems_direct_probe_t discovered[BIOEMS_DIRECT_CHANNELS];
@@ -1250,30 +1260,34 @@ static void print_direct_scan(void) {
   uint8_t bus_status[BIOEMS_DIRECT_BUS_COUNT];
   if (!bioems_direct_discover(discovered, &count, &truncated, bus_status) ||
       (direct && (!read_direct_map(mapped) || !bioems_direct_read(mapped, BIOEMS_DIRECT_CHANNELS)))) {
-    printf("BIOEMS_DIRECT_SCAN:{\"error\":\"Direct sensor bus busy or configuration invalid\"}\n");
+    emit_direct_scan("{\"error\":\"Direct sensor bus busy or configuration invalid\"}");
     return;
   }
   cJSON *root = cJSON_CreateObject();
-  if (!root) return;
+  if (!root) goto unavailable;
   cJSON *pins = cJSON_AddArrayToObject(root, "busPins");
   cJSON *probes = cJSON_AddArrayToObject(root, "probes");
   cJSON *status = cJSON_AddArrayToObject(root, "busStatus");
-  if (!pins || !probes || !status) {
-    cJSON_Delete(root);
-    return;
-  }
+  if (!pins || !probes || !status) goto unavailable;
   char uid[33];
   hardware_uid(uid);
-  cJSON_AddStringToObject(root, "hardwareUid", uid);
-  cJSON_AddStringToObject(root, "acquisition", BIOEMS_DIRECT_PROFILE);
+  if (!cJSON_AddStringToObject(root, "hardwareUid", uid) ||
+      !cJSON_AddStringToObject(root, "acquisition", BIOEMS_DIRECT_PROFILE)) goto unavailable;
   for (unsigned i = 0; i < BIOEMS_DIRECT_BUS_COUNT; ++i) {
-    cJSON_AddItemToArray(pins, cJSON_CreateNumber(bioems_direct_bus_pins[i]));
-    cJSON_AddItemToArray(status, cJSON_CreateNumber(bus_status[i]));
+    cJSON *pin = cJSON_CreateNumber(bioems_direct_bus_pins[i]);
+    cJSON *state = cJSON_CreateNumber(bus_status[i]);
+    if (!pin || !state) {
+      cJSON_Delete(pin);
+      cJSON_Delete(state);
+      goto unavailable;
+    }
+    cJSON_AddItemToArray(pins, pin);
+    cJSON_AddItemToArray(status, state);
   }
   unsigned emitted = 0;
   for (unsigned i = 0; i < BIOEMS_DIRECT_CHANNELS; ++i)
     if (mapped[i].bus) {
-      add_direct_scan_probe(probes, &mapped[i], i + 1);
+      if (!add_direct_scan_probe(probes, &mapped[i], i + 1)) goto unavailable;
       ++emitted;
     }
   for (size_t i = 0; i < count; ++i) {
@@ -1286,33 +1300,59 @@ static void print_direct_scan(void) {
       truncated = true;
       break;
     }
-    add_direct_scan_probe(probes, &discovered[i], 0);
+    if (!add_direct_scan_probe(probes, &discovered[i], 0)) goto unavailable;
     ++emitted;
   }
-  cJSON_AddBoolToObject(root, "truncated", truncated);
+  if (!cJSON_AddBoolToObject(root, "truncated", truncated)) goto unavailable;
   char *json = cJSON_PrintUnformatted(root);
-  if (json) {
-    printf("BIOEMS_DIRECT_SCAN:%s\n", json);
-    free(json);
-  }
+  if (!json) goto unavailable;
+  emit_direct_scan(json);
+  cJSON_free(json);
   cJSON_Delete(root);
+  return;
+
+unavailable:
+  cJSON_Delete(root);
+  emit_direct_scan("{\"error\":\"Could not encode Direct-16 scan\"}");
 }
 
 static void command_loop(void) {
-  char line[MAX_LINE];
+  bioems_console_line_t input = {0};
+  char *line = input.text;
+  bool prompt = true;
+  unsigned burst = 0;
   printf("bench: directscan | simscan | rtc | gsmdiag | gsmtest <+country-number> (sends one SMS)\n");
   printf("commands: status | setwifi <ssid> <password> | setplatform <url> | pair <12-digit-code> "
          "| clearbinding\n");
 
   while (true) {
     bioems_update_poll();
-    printf("bioems> ");
-    fflush(stdout);
-    if (!fgets(line, sizeof(line), stdin)) {
-      vTaskDelay(pdMS_TO_TICKS(250));
+    if (prompt) {
+      fputs("bioems> ", stdout);
+      fflush(stdout);
+      prompt = false;
+    }
+    // ESP-IDF's default UART VFS is nonblocking: a temporary empty FIFO is
+    // not end-of-command. Poll maintenance as before, even while awaiting input.
+    int byte = fgetc(stdin);
+    if (byte == EOF) {
+      clearerr(stdin);
+      burst = 0;
+      vTaskDelay(pdMS_TO_TICKS(20) + 1);
       continue;
     }
-    line[strcspn(line, "\r\n")] = '\0';
+    bioems_console_result_t result = bioems_console_push(&input, (unsigned char)byte);
+    if (++burst == 128) {
+      burst = 0;
+      vTaskDelay(1);
+    }
+    if (result == BIOEMS_CONSOLE_MORE)
+      continue;
+    prompt = true;
+    if (result == BIOEMS_CONSOLE_REJECTED) {
+      puts("\nInvalid or oversized command discarded");
+      continue;
+    }
 
     if (bioems_update_command(line))
       continue;
@@ -1351,7 +1391,10 @@ static void command_loop(void) {
       continue;
     }
     if (strcmp(line, "status") == 0) {
+      putchar('\n');
       print_status();
+      puts("BIOEMS_STATUS_END");
+      fflush(stdout);
       continue;
     }
     if (strcmp(line, "clearbinding") == 0) {

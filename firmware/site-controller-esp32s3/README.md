@@ -6,7 +6,7 @@
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 
-## Direct-16 acquisition — pilot.13 candidate
+## Direct-16 acquisition — pilot.14 candidate
 
 This firmware supports the `direct-ds18b20` device profile, up to 16 individually
 mapped DS18B20s on eight independent 1-Wire data buses. No Nano, SIM-D4, HW-519, or

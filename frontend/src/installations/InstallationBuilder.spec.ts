@@ -268,7 +268,7 @@ describe("Direct DS18B20 installation builder", () => {
     const snapshot = buildSnapshot(context, areas, devices);
     const [device] = snapshot.devices;
     expect(device).not.toHaveProperty("simModules");
-    expect(device?.firmwareVersion).toBe("0.1.0-pilot.13");
+    expect(device?.firmwareVersion).toBe("0.1.0-pilot.14");
     expect(builderStateFromSnapshot(snapshot, context.site.code).areas).toEqual(
       areas,
     );
