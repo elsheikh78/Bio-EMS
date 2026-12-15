@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { InstallationBuilder } from "./InstallationBuilder";
 import { installationIdentityExport } from "./installationIdentityExport";
 import type { InstallationContext } from "./contracts";
+import type { InstallationBuilderSnapshot } from "./InstallationBuilder.model";
 
 const context: InstallationContext = {
   installationId: "11111111-1111-4111-8111-111111111111",
@@ -16,13 +17,19 @@ const context: InstallationContext = {
     timezone: null,
   },
 };
-function show(language: "en" | "ar" = "en") {
-  const submit = vi.fn();
+function show(
+  language: "en" | "ar" = "en",
+  initialSnapshot?: Record<string, unknown>,
+) {
+  const submit = vi
+    .fn<(snapshot: InstallationBuilderSnapshot) => Promise<void>>()
+    .mockResolvedValue(undefined);
   render(
     <InstallationBuilder
       context={context}
       language={language}
       submitting={false}
+      initialSnapshot={initialSnapshot}
       onSubmit={submit}
     />,
   );
@@ -150,4 +157,62 @@ it("submits a new installation through the Direct 1-Wire controls, without SIM-D
       ],
     }),
   );
+});
+
+it("upgrades an existing Direct device only after an explicit draft selection", async () => {
+  const old = {
+    sites: [
+      {
+        code: context.site.code,
+        areas: [
+          {
+            code: "CR1",
+            name: "Cold room",
+            telemetries: [
+              { code: "T1", name: "Probe 1", type: "TEMPERATURE", unit: "°C" },
+            ],
+          },
+        ],
+      },
+    ],
+    devices: [
+      {
+        deviceId: "D001",
+        siteCode: context.site.code,
+        sensorAcquisition: "direct-ds18b20",
+        firmwareVersion: "0.1.0-pilot.14",
+        mappings: [
+          {
+            areaCode: "CR1",
+            telemetryCode: "T1",
+            channel: 1,
+            sensorBus: 1,
+            sensorRom: "2801000000000029",
+          },
+        ],
+      },
+    ],
+  };
+  const submit = show("en", old);
+  const save = screen.getByRole("button", {
+    name: "Create installation draft",
+  });
+  fireEvent.click(save);
+  expect(submit.mock.calls[0][0].devices[0].firmwareVersion).toBe(
+    "0.1.0-pilot.14",
+  );
+  submit.mockClear();
+  fireEvent.mouseDown(
+    screen.getByRole("combobox", { name: "Revision firmware · D001" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("option", { name: "0.1.0-pilot.15" }),
+  );
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.click(save);
+  expect(submit.mock.calls[0][0].devices[0]).toMatchObject({
+    firmwareVersion: "0.1.0-pilot.15",
+    mappings: old.devices[0].mappings,
+  });
+  expect(old.devices[0].firmwareVersion).toBe("0.1.0-pilot.14");
 });

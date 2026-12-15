@@ -1,7 +1,5 @@
 name: Windows Manufacturer Tools
 
-# HW-519 release QA: rebuild artifacts from the final documentation-cleanup commit.
-
 # Build artifacts are commit-scoped so a release package set can be traced to one source revision.
 
 on:
@@ -9,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/direct16-uart-stability
     paths:
       - ".github/workflows/windows-manufacturer-tools.yml"
       - "backend/**"

@@ -35,22 +35,15 @@ export type DraftArea = {
   telemetries: DraftTelemetry[];
 };
 
-export type SensorAcquisition = "direct-ds18b20" | "rs485-sim-d4";
+export type SensorAcquisition = "direct-ds18b20";
+export const DIRECT_SENSOR_CHANNELS = 16;
+export const CURRENT_DIRECT_FIRMWARE = "0.1.0-pilot.15";
 
 export type DraftDevice = {
   deviceId: string;
-  simModules?: number;
   sensorAcquisition?: SensorAcquisition;
   firmwareVersion?: string;
 };
-
-export function isDirectDevice(device: DraftDevice | undefined) {
-  return device?.sensorAcquisition === "direct-ds18b20";
-}
-
-export function maxDeviceChannel(device: DraftDevice | undefined) {
-  return isDirectDevice(device) ? 16 : (device?.simModules ?? 4) * 4;
-}
 
 export function newDirectDevice(deviceId: string): DraftDevice {
   return { deviceId, sensorAcquisition: "direct-ds18b20" };
@@ -89,7 +82,6 @@ export type InstallationBuilderSnapshot = {
     manufacturer: string;
     model: string;
     firmwareVersion: string;
-    simModules?: number;
     sensorAcquisition?: SensorAcquisition;
     mappings: Array<{
       areaCode: string;
@@ -190,11 +182,11 @@ export function validBuilder(areas: DraftArea[], devices: DraftDevice[]) {
         !device ||
         !Number.isInteger(telemetry.channel) ||
         telemetry.channel < 1 ||
-        telemetry.channel > maxDeviceChannel(device)
+        telemetry.channel > DIRECT_SENSOR_CHANNELS
       ) {
         return false;
       }
-      if (isDirectDevice(device)) {
+      {
         const rom = telemetry.sensorRom?.trim().toUpperCase() ?? "";
         const sensorBus = telemetry.sensorBus;
         const roms = romsByDevice.get(device.deviceId) ?? new Set<string>();
@@ -249,7 +241,11 @@ export function validBuilder(areas: DraftArea[], devices: DraftDevice[]) {
 export function builderStateFromSnapshot(
   snapshot: Record<string, unknown> | undefined,
   siteCode: string,
-): { areas: DraftArea[]; devices: DraftDevice[] } {
+): {
+  areas: DraftArea[];
+  devices: DraftDevice[];
+  incompatibleProfile?: boolean;
+} {
   if (!snapshot) return { areas: [], devices: [newDirectDevice("D001")] };
 
   const rawDevices = Array.isArray(snapshot.devices) ? snapshot.devices : [];
@@ -264,23 +260,25 @@ export function builderStateFromSnapshot(
         ? [
             {
               deviceId: device.deviceId,
-              ...(device.sensorAcquisition === "direct-ds18b20" ||
-              device.sensorAcquisition === "rs485-sim-d4"
-                ? {
-                    sensorAcquisition: device.sensorAcquisition,
-                  }
+              ...(device.sensorAcquisition === "direct-ds18b20"
+                ? { sensorAcquisition: device.sensorAcquisition }
                 : {}),
               ...(typeof device.firmwareVersion === "string"
                 ? { firmwareVersion: device.firmwareVersion }
-                : {}),
-              ...(typeof device.simModules === "number"
-                ? { simModules: device.simModules }
                 : {}),
             },
           ]
         : [],
     );
 
+  const incompatibleProfile = deviceRecords.some(
+    (device) =>
+      device.siteCode === siteCode &&
+      (device.sensorAcquisition !== "direct-ds18b20" ||
+        !["0.1.0-pilot.13", "0.1.0-pilot.14", "0.1.0-pilot.15"].some(
+          (version) => device.firmwareVersion === version,
+        )),
+  );
   const mappingByTelemetry = new Map<
     string,
     {
@@ -406,6 +404,7 @@ export function builderStateFromSnapshot(
   });
 
   return {
+    incompatibleProfile,
     areas,
     devices: devices.length > 0 ? devices : [newDirectDevice("D001")],
   };
@@ -458,17 +457,12 @@ export function buildSnapshot(
       protocol: "mqtt",
       manufacturer: "BIO-EMS",
       model: "BIO-EMS-SC-V1",
-      firmwareVersion: isDirectDevice(device)
-        ? device.firmwareVersion === "0.1.0-pilot.13"
+      firmwareVersion:
+        device.firmwareVersion === "0.1.0-pilot.13" ||
+        device.firmwareVersion === "0.1.0-pilot.14"
           ? device.firmwareVersion
-          : "0.1.0-pilot.14"
-        : (device.firmwareVersion ?? "0.1.0-pilot.4"),
-      ...(device.sensorAcquisition
-        ? { sensorAcquisition: device.sensorAcquisition }
-        : {}),
-      ...(!isDirectDevice(device) && device.simModules !== undefined
-        ? { simModules: device.simModules }
-        : {}),
+          : CURRENT_DIRECT_FIRMWARE,
+      sensorAcquisition: "direct-ds18b20",
       mappings: areas.flatMap((area) =>
         area.telemetries
           .filter((telemetry) => telemetry.deviceId === device.deviceId)
@@ -476,12 +470,8 @@ export function buildSnapshot(
             areaCode: area.code,
             telemetryCode: telemetry.code,
             channel: telemetry.channel,
-            ...(isDirectDevice(device)
-              ? {
-                  sensorBus: telemetry.sensorBus,
-                  sensorRom: telemetry.sensorRom?.trim().toUpperCase(),
-                }
-              : {}),
+            sensorBus: telemetry.sensorBus,
+            sensorRom: telemetry.sensorRom?.trim().toUpperCase(),
           })),
       ),
     })),

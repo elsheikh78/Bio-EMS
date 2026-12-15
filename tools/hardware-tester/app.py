@@ -37,7 +37,7 @@ class App:
   self.tabs=tabs
   firmware=ttk.Frame(tabs,padding=10); tabs.add(firmware,text='5  Flash QC firmware')
   ttk.Label(firmware,text='Flash isolated test firmware directly over USB',style='Status.TLabel').pack(anchor='w')
-  ttk.Label(firmware,text='No Arduino IDE, Python or platform installation needed in the Windows package.\nThis replaces operating firmware. Restore the governed operating package before integrated use.\nESP32-S3: disconnect SD and other peripherals; test probe uses GPIO4 and 3V3.\nNano: disconnect HW-519 D0/D1 for flashing AND sensor readings. Use USB-only board power.',wraplength=1000).pack(anchor='w',pady=8)
+  ttk.Label(firmware,text='No Arduino IDE, Python or platform installation needed in the Windows package.\nThis replaces operating firmware. Restore the governed operating package before integrated use.\nESP32-S3: disconnect SD and other peripherals; test probe uses GPIO4 and 3V3.\nUse USB-only board power.',wraplength=1000).pack(anchor='w',pady=8)
   self.flash_target=tk.StringVar(value='ESP32-S3')
   from flashing import TARGETS
   ttk.Combobox(firmware,textvariable=self.flash_target,values=list(TARGETS),state='readonly',width=45).pack(anchor='w',pady=5)
@@ -49,10 +49,10 @@ class App:
   ttk.Label(firmware,textvariable=self.flash_state,wraplength=1000).pack(anchor='w',pady=5)
   self.flash_log=tk.Text(firmware,height=18,wrap='word',state='disabled'); self.flash_log.pack(fill='both',expand=True)
   operating=ttk.Frame(tabs,padding=10); tabs.add(operating,text='6  Operating firmware')
-  ttk.Label(operating,text='Install Direct‑16 Main firmware or legacy Nano firmware',style='Status.TLabel').pack(anchor='w')
-  ttk.Label(operating,text='Offline Main pilot.14 (Direct‑16 or legacy); Nano bench.2 is for legacy only.\nDisconnect external board power and RS485. Connect ONE board over USB.\nNano: D0/D1 disconnected; set SIM address in Test setup to match D7/D8.\nThis changes firmware and may change partition layout. It does not commission or restore credentials.\nUse a bench board; preserve the installation backup before changing a commissioned device.',wraplength=1000).pack(anchor='w',pady=8)
+  ttk.Label(operating,text='Install Direct‑16 Main firmware',style='Status.TLabel').pack(anchor='w')
+  ttk.Label(operating,text='Offline Direct‑16 Main pilot.15 for ESP32-S3.\nDisconnect external power. Connect one board over its USB-UART connector.\nThis changes firmware and may change partition layout. It does not commission or restore credentials.\nUse a bench board; preserve the installation backup before changing a commissioned device.',wraplength=1000).pack(anchor='w',pady=8)
   import operating as operating_module
-  self.operating_target=tk.StringVar(value='Main ESP32-S3 pilot.14')
+  self.operating_target=tk.StringVar(value=next(iter(operating_module.TARGETS)))
   ttk.Combobox(operating,textvariable=self.operating_target,values=list(operating_module.TARGETS),state='readonly',width=50).pack(anchor='w',pady=5)
   ttk.Label(operating,text='Uses the selected unit, operator and COM. Direct‑16 requires Main only; reconnect wiring only with power OFF.').pack(anchor='w')
   actions=ttk.Frame(operating); actions.pack(anchor='w',pady=8)
@@ -64,7 +64,7 @@ class App:
   self.operating_log=tk.Text(operating,height=18,wrap='word',state='disabled');self.operating_log.pack(fill='both',expand=True)
   qualification=ttk.Frame(tabs,padding=10);tabs.add(qualification,text='7  Qualification guide')
   ttk.Label(qualification,text='All hardware qualification is performed in this standalone tester',style='Status.TLabel').pack(anchor='w')
-  ttk.Label(qualification,text='These are MANUAL procedure/evidence steps. Link real acquired runs for sensors, cables and RS485.\nThe current integrated acquisition observes ONE selected SIM, not sixteen simultaneous inputs.\nPower OFF before fault wiring; no automatic GSM fallback is implemented.',wraplength=1000).pack(anchor='w',pady=8)
+  ttk.Label(qualification,text='These are MANUAL procedure/evidence steps. Link real acquired runs for Direct sensors and cables.\nSelect the installed population (1–16). Power OFF before fault wiring. Verify automatic SMS separately with physical evidence.',wraplength=1000).pack(anchor='w',pady=8)
   from qualification import STEPS
   guide=ttk.Treeview(qualification,columns=('step','title'),show='headings',height=10)
   guide.heading('step',text='Step');guide.heading('title',text='Qualification check');guide.column('step',width=70);guide.column('title',width=800)
@@ -83,7 +83,7 @@ class App:
    from qualification import PROFILE,REVISION
    self.fields['profile'].set(PROFILE);self.fields['procedure'].set(REVISION);self.check.set('bench_setup');self.check_hint();self.tabs.select(0)
   ttk.Button(qualification,text='Select staged qualification scope',command=choose_qualification).pack(anchor='w')
-  defaults=[('unit','Assembly / unit serial',''),('operator','Operator name',''),('procedure','Approved procedure / revision / previous run','QC-HW-001 Rev A'),('profile','Selected scope','ESP32 / 1 sensor'),('sim_address','Integrated SIM address (1-4)','1'),('minimum_c','Minimum accepted temperature (C)','-10'),('maximum_c','Maximum accepted temperature (C)','50'),('duration_s','Minimum acquisition duration (s)','60'),('min_samples','Minimum valid samples / channel','20'),('max_error_pct','Maximum sensor errors (%)','0'),('max_span_c','Maximum temperature span (C)','2'),('stale_s','Maximum fresh-data gap (s)','8'),('reference_c','Stable reference temperature (optional)',''),('tolerance_c','Reference tolerance (C)','0.5'),('instrument','Reference instrument ID / certificate','')]
+  defaults=[('unit','Assembly / unit serial',''),('operator','Operator name',''),('procedure','Approved procedure / revision / previous run','QC-HW-001 Rev A'),('profile','Selected scope','Main Direct / 1 DS18B20'),('minimum_c','Minimum accepted temperature (C)','-10'),('maximum_c','Maximum accepted temperature (C)','50'),('duration_s','Minimum acquisition duration (s)','60'),('min_samples','Minimum valid samples / channel','20'),('max_error_pct','Maximum sensor errors (%)','0'),('max_span_c','Maximum temperature span (C)','2'),('stale_s','Maximum fresh-data gap (s)','20'),('reference_c','Stable reference temperature (optional)',''),('tolerance_c','Reference tolerance (C)','0.5'),('instrument','Reference instrument ID / certificate','')]
   for i,(key,label,default) in enumerate(defaults):
    ttk.Label(setup,text=label).grid(row=i,column=0,sticky='w',pady=3)
    var=tk.StringVar(value=default); self.fields[key]=var
@@ -98,12 +98,12 @@ class App:
   ttk.Button(buttons,text='Start hardware run',command=lambda:self.start(False)).pack(side='left',padx=4)
   ttk.Button(buttons,text='DEMO (simulated)',command=lambda:self.start(True)).pack(side='left',padx=4)
   ttk.Button(buttons,text='Firmware / wiring instructions',command=self.instructions).pack(side='left',padx=4)
-  ttk.Label(setup,text='Review and approve limits BEFORE starting. Settings are frozen for each run.\nGPIO4 is for the isolated ESP32 sensor test only: disconnect SD and other peripherals.\nUse tab 5 to flash bundled QC firmware; restore operational firmware afterwards.',wraplength=900).grid(row=17,column=0,columnspan=3,sticky='w')
+  ttk.Label(setup,text='Review and approve limits BEFORE starting. Settings are frozen for each run.\nMain Direct: B1 GPIO1, tab 6 Operating firmware.\nIsolated QC only: GPIO4, disconnect SD, tab 5.',wraplength=900).grid(row=17,column=0,columnspan=3,sticky='w')
   self.status=tk.StringVar(value='Ready - no run started')
   ttk.Label(live,textvariable=self.status,style='Status.TLabel',wraplength=1050).pack(anchor='w')
   self.tree=ttk.Treeview(live,columns=('ch','rom','temp','state'),show='headings',height=5)
   for k,label,w in [('ch','Channel',90),('rom','Sensor ROM',300),('temp','Temperature C',160),('state','Latest status',230)]:
-   self.tree.heading(k,text='Sensor ROM / SIM input' if k=='rom' else label); self.tree.column(k,width=w)
+   self.tree.heading(k,text=label); self.tree.column(k,width=w)
   sensor_table=ttk.Frame(live);sensor_table.pack(fill='x',pady=10)
   self.tree.pack(in_=sensor_table,side='left',fill='x',expand=True)
   sensor_scroll=ttk.Scrollbar(sensor_table,orient='vertical',command=self.tree.yview)
@@ -129,8 +129,8 @@ class App:
   self.manual_metrics=tk.Text(manual,height=3,wrap='word');self.manual_metrics.pack(fill='x',pady=4)
   ttk.Label(manual,text='Cable: {"success_rate_percent":100}   Endurance: {"unexplained_reboots":0,"unrecovered_faults":0}',wraplength=950).pack(anchor='w')
   ttk.Button(manual,text='Save evidence / retest attempt',command=self.manual).pack(anchor='w')
-  ttk.Button(manual,text='Capture Main pilot.11 USB diagnostics',command=self.main_diagnostics).pack(anchor='w',pady=8)
-  ttk.Label(manual,text='Active manual-scope run only. Captures status / storage / rtc / simscan / gsmdiag. No flashing, commissioning or SMS.\nCaptured output is evidence, not an automatic PASS. Verify RTC cold boot and actual message receipt separately.',wraplength=1000).pack(anchor='w')
+  ttk.Button(manual,text='Capture Main USB diagnostics',command=self.main_diagnostics).pack(anchor='w',pady=8)
+  ttk.Label(manual,text='Active manual-scope run only. Captures status / storage / rtc / directscan / gsmdiag. No flashing, commissioning or SMS.\nCaptured output is evidence, not an automatic PASS. Verify RTC cold boot and actual message receipt separately.',wraplength=1000).pack(anchor='w')
   self.check_hint()
   self.history=ttk.Treeview(history,columns=('date','unit','mode','end'),show='headings',height=12)
   for key,label,w in [('date','Started UTC',235),('unit','Unit serial',210),('mode','Evidence mode',110),('end','Run status',160)]: self.history.heading(key,text=label); self.history.column(key,width=w)
@@ -144,7 +144,16 @@ class App:
   root.protocol('WM_DELETE_WINDOW',self.close); root.after(150,self.pump); self.refresh_ports(); self.refresh_history()
  def check_hint(self,event=None): self.hint.set(CHECKS[self.check.get()][1])
  def instructions(self):
-  messagebox.showinfo('QC firmware and wiring','Read README.md and OPERATOR_GUIDE_AR.txt in the delivered package.\nIntegrated Main + Nano: select integrated scope, SIM address, Main COM; use operational pilot.11 / bench.2, not QC firmware. Disconnect Nano USB. Approved assembly power is required.\nESP32 sensor: DQ=GPIO4; VDD=3V3; GND=GND; 4.7k DQ-to-3V3. Disconnect SD.\nNano: independent D2-D5; 5V sensor supply; one 4.7k per data line. Disconnect HW-519 from D0/D1 for USB.\nVerify supplier probe wire functions. Power OFF before rewiring.\nUse tab 5 Flash QC firmware. Select board and COM, Detect, then Flash and verify. This replaces current firmware.\nUSB UART port; serial 115200. No commissioning or platform login needed.')
+  scope=PROFILES[self.fields['profile'].get()][0]
+  if scope=='main-direct':
+   detail=('Main Direct: use tab 6 Operating firmware. B1–B8 GPIO: 1, 2, 15, 16, 39, 40, 41, 42. '
+           'Use 3.3 V, common GND and one 4.7 kΩ pull-up per data line, not per probe.')
+  elif scope=='esp32s3':
+   detail=('Isolated QC only: use tab 5. GPIO4, 3.3 V, GND and one 4.7 kΩ pull-up. Disconnect SD. '
+           'Restore operating firmware in tab 6 before Direct acquisition.')
+  else:
+   detail='Manual evidence only. See the qualification guide and link the matching acquired Direct runs.'
+  messagebox.showinfo('Firmware and wiring',detail+'\nPower OFF before wiring. Use Main USB-UART at 115200. See the supplied operator guides.')
  def refresh_ports(self):
   try:
    from serial.tools import list_ports
@@ -152,11 +161,10 @@ class App:
    if ports and self.fields['port'].get() not in ports: self.fields['port'].set(ports[0])
   except ImportError: self.portbox['values']=[]
  def profile_changed(self,event=None):
-  if PROFILES[self.fields['profile'].get()][0] in ('main-rs485','main-direct'): self.fields['stale_s'].set('20')
+  if PROFILES[self.fields['profile'].get()][0] =='main-direct': self.fields['stale_s'].set('20')
  def config(self):
   c={k:v.get().strip() for k,v in self.fields.items() if k!='port'}
   for k in ('minimum_c','maximum_c','duration_s','min_samples','max_error_pct','max_span_c','stale_s','tolerance_c'): c[k]=float(c[k])
-  c['sim_address']=int(c['sim_address']) if PROFILES[c['profile']][0]=='main-rs485' else 1
   c['reference_c']=float(c['reference_c']) if c['reference_c'] else None
   return c
  def start(self,demo):
@@ -170,17 +178,16 @@ class App:
    if not demo and not manual:
     import serial
     if not self.fields['port'].get(): raise ValueError('Select a USB serial port')
-    if PROFILES[c['profile']][0]=='main-rs485' and not messagebox.askokcancel('Integrated operational test','Connect Main USB-UART only to the PC. Both boards require operating firmware, not QC sketches. Confirm approved power/RS485 wiring. Nano USB must be disconnected. Opening COM may reset Main. This test polls Main simscan; it does not flash or commission.'): return
     self.port=serial.Serial(self.fields['port'].get(),115200,timeout=.3,write_timeout=3)
     self.port.reset_input_buffer()
     if PROFILES[c['profile']][0]=='main-direct' and not messagebox.askokcancel('Direct sensor test','Use the approved Direct-16 harness and Main USB-UART. Connect only the intended power source. The tester reads probe status without flashing or commissioning.'): self.port.close();self.port=None;return
    self.rid=self.store.start(c,'DEMO' if demo else 'HARDWARE'); self.capture=Capture(self.store,self.rid,time.monotonic)
    if not demo and self.last_flash and self.last_flash['success'] and self.last_flash['operation']=='flash' and self.last_flash['unit']==c['unit'] and self.last_flash['port']==self.fields['port'].get() and self.last_flash.get('runtime',{}).get('board')==PROFILES[c['profile']][0]:
     self.store.append(self.rid,'note',{'qc_firmware_flash':self.last_flash,'evidence_boundary':'Host upload record; streamed version is not cryptographic binary attestation. Verify same physical board.'})
-   if not demo and PROFILES[c['profile']][0]=='main-rs485':
+   if not demo and PROFILES[c['profile']][0]=='main-direct':
     for event in self.operating_events:
-     if event.get('success') and event['unit']==c['unit'] and (event['target']!='esp32s3' or event['port']==self.fields['port'].get()):
-      self.store.append(self.rid,'note',{'operating_firmware_flash':event,'evidence_boundary':'Session upload evidence only. Operator must verify same physical boards and wiring.'})
+     if event['unit']==c['unit'] and event['port']==self.fields['port'].get():
+      self.store.append(self.rid,'note',{'verified_operating_flash':event})
    self.active=True; self.points={}; self.last=time.monotonic(); self.tree.delete(*self.tree.get_children()); self.canvas.delete('all')
    self.tree.configure(height=min(max(PROFILES[c['profile']][1],5),8))
    for ch in range(1,PROFILES[c['profile']][1]+1): self.tree.insert('','end',iid=str(ch),values=(ch,'-','-','WAITING'))
@@ -194,17 +201,13 @@ class App:
    messagebox.showerror('Cannot start',str(e))
  def worker(self,stop,demo,c,port,rid):
   seq=0; started=time.monotonic()
-  if not demo and PROFILES[c['profile']][0] in ('main-rs485','main-direct'):
+  if not demo and PROFILES[c['profile']][0] =='main-direct':
    self.integrated_worker(stop,c,port,rid); return
   try:
    while not stop.is_set():
     if demo:
      seq+=1; board,count=PROFILES[c['profile']]
      f={'protocol':'bioems-qc/1','board':board,'uid':'SIMULATED','firmware':'qc-demo-'+VERSION,'seq':seq,'uptime_ms':int((time.monotonic()-started)*1000),'channels':[{'channel':ch,'rom':f'28000000000000{ch:02x}','status':'ok','temperature_c':24+ch/10+random.uniform(-.08,.08)} for ch in range(1,count+1)]}
-     if board=='main-rs485':
-      f.update(protocol='bioems-main-scan/1',sim_address=c['sim_address'],sequence_source='simulated host scan counter')
-      for item in f['channels']:
-       item.pop('rom',None); item.update(sim_address=c['sim_address'],system_channel=(c['sim_address']-1)*4+item['channel'])
      if board=='main-direct': f.update(protocol='bioems-direct-scan/1',channel_source='simulated')
      self.messages.put((rid,'line',json.dumps(f))); stop.wait(2)
     else:
@@ -214,28 +217,26 @@ class App:
       else: self.messages.put((rid,'line',raw.decode('utf-8',errors='replace').strip()))
   except Exception as e: self.messages.put((rid,'fault','Serial acquisition stopped: '+str(e)))
  def integrated_worker(self,stop,c,port,rid):
-  from integrated import DIRECT_FIRMWARE, DirectScan, MainFramingError, exchange, frame, read_main_identity
+  from integrated import DIRECT_FIRMWARE, DirectScan, MainFramingError, exchange, read_main_identity
   try:
    if stop.wait(2): return
    uid,firmware=read_main_identity(port,stop,lambda message: self.messages.put((rid,'fault','Main status retry: '+message)))
-   direct=PROFILES[c['profile']][0]=='main-direct'
-   if direct and firmware not in DIRECT_FIRMWARE: raise ValueError('Direct sensing requires operating Main pilot.13 or pilot.14')
-   scanner=DirectScan(PROFILES[c['profile']][1]) if direct else None
+   if firmware not in DIRECT_FIRMWARE: raise ValueError('Direct sensing requires supported operating Direct Main firmware')
+   scanner=DirectScan(PROFILES[c['profile']][1])
    seq=0; started=time.monotonic(); failures=0
    while not stop.is_set():
     try:
-     raw=exchange(port,'directscan' if direct else 'simscan',stop)
+     raw=exchange(port,'directscan',stop)
      elapsed=int((time.monotonic()-started)*1000)
-     f=scanner.frame(raw,uid,firmware,seq+1,elapsed) if direct else frame(raw,uid,firmware,c['sim_address'],seq+1,elapsed)
+     f=scanner.frame(raw,uid,firmware,seq+1,elapsed)
     except (MainFramingError,json.JSONDecodeError) as exc:
      if stop.is_set(): return
-     if not direct or failures>=2: raise
+     if failures>=2: raise
      failures+=1
      self.messages.put((rid,'fault',f'Direct-16 reply rejected; retry {failures}/2: {exc}'))
      if stop.wait(.3): return
      continue
     failures=0;seq+=1
-    if not direct and not f['module_responding']: self.messages.put((rid,'fault','Selected SIM did not respond to Main RS485 request'))
     self.messages.put((rid,'line',json.dumps(f)))
     if stop.wait(3): return
   except Exception as exc:
@@ -257,8 +258,9 @@ class App:
     self.operating_state.set(('SUCCESS' if record['success'] else 'FAILED')+' | Evidence: '+str(path))
     if record['success'] and record['operation']=='flash':
      self.operating_events.append(record)
-     self.fields['profile'].set('Main Direct / 16 DS18B20' if record['target']=='esp32s3' else 'Main + Nano / 4 sensors via RS485');self.profile_changed()
-     messagebox.showinfo('Operating firmware ready','Upload and operating runtime verified. This is not hardware acceptance.\nDirect-16: select the expected probe count and Main COM. Legacy: restore RS485 only with power OFF. No platform commissioning was performed.')
+     if PROFILES[self.fields['profile'].get()][0]!='main-direct':self.fields['profile'].set('Main Direct / 1 DS18B20')
+     self.profile_changed()
+     messagebox.showinfo('Operating firmware ready','Upload and operating runtime verified. This is not hardware acceptance.\nDirect-16: select the expected probe count and Main COM. No platform commissioning was performed.')
     elif not record['success']:messagebox.showerror('Operating firmware failed',record.get('error','See retained log'))
     continue
    if kind=='flash_log':
@@ -268,7 +270,7 @@ class App:
     if record['operation']=='flash': self.last_flash=record
     self.flash_state.set(('SUCCESS' if record['success'] else 'FAILED')+' | Evidence: '+str(path))
     if record['success'] and record['operation']=='flash':
-     self.fields['profile'].set('ESP32 / 1 sensor' if record['target']=='esp32s3' else 'Nano / 4 sensors')
+     self.fields['profile'].set('ESP32 / 1 sensor')
      messagebox.showinfo('QC firmware ready','Upload verified and matching QC stream received. Start hardware run in Test setup. Firmware restoration remains a separate step.')
     elif not record['success']: messagebox.showerror('Firmware operation failed',record.get('error','See retained log'))
     continue
@@ -289,7 +291,7 @@ class App:
    for key in self.tree.get_children():
     if key not in received: self.tree.item(key,values=(key,'-','-','MISSING IN FRAME'))
    for ch in f['channels']:
-    key=str(ch['channel']); vals=(ch.get('system_channel',key) if 'sensor_bus' in ch else key,('B'+str(ch['sensor_bus'])+' / ' if 'sensor_bus' in ch else '')+ch.get('rom', 'SIM '+str(ch['sim_address'])+' / input '+str(ch['channel']) if 'sim_address' in ch else '-'),ch.get('temperature_c','-'),ch['status'])
+    key=str(ch['channel']); vals=(ch.get('system_channel',key) if 'sensor_bus' in ch else key,('B'+str(ch['sensor_bus'])+' / ' if 'sensor_bus' in ch else '')+ch.get('rom', '-'),ch.get('temperature_c','-'),ch['status'])
     if self.tree.exists(key): self.tree.item(key,values=vals)
     else: self.tree.insert('','end',iid=key,values=vals)
     if ch['status']=='ok': self.points.setdefault(key,[]).append((time.monotonic()-self.capture.started,ch['temperature_c'])); self.points[key]=self.points[key][-300:]
@@ -327,7 +329,6 @@ class App:
   text=('Detection opens COM and may reset the board.' if detect else 'This replaces the current operating firmware with isolated sensor test firmware. It does not restore operating firmware.')
   text+='\nSelected: '+self.flash_target.get()+' on '+port+'\nUnit: '+unit+'\nConfirm the intended physical board, USB-only power, disconnected peripherals and wiring. Close other serial applications.'
   if target=='esp32s3': text+='\nUse the USB-UART connector. If auto-reset fails, use BOOT/RESET according to the board documentation.'
-  else: text+='\nDisconnect HW-519 D0/D1. Confirm the selected bootloader baud.'
   if not messagebox.askokcancel('Confirm board and isolated wiring',text): return
   if not detect: self.operating_events=[]
   self.flash_running=True; self.flash_state.set('Working. Do not disconnect the board or close the program.')
@@ -347,7 +348,7 @@ class App:
   def work():
    try:
     from operating import verify_runtime
-    result=verify_runtime(port,'esp32s3',1)
+    result=verify_runtime(port,'esp32s3')
     status=port+': Main replied; firmware: '+result['firmware']+'. No flash write.'
    except Exception as exc:status=port+': Main status unavailable: '+str(exc)
    self.messages.put((None,'main_status',status))
@@ -361,30 +362,27 @@ class App:
   unit=self.fields['unit'].get().strip();operator=self.fields['operator'].get().strip()
   try:
    if not unit or not operator:raise ValueError('Enter assembly serial and operator in Test setup')
-   address=int(self.fields['sim_address'].get()) if target!='esp32s3' else 1
-   if address not in range(1,5):raise ValueError('SIM address must be 1 to 4')
    command(package_root(),target,port,detect)
   except Exception as exc:return messagebox.showerror('Operating package or selection invalid',str(exc))
   text=('Detection may reset the board; no write.' if detect else 'This writes OPERATING firmware, replacing QC/current firmware and possibly changing flash layout. It does not provision credentials. Preserve the backup before changing a commissioned device.')
   text+='\nSelected: '+self.operating_target.get()+' on '+port+'\nUnit: '+unit+'\nConfirm one intended board, USB-only power, external power isolated, and other serial programs closed.'
-  if target!='esp32s3':text+='\nLegacy Nano only: disconnect RS485 D0/D1; SIM address '+str(address)+'.'
   if not messagebox.askokcancel('Confirm operating firmware operation',text):return
   if not detect:
    self.last_flash=None
-   self.operating_events=[e for e in self.operating_events if e['unit']!=unit or (e['target']=='esp32s3')!=(target=='esp32s3')]
+   self.operating_events=[e for e in self.operating_events if e['unit']!=unit]
   self.flash_running=True;self.operating_state.set('Working. Do not unplug or close the program.')
   def work():
-   try:record,path=perform(package_root(),target,port,unit,operator,self.home/'firmware-events',lambda line:self.messages.put((None,'operating_log',line)),detect,address)
+   try:record,path=perform(package_root(),target,port,unit,operator,self.home/'firmware-events',lambda line:self.messages.put((None,'operating_log',line)),detect)
    except Exception as exc:record={'success':False,'operation':'detect' if detect else 'flash','error':str(exc)};path=self.home/'firmware-events'
    self.messages.put((None,'operating_done',(record,path)))
   threading.Thread(target=work,daemon=True).start()
  def main_diagnostics(self):
   if not self.active or self.demo or PROFILES[self.capture.config['profile']][1]!=0:
-   return messagebox.showwarning('Manual hardware run required','Start Main + 1 SIM / Rev B (or Assembly manual scope) in HARDWARE mode first.')
+   return messagebox.showwarning('Manual hardware run required','Start an Assembly or qualification manual run in HARDWARE mode first.')
   if self.diag_running: return
   name=self.fields['port'].get()
   if not name: return messagebox.showwarning('Select port','Refresh and select the Main USB-UART COM port in Test setup.')
-  if not messagebox.askokcancel('Connect operational Main','Use operational pilot.11 firmware, not the isolated QC sketch. Confirm measured supply rails and the approved USB power path. Opening COM may reset the board. Capture does not send SMS or change commissioning.'): return
+  if not messagebox.askokcancel('Connect operational Main','Use operational Direct‑16 firmware, not the isolated QC sketch. Confirm measured supply rails and the approved USB power path. Opening COM may reset the board. Capture does not send SMS or change commissioning.'): return
   self.diag_running=True; rid=self.rid
   def work():
    try:

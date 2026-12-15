@@ -1,6 +1,6 @@
 {
   "name": "bio-ems-backend",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "BIO-EMS Enterprise Environmental Monitoring Backend",
   "private": true,
   "type": "commonjs",

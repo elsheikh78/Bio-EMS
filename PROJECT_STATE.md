@@ -6,6 +6,18 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
+## Direct-only engineering candidate — 15 December 2026
+
+Owner direction: new BIO-EMS releases acquire DS18B20 directly on ESP32-S3.
+Product 0.22.0 targets Main pilot.15 and Hardware Tester 0.9.0. The build
+contract excludes the retired sensor module, host flashing tool and bus.
+SIM800L, Ethernet/Wi-Fi, SD, RTC and the Direct-16 pin map stay in scope.
+Existing historical installations, readings, reports and migrations are
+retained; do not rewrite their identity or assume a device migration.
+Back up any installed system and qualify the isolated one-probe bench before
+field rollout. This section supersedes older topology recommendations below.
+[Current hardware guide](docs/current/HARDWARE-AND-FIRMWARE.md).
+
 ## Direct-16 general-purpose engineering candidate — 9 December 2026
 
 The general-purpose Direct-16 profile targets one ESP32-S3 with up to sixteen
@@ -16,7 +28,7 @@ separate engineering candidate and does not alter the delivered baseline
 below or approve field wiring, a rollout, or a release. See the
 [Direct-16 design and acceptance plan](docs/current/DIRECT-16-DS18B20.md).
 
-## Current delivered operating-firmware package baseline — 2 December 2026
+## Historical delivered operating-firmware package baseline — 2 December 2026
 
 **Conversation delivery record:** the package previously handed to the owner was reported as `BIO-EMS-Delivery-94e94d2e.zip`, built for commit `94e94d2e78ad69655bb64d1457162be689f240d3` (merge PR #330). Its reported contents identify product `0.20.1` candidate, Hardware Tester `0.7.3`, Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, and HQT-5 / 25 steps. The reported ZIP SHA-256 is `9d18fcaf2908e0bf03fee4cc5922ce9185b55be027ec8706c6ff9e9623e1f5a7`.
 
@@ -102,7 +114,7 @@ All rows below remain **OPEN** until their evidence is linked. The responsible p
 | HW-08 | NOT TESTED | With SD unavailable and all transports lost, retain power/storage transitions in NVS, reboot, reconnect and verify original event sequence/time. Exercise the bounded 24-transition journal and explicit full/write/corruption faults; storage is not unlimited. |
 | HW-09 | NOT TESTED ON HARDWARE | Exercise every Main switch and platform switch through System Owner; verify disabled paths, saved/applied revisions, unreachable candidate rollback after 60 seconds, no retry of rejected revision until a new save, concurrent-edit rejection and customer-role denial. Software cases passed; device/installed UI behavior still needs evidence. |
 | HW-10 | NOT TESTED | Real configured recipients/providers: highest-priority CRITICAL delivery, repeat every five minutes, acknowledgement and recovery cancellation, provider failure/recovery. No immediate platform notification is possible during loss of all host paths. |
-| HW-11 | NOT TESTED / FULL POPULATION OPEN | Preserve staged sensor/cable tests at 5/10/intended maximum 20 m, four-hour long RS485/power link, unique SIM addresses 1–4, sixteen-channel mapping, 24-hour selected-population and 48-hour full-population endurance with no unexplained resets/unrecovered faults. Automated Tester acquisition observes one selected Nano/four probes. |
+| HW-11 | NOT TESTED / FULL POPULATION OPEN | Qualify the actual Direct cable lengths and installed power, verify stable bus/ROM identity for all sixteen channels, and record selected- and full-population endurance without unexplained resets or unrecovered faults. Retired bus measurements do not qualify Direct. |
 | HW-12 | NOT TESTED / REVIEW REQUIRED | Traceable calibration/accuracy, missing/replaced probe isolation and reference comparisons; commissioned DS3231 retained UTC and historical time after power loss. Earlier limited ESP32/probe evidence does not close the full assembly. |
 | DEP-01 | NOT DEPLOYED / NOT VERIFIED | Upgrade the actual client before Main pilot.11 (migration 37), configure Wi-Fi fallback, qualify BLE, verify actual package hashes/health and retained data, and test recovery/rollback on the intended Windows machine/second PC. CI installation is not this field result. |
 | SITE-01 | NOT COMMISSIONED / NOT ACCEPTED | BIO EGYPT site mapping, placement, population, calibration, roles, provider receipts, training and signed site acceptance; retain site-specific evidence. |

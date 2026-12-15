@@ -8,7 +8,7 @@ The [project state](../PROJECT_STATE.md) is the single current-state authority. 
 - [Developer setup and test commands](current/DEVELOPER-AND-TESTING.md)
 - [Platform operations and role boundaries](current/PLATFORM-OPERATIONS.md)
 - [Hardware, Tester and firmware](current/HARDWARE-AND-FIRMWARE.md)
-- [MAIN + four SIM-D4 Folded RS485 build, pinout and staged test design — Rev 0.2 (engineering draft)](hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md)
+- [Direct-16 wiring and bench qualification](current/DIRECT-16-DS18B20.md)
 - [Central LiFePO4 4-hour backup power design — Rev 0.1 (engineering draft)](hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md)
 - [Main failover, critical hardware alarms and owner feature settings](current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md)
 - [Main resilience integration evidence — 31 October 2026](hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json)
@@ -19,6 +19,8 @@ The [project state](../PROJECT_STATE.md) is the single current-state authority. 
 - [Documentation lifecycle and maintenance](current/DOCUMENTATION-MAINTENANCE.md)
 
 ## Audit and historical evidence
+
+- [Retired folded-bus engineering draft (archive evidence only)](hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md)
 
 [28 October audit](audit/2026-10-28/README.md) contains scope, findings, dependency advisories, verification evidence, source inventory and a per-document classification. [Pre-audit snapshot](archive/2026-10-28-pre-audit/INDEX.md) preserves original documents byte for byte. The [archive index](archive/README.md) also retains earlier historical records in place.
 

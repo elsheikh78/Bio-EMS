@@ -131,11 +131,12 @@ describe("LocalProvisioningRunner", () => {
         schemaVersion: 1,
         target: "esp32s3",
         model: "BIO-EMS-SC-V1",
-        firmwareVersion: "0.1.0-pilot.1",
+        firmwareVersion: "0.1.0-pilot.15",
         protocolVersion: "1.3",
         bindingSchemaVersion: 1,
         sourceCommit: "a".repeat(40),
         buildSystem: "ESP-IDF 5.5.5",
+        reproducibleBuild: true,
         flash: {
           baud: 460800,
           mode: "dio",
@@ -161,9 +162,9 @@ describe("LocalProvisioningRunner", () => {
 
     await expect(runner.flash("COM8", "0.1.0-pilot.13")).rejects.toThrow("no flash performed");
     expect(calls).toHaveLength(0);
-    await expect(runner.flash("COM8", "0.1.0-pilot.1")).resolves.toMatchObject({
+    await expect(runner.flash("COM8", "0.1.0-pilot.15")).resolves.toMatchObject({
       port: "COM8",
-      firmwareVersion: "0.1.0-pilot.1",
+      firmwareVersion: "0.1.0-pilot.15",
       protocolVersion: "1.3",
       bindingSchemaVersion: 1,
     });
@@ -183,11 +184,12 @@ describe("LocalProvisioningRunner", () => {
         schemaVersion: 1,
         target: "esp32s3",
         model: "BIO-EMS-SC-V1",
-        firmwareVersion: "0.1.0-pilot.1",
+        firmwareVersion: "0.1.0-pilot.15",
         protocolVersion: "1.3",
         bindingSchemaVersion: 1,
         sourceCommit: "a".repeat(40),
         buildSystem: "ESP-IDF 5.5.5",
+        reproducibleBuild: true,
         flash: { baud: 460800, mode: "dio", frequency: "40m", size: "detect" },
         segments: [{ offset: "0x10000", file: "app.bin", sha256: "a".repeat(64) }],
       })

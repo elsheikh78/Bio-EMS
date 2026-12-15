@@ -1,17 +1,13 @@
 // Independent QC firmware 0.1.0. ESP32: disconnect SD (GPIO4 conflict).
-// Nano: disconnect HW-519 D0/D1 for USB. Externally powered probes only.
+// Externally powered probes only.
 #include <OneWire.h>
 #include <DallasTemperature.h>
-#if defined(ARDUINO_ARCH_ESP32)
+#if !defined(ARDUINO_ARCH_ESP32)
+#error "This QC image targets ESP32-S3 only"
+#endif
 const char BOARD[]="esp32s3";
 OneWire w1(4); DallasTemperature s1(&w1);
 DallasTemperature* sensors[]={&s1};
-#else
-const char BOARD[]="nano";
-OneWire w1(2),w2(3),w3(4),w4(5);
-DallasTemperature s1(&w1),s2(&w2),s3(&w3),s4(&w4);
-DallasTemperature* sensors[]={&s1,&s2,&s3,&s4};
-#endif
 const uint8_t N=sizeof(sensors)/sizeof(sensors[0]); uint32_t sequence=0;
 void setup(){Serial.begin(115200);delay(1500);}
 void loop(){
@@ -25,11 +21,7 @@ void loop(){
  delay(800);
  Serial.print(F("{\"protocol\":\"bioems-qc/1\",\"board\":\""));Serial.print(BOARD);
  Serial.print(F("\",\"uid\":\""));
-#if defined(ARDUINO_ARCH_ESP32)
  uint64_t chip=ESP.getEfuseMac();char uid[17];snprintf(uid,sizeof(uid),"%04X%08X",(uint16_t)(chip>>32),(uint32_t)chip);Serial.print(uid);
-#else
- Serial.print(F("NANO-UNIQUE-ID-UNAVAILABLE"));
-#endif
  Serial.print(F("\",\"firmware\":\"qc-sensors-0.1.0\",\"seq\":"));Serial.print(++sequence);
  Serial.print(F(",\"uptime_ms\":"));Serial.print(millis());Serial.print(F(",\"channels\":["));
  for(uint8_t i=0;i<N;i++){

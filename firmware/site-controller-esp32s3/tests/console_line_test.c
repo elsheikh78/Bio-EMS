@@ -28,8 +28,8 @@ int main(void) {
   assert(send(&line, "status\r") == BIOEMS_CONSOLE_READY);
   assert(!strcmp(line.text, "status"));
   assert(send(&line, "\n") == BIOEMS_CONSOLE_MORE);
-  assert(send(&line, "simscan\n") == BIOEMS_CONSOLE_READY);
-  assert(!strcmp(line.text, "simscan"));
+  assert(send(&line, "directscan\n") == BIOEMS_CONSOLE_READY);
+  assert(!strcmp(line.text, "directscan"));
 
   // A full printable line with one terminator fits, but its prefix never executes
   // if there is one extra byte. Start the next command with clean framing.

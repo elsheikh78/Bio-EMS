@@ -2,10 +2,10 @@
 
 Direct-16 uses one ESP32-S3 DevKitC-1, up to eight 1-Wire data lines, and up
 to sixteen three-wire DS18B20 probes in total, selectable per installation.
-El Manial is the first eight-probe installation, not a product setting. There is no
-RS485 module, Nano/SIM-D4, or SIM-D4 addressing in a new Direct installation.
-Existing legacy installations retain their saved acquisition mode; they are
-not silently converted. SIM800L is the separate cellular modem, not SIM-D4.
+El Manial is the first planned eight-probe installation, not a product setting.
+The 0.22.0 engineering candidate builds only for Direct acquisition. The
+retired acquisition path is not installed or provisioned; historical records
+are not converted or removed. SIM800L remains the separate SMS modem.
 
 **Status:** engineering/bench candidate. This is not permission to energize
 an installed assembly or a statement of field acceptance. Verify the exact
@@ -43,18 +43,19 @@ resistor per probe on an already pulled-up shared line.
 
 ## Identification and acceptance
 
-Devices can be provisioned for the direct profile without virtual SIM-D4
-modules. Record a physical label, bus and factory ROM for every probe. A
+New devices are provisioned with Direct only. Record a physical label, bus
+and factory ROM for every probe. A
 logical channel belongs to the configured bus and ROM; discovery order
 alone is never an operational assignment. A disconnected or CRC-invalid
 probe must not substitute another probe's reading or carry forward old data
 as fresh. A change to an existing operational sensor mapping requires a
 controlled commissioning action.
 
-1. On the bench, qualify two short probes first. Test the Hardware Tester
-   **Main Direct / 2 DS18B20** profile over Main USB-UART. A read-only
+1. On the bench, qualify one short B1/GPIO1 probe first with **Main Direct / 1
+   DS18B20** over USB-UART. Require at least 20 valid readings for one ROM,
+   at least 60 seconds, and no transport faults before expanding. A read-only
    Direct scan does not require platform credentials.
-2. Repeat with four and then eight, recording an intentional disconnect /
+2. Repeat with four (including two short probes on B1) and then eight, recording an intentional disconnect /
    recovery and ensuring unaffected channels keep their identity. Qualify
    Manial using the longest installed cable and intended power arrangement.
 3. Bench-test all sixteen simultaneously before advertising sixteen

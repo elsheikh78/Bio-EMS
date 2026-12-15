@@ -7,7 +7,8 @@ Use [PROJECT_STATE.md](../../PROJECT_STATE.md) for current state and [the full d
 | [Architecture](SOFTWARE-ARCHITECTURE.md) | Components, boundaries, database, telemetry and APIs |
 | [Developer/testing](DEVELOPER-AND-TESTING.md) | Repeatable setup and verification |
 | [Platform operations](PLATFORM-OPERATIONS.md) | Customer, owner, provisioning and evidence workflows |
-| [Hardware/firmware](HARDWARE-AND-FIRMWARE.md) | Bench wiring boundaries, flashing, qualification ownership |
+| [Hardware/firmware](HARDWARE-AND-FIRMWARE.md) | Direct-only bench wiring, flashing and qualification |
+| [Direct-16 wiring](DIRECT-16-DS18B20.md) | B1–B8, DS18B20 identities and acceptance |
 | [Cloud/mobile](CLOUD-AND-MOBILE.md) | Company, Viewer, apps and delivery limits |
 | [Security](SECURITY-AND-IDENTITY.md) | Authentication, secrets, recovery, known gaps |
 | [Release/recovery](BUILD-RELEASE-AND-RECOVERY.md) | Packages, deployment, backup and restore |

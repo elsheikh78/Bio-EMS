@@ -6,7 +6,7 @@ from core import parse_frame
 from integrated import DirectScan, exchange
 
 UID = '3030F95BF948'
-FW = '0.1.0-pilot.13'
+FW = '0.1.0-pilot.15'
 
 
 def probe(n, *, bus=None, mapped=False):
@@ -155,7 +155,7 @@ class DirectRecoveryTest(unittest.TestCase):
         from app import App
 
         obj = Mock(messages=Queue())
-        cfg = {'profile': 'Main Direct / 1 DS18B20', 'sim_address': 1}
+        cfg = {'profile': 'Main Direct / 1 DS18B20'}
         stop = Mock()
         stop.wait.side_effect = [False, False, True]
         stop.is_set.return_value = False

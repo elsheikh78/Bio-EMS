@@ -89,8 +89,17 @@ describe("DevicePairingService", () => {
               siteCode: "MANIAL",
               type: "zone-controller",
               protocol: "mqtt",
-              firmwareVersion: "0.1.0-pilot.1",
-              mappings: [{ areaCode: "CR1", telemetryCode: "T1", channel: 0 }],
+              sensorAcquisition: "direct-ds18b20",
+              firmwareVersion: "0.1.0-pilot.15",
+              mappings: [
+                {
+                  areaCode: "CR1",
+                  telemetryCode: "T1",
+                  channel: 1,
+                  sensorBus: 1,
+                  sensorRom: "2801000000000029",
+                },
+              ],
             },
           ],
         })
@@ -138,6 +147,29 @@ describe("DevicePairingService", () => {
     expect(claimed.configuration.device).not.toHaveProperty("simModules");
   });
 
+  it("keeps incompatible historical configuration unchanged and refuses pairing", () => {
+    const stored = database
+      .prepare("SELECT snapshot_json FROM platform_installation_revisions")
+      .get() as { snapshot_json: string };
+    const old = JSON.parse(stored.snapshot_json);
+    Object.assign(old.devices[0], { sensorAcquisition: "rs485-sim-d4", simModules: 1 });
+    const archived = JSON.stringify(old);
+    database.prepare("UPDATE platform_installation_revisions SET snapshot_json=?").run(archived);
+    expect(() =>
+      service.issuePairingCode(
+        "11111111-1111-4111-8111-111111111111",
+        "CTRL-001",
+        "system-owner#owner"
+      )
+    ).toThrow("Configure this device for Direct DS18B20 before pairing");
+    expect(
+      database.prepare("SELECT snapshot_json FROM platform_installation_revisions").get()
+    ).toEqual({ snapshot_json: archived });
+    expect(database.prepare("SELECT count(*) AS count FROM device_pairing_sessions").get()).toEqual(
+      { count: 0 }
+    );
+  });
+
   it("issues a short-lived numeric code and persists only its hash", () => {
     const issued = service.issuePairingCode(
       "11111111-1111-4111-8111-111111111111",
@@ -165,7 +197,7 @@ describe("DevicePairingService", () => {
     const claimed = service.claim({
       pairing_code: issued.pairing_code,
       hardware_uid: "AABBCCDDEEFF",
-      firmware_version: "0.1.0-pilot.1",
+      firmware_version: "0.1.0-pilot.15",
       protocol_version: "1.3",
       binding_schema_version: 1,
     });
@@ -204,7 +236,7 @@ describe("DevicePairingService", () => {
       service.claim({
         pairing_code: issued.pairing_code,
         hardware_uid: "AABBCCDDEEFF",
-        firmware_version: "0.1.0-pilot.1",
+        firmware_version: "0.1.0-pilot.15",
         protocol_version: "1.3",
         binding_schema_version: 1,
       })
@@ -249,7 +281,7 @@ describe("DevicePairingService", () => {
       service.claim({
         pairing_code: issued.pairing_code,
         hardware_uid: "AABBCCDDEEFF",
-        firmware_version: "0.1.0-pilot.1",
+        firmware_version: "0.1.0-pilot.15",
         protocol_version: "1.3",
         binding_schema_version: 1,
       })
@@ -270,7 +302,7 @@ describe("DevicePairingService", () => {
     service.claim({
       pairing_code: issued.pairing_code,
       hardware_uid: "AABBCCDDEEFF",
-      firmware_version: "0.1.0-pilot.1",
+      firmware_version: "0.1.0-pilot.15",
       protocol_version: "1.3",
       binding_schema_version: 1,
     });

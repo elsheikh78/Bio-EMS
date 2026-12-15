@@ -3,10 +3,9 @@ import json
 import re
 import time
 
-PROTOCOL = 'bioems-main-scan/1'
 DIRECT_PROTOCOL = 'bioems-direct-scan/1'
-DIRECT_FIRMWARE = ('0.1.0-pilot.13', '0.1.0-pilot.14')
-SCAN_PREFIX = {'simscan': 'BIOEMS_SIM_SCAN:', 'directscan': 'BIOEMS_DIRECT_SCAN:'}
+DIRECT_FIRMWARE = ('0.1.0-pilot.13', '0.1.0-pilot.14', '0.1.0-pilot.15')
+SCAN_PREFIX = 'BIOEMS_DIRECT_SCAN:'
 
 
 class MainFramingError(ValueError):
@@ -15,7 +14,7 @@ class MainFramingError(ValueError):
 
 def exchange(port, command, stop, timeout=12, clock=time.monotonic):
     # Only these read-only commands are permitted in this transport.
-    if command not in ('status', 'simscan', 'directscan'):
+    if command not in ('status', 'directscan'):
         raise ValueError('Unsupported integrated test command')
     port.reset_input_buffer()
     request = (command + '\n').encode('ascii')
@@ -45,16 +44,16 @@ def exchange(port, command, stop, timeout=12, clock=time.monotonic):
             if version and have_uid:
                 if text in ('BIOEMS_STATUS_END\n', 'BIOEMS_STATUS_END\r\n'):
                     return status
-                if version[1] != '0.1.0-pilot.14' and re.match(r'^bioems> ', text):
+                if version[1] == '0.1.0-pilot.13' and re.match(r'^bioems> ', text):
                     return status
         if not raw.endswith(b'\n'):
             continue
         pending.clear()
         lines.append(text)
-        if command in SCAN_PREFIX and SCAN_PREFIX[command] in text:
-            return text.split(SCAN_PREFIX[command], 1)[1].strip()
-    if command in SCAN_PREFIX and SCAN_PREFIX[command].encode() in pending:
-        raise MainFramingError('Truncated SIM scan' if command == 'simscan' else 'Truncated direct scan')
+        if command == 'directscan' and SCAN_PREFIX in text:
+            return text.split(SCAN_PREFIX, 1)[1].strip()
+    if command == 'directscan' and SCAN_PREFIX.encode() in pending:
+        raise MainFramingError('Truncated direct scan')
     raise MainFramingError('Main ' + command + ' timed out or stopped')
 
 
@@ -67,7 +66,7 @@ def identify(text):
     uid, firmware = field('hardware-uid'), field('firmware')
     if not re.fullmatch(r'[0-9a-fA-F]{12,64}', uid):
         raise ValueError('Invalid Main hardware UID')
-    if firmware not in ('0.1.0-pilot.7','0.1.0-pilot.8','0.1.0-pilot.10','0.1.0-pilot.11','0.1.0-pilot.12') + DIRECT_FIRMWARE:
+    if firmware not in DIRECT_FIRMWARE:
         raise ValueError('Main firmware is not in the validated operational compatibility set')
     return uid, firmware
 
@@ -82,47 +81,6 @@ def read_main_identity(port, stop, on_retry=None):
         if on_retry:
             on_retry(str(exc))
     return identify(exchange(port, 'status', stop))
-
-
-def frame(raw, uid, firmware, address, seq, elapsed_ms):
-    """Keep raw scan as evidence. No invented sensor ROM or Nano hardware UID."""
-    data = json.loads(raw)
-    if not isinstance(data, dict) or data.get('hardwareUid') != uid:
-        raise ValueError('Main identity changed')
-    modules = data.get('modules')
-    if not isinstance(modules, list) or len(modules) != 4:
-        raise ValueError('Incomplete SIM scan')
-    by_address = {}
-    for module in modules:
-        a = module.get('address')
-        if type(a) is not int or a not in range(1, 5) or a in by_address or type(module.get('responding')) is not bool:
-            raise ValueError('Invalid/duplicate module address or response flag')
-        by_address[a] = module
-    module = by_address[address]
-    channels = []
-    if module['responding']:
-        inputs = module.get('inputs')
-        if not isinstance(inputs, list) or len(inputs) != 4:
-            raise ValueError('Expected four SIM inputs')
-        seen = set()
-        for item in inputs:
-            ch = item.get('input')
-            status = item.get('status')
-            if type(ch) is not int or ch not in range(1, 5) or ch in seen or type(status) is not int or status not in range(4):
-                raise ValueError('Invalid/duplicate input or sensor status')
-            if item.get('channel') != (address - 1) * 4 + ch:
-                raise ValueError('SIM channel mapping mismatch')
-            seen.add(ch)
-            channels.append(dict(channel=ch, status=('ok', 'missing', 'crc', 'invalid')[status],
-                                 temperature_c=item.get('value'), sim_address=address,
-                                 system_channel=item['channel']))
-    else:
-        channels = [dict(channel=ch, status='missing', sim_address=address,
-                         system_channel=(address-1)*4+ch) for ch in range(1, 5)]
-    return dict(protocol=PROTOCOL, board='main-rs485', uid=uid, firmware=firmware,
-                seq=seq, uptime_ms=elapsed_ms, sim_address=address,
-                module_responding=module['responding'], channels=channels,
-                sequence_source='host scan counter; not device uptime', raw_scan=data)
 
 
 class DirectScan:

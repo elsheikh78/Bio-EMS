@@ -1,9 +1,9 @@
 from security_status import summarize as summarize_security
-"""Bounded capture of pilot.11 bench commands. Never flashes, pairs or sends SMS."""
+"""Bounded capture of pilot.15 bench commands. Never flashes, pairs or sends SMS."""
 import re
 import time
 
-COMMANDS = (('status', 5), ('storage', 3), ('rtc', 3), ('simscan', 12), ('gsmdiag', 18))
+COMMANDS = (('status', 5), ('storage', 3), ('rtc', 3), ('directscan', 12), ('gsmdiag', 18))
 
 def collect(port, clock=time.monotonic):
  records=[]; total=0
@@ -23,5 +23,5 @@ def collect(port, clock=time.monotonic):
     complete=True
     break
   records.append({'command':command,'complete':complete,'output':''.join(chunks)})
- return {'expected_firmware':'0.1.0-pilot.11','source':'USB operational console',
+ return {'expected_firmware':'0.1.0-pilot.15','source':'USB operational console',
          'commands':records,'security_status':summarize_security('\n'.join(r['output'] for r in records if r['command']=='status')),'automatic_disposition':False}

@@ -50,6 +50,12 @@ function validDirectRom(rom: string) {
   return crc === Number.parseInt(rom.slice(14), 16);
 }
 
+export const DIRECT_CONTROLLER_FIRMWARE = [
+  "0.1.0-pilot.13",
+  "0.1.0-pilot.14",
+  "0.1.0-pilot.15",
+] as const;
+
 const device = z
   .object({
     deviceId: code,
@@ -59,9 +65,7 @@ const device = z
     manufacturer: z.string().trim().max(100).nullable().optional(),
     model: z.string().trim().max(100).nullable().optional(),
     firmwareVersion: z.string().trim().max(100).nullable().optional(),
-    sensorAcquisition: z.enum(["direct-ds18b20", "rs485-sim-d4"]).optional(),
-    // SIM-D4 uses addresses 1..4; each fitted module contributes four channels.
-    simModules: z.number().int().min(1).max(4).optional(),
+    sensorAcquisition: z.literal("direct-ds18b20").optional(),
     mappings: z
       .array(
         z
@@ -81,22 +85,20 @@ const device = z
   })
   .strict()
   .superRefine((device, ctx) => {
+    if (device.model === "BIO-EMS-SC-V1" && device.sensorAcquisition !== "direct-ds18b20") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sensorAcquisition"],
+        message: "BIO-EMS controllers require Direct DS18B20 configuration",
+      });
+    }
     if (device.sensorAcquisition === "direct-ds18b20") {
-      if (
-        device.firmwareVersion !== "0.1.0-pilot.13" &&
-        device.firmwareVersion !== "0.1.0-pilot.14"
-      ) {
+      if (!DIRECT_CONTROLLER_FIRMWARE.some((version) => version === device.firmwareVersion)) {
         ctx.addIssue({
           code: "custom",
           path: ["firmwareVersion"],
-          message: "Direct DS18B20 requires supported Main pilot.13 or pilot.14 firmware",
-        });
-      }
-      if (device.simModules !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["simModules"],
-          message: "Direct DS18B20 does not use SIM modules",
+          message:
+            "Direct DS18B20 requires supported Main pilot.13, pilot.14, or pilot.15 firmware",
         });
       }
       const channels = new Set<number>();
@@ -138,17 +140,13 @@ const device = z
         });
       }
     }
-    if (device.simModules === undefined) return;
-    for (const [index, mapping] of device.mappings.entries()) {
-      if (mapping.channel < 1 || mapping.channel > device.simModules * 4) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["mappings", index, "channel"],
-          message: "SIM-D4 channel must be within fitted modules (1..simModules*4)",
-        });
-      }
-    }
   });
+
+/** New provisioning must never reinterpret a stored, incompatible profile as Direct. */
+export function isProvisionableDirectController(value: unknown): boolean {
+  const parsed = device.safeParse(value);
+  return parsed.success && parsed.data.sensorAcquisition === "direct-ds18b20";
+}
 
 export const installationSnapshotSchema = z
   .object({
