@@ -38,6 +38,19 @@ export class DeviceProvisioningLocalClient {
       const payload = (await response.json()) as unknown;
       if (!response.ok) {
         if (
+          response.status === 409 &&
+          payload &&
+          typeof payload === "object" &&
+          "code" in payload &&
+          payload.code === "DIRECT_CONTROLLER_REQUIRES_MAINTENANCE"
+        ) {
+          throw new AppError(
+            "No verified unbound Direct ESP32-S3 on this COM port. No configuration was written. Prepare blank boards with Hardware Tester; keep bound or incompatible boards in controlled maintenance.",
+            409,
+            "DIRECT_CONTROLLER_REQUIRES_MAINTENANCE"
+          );
+        }
+        if (
           path === "/flash" &&
           response.status === 409 &&
           payload &&
@@ -104,11 +117,12 @@ export class DeviceProvisioningLocalClient {
   flash(port: string, expectedFirmwareVersion?: string) {
     return this.request<{
       port: string;
+      hardwareUid: string;
       firmwareVersion: string;
       protocolVersion: string;
       bindingSchemaVersion: number;
       toolOutput: string;
-    }>("/flash", { method: "POST", body: { port, expectedFirmwareVersion }, timeoutMs: 210_000 });
+    }>("/flash", { method: "POST", body: { port, expectedFirmwareVersion }, timeoutMs: 230_000 });
   }
 
   provision(
@@ -119,12 +133,16 @@ export class DeviceProvisioningLocalClient {
       wifiPassword?: string;
       platformUrl: string;
       pairingCode: string;
+      expectedHardwareUid: string;
+      expectedFirmwareVersion: string;
     }
   ) {
     return this.request<{
       port: string;
       hardwareUid: string;
       platformBindingId: string;
+      configurationRevision: number;
+      configurationChecksum: string;
       installationId: string;
       deviceId: string;
       siteCode: string;
@@ -132,7 +150,7 @@ export class DeviceProvisioningLocalClient {
     }>("/provision", {
       method: "POST",
       body: { port, ...input },
-      timeoutMs: 90_000,
+      timeoutMs: 120_000,
     });
   }
 }

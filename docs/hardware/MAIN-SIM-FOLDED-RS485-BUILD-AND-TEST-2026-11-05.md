@@ -1,5 +1,7 @@
 # BIO-EMS MAIN + SIM-D4 — Folded RS485 Build & Test Design
 
+> **Direct-only supersedes this acquisition design.** Historical topology and bench evidence only. Do not use retired wiring, module addresses, BOM or flash instructions for the Direct-only candidate. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
+
 **Document:** MAIN/SIM enclosure, interconnect, wiring and staged qualification  
 **Revision:** 0.2  
 **Date:** 2026-11-05  

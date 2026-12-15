@@ -164,6 +164,8 @@ export function SystemOwnerDeviceProvisioningPage() {
     detect.data?.port === effectivePort && detect.data.supported;
   const formReady =
     Boolean(effectiveTarget) &&
+    !effectiveTarget?.bound &&
+    effectiveTarget?.firmwareVersion === "0.1.0-pilot.15" &&
     (networkMode === "ethernet" ||
       (wifiSsid.length > 0 &&
         !/\s/.test(wifiSsid) &&
@@ -322,11 +324,25 @@ export function SystemOwnerDeviceProvisioningPage() {
       {effectiveTarget ? (
         <Alert severity="info" sx={{ mb: 3 }}>
           {ar
-            ? "هذا الجهاز يقرأ DS18B20 مباشرة. افحص أرقام ROM وأرقام الخطوط من Hardware Tester قبل الربط."
-            : "This controller reads DS18B20 directly. Check sensor ROMs and bus numbers in Hardware Tester before binding."}
+            ? "هذا الجهاز يقرأ DS18B20 مباشرة. جهّز البوردة الجديدة باستخدام Hardware Tester وافحص أرقام ROM والخطوط قبل الربط."
+            : "This controller reads DS18B20 directly. Prepare a blank board with Hardware Tester, then verify its ROMs and buses before binding."}
         </Alert>
       ) : null}
 
+      {effectiveTarget?.bound ? (
+        <Alert severity="warning" sx={{ mb: 3 }}>
+          {ar
+            ? "هذا الجهاز مرتبط بالفعل. استخدم إجراءات الصيانة المعتمدة؛ الربط الحالي لن يتغير."
+            : "This device is already bound. Use controlled maintenance; the existing binding will not be changed."}
+        </Alert>
+      ) : effectiveTarget &&
+        effectiveTarget.firmwareVersion !== "0.1.0-pilot.15" ? (
+        <Alert severity="warning" sx={{ mb: 3 }}>
+          {ar
+            ? "اختر Main pilot.15 في مراجعة Direct جديدة قبل التهيئة."
+            : "Select Main pilot.15 in a new Direct revision before provisioning."}
+        </Alert>
+      ) : null}
       <Card variant="outlined">
         <CardContent>
           <Typography component="h2" variant="h6" sx={{ mb: 2 }}>

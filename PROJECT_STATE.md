@@ -16,7 +16,8 @@ Existing historical installations, readings, reports and migrations are
 retained; do not rewrite their identity or assume a device migration.
 Back up any installed system and qualify the isolated one-probe bench before
 field rollout. This section supersedes older topology recommendations below.
-[Current hardware guide](docs/current/HARDWARE-AND-FIRMWARE.md).
+[Current hardware guide](docs/current/HARDWARE-AND-FIRMWARE.md) ·
+[Post-change audit](docs/audit/2026-12-15-direct-only/README.md).
 
 ## Direct-16 general-purpose engineering candidate — 9 December 2026
 
@@ -125,7 +126,7 @@ Whenever this project resumes for status, testing, a setup/release download, dep
 
 ### Other implementation and production holds
 
-Autonomous Main GSM/SIM800L alarm fallback remains **NOT IMPLEMENTED**, not a failed or passed test; explicit modem diagnostics/SMS remain separate. A dedicated implementation and acceptance package is required before claiming independent alerts during total host-link loss. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
+Controller-side SIM800L fallback for eligible configured sensor alarms is retained in source; physical outage, storage/RTC, configured recipient and handset receipt tests remain open. Diagnostic SMS is not proof of automatic failover. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
 
 ## Historical integrated security baseline — 29 October 2026
 

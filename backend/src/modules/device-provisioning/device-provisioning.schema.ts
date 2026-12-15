@@ -108,6 +108,8 @@ export const localProvisionerProvisionSchema = z
     ...networkFields,
     platformUrl: platformUrlSchema,
     pairingCode: z.string().regex(/^\d{12}$/),
+    expectedHardwareUid: z.string().regex(/^[A-F0-9]{12,32}$/),
+    expectedFirmwareVersion: z.enum(DIRECT_CONTROLLER_FIRMWARE),
   })
   .strict()
   .superRefine(validateNetwork);

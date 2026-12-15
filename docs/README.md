@@ -9,6 +9,8 @@ The [project state](../PROJECT_STATE.md) is the single current-state authority. 
 - [Platform operations and role boundaries](current/PLATFORM-OPERATIONS.md)
 - [Hardware, Tester and firmware](current/HARDWARE-AND-FIRMWARE.md)
 - [Direct-16 wiring and bench qualification](current/DIRECT-16-DS18B20.md)
+- [دليل تشغيل Direct‑16 بالعربي](current/DIRECT-ONLY-OPERATOR-AR.md)
+- [0.22.0 Direct-only audit and evidence](audit/2026-12-15-direct-only/README.md)
 - [Central LiFePO4 4-hour backup power design — Rev 0.1 (engineering draft)](hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md)
 - [Main failover, critical hardware alarms and owner feature settings](current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md)
 - [Main resilience integration evidence — 31 October 2026](hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json)

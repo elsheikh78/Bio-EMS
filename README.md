@@ -16,6 +16,8 @@ Open hardware/deployment checks and the required follow-up reminder list are tra
 | --- | --- |
 | Current state and evidence limits | [Project state](PROJECT_STATE.md) |
 | All documentation and preserved history | [Documentation index](docs/README.md) |
+| Direct-only commissioning and bench steps in Arabic | [دليل التشغيل العربي](docs/current/DIRECT-ONLY-OPERATOR-AR.md) |
+| 0.22.0 post-change audit and evidence | [Direct-only audit](docs/audit/2026-12-15-direct-only/README.md) |
 | 28 October code/documentation audit | [Audit report](docs/audit/2026-10-28/README.md) |
 | System architecture and data flow | [Software architecture](docs/current/SOFTWARE-ARCHITECTURE.md) |
 | Run/build/test source | [Developer guide](docs/current/DEVELOPER-AND-TESTING.md) |

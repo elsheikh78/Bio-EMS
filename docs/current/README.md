@@ -9,6 +9,8 @@ Use [PROJECT_STATE.md](../../PROJECT_STATE.md) for current state and [the full d
 | [Platform operations](PLATFORM-OPERATIONS.md) | Customer, owner, provisioning and evidence workflows |
 | [Hardware/firmware](HARDWARE-AND-FIRMWARE.md) | Direct-only bench wiring, flashing and qualification |
 | [Direct-16 wiring](DIRECT-16-DS18B20.md) | B1–B8, DS18B20 identities and acceptance |
+| [دليل التشغيل العربي](DIRECT-ONLY-OPERATOR-AR.md) | تفليش واختبار حساس واحد ثم التوسع |
+| [Direct-only audit](../audit/2026-12-15-direct-only/README.md) | Changes, findings and release holds |
 | [Cloud/mobile](CLOUD-AND-MOBILE.md) | Company, Viewer, apps and delivery limits |
 | [Security](SECURITY-AND-IDENTITY.md) | Authentication, secrets, recovery, known gaps |
 | [Release/recovery](BUILD-RELEASE-AND-RECOVERY.md) | Packages, deployment, backup and restore |

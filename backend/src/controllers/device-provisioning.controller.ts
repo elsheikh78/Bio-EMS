@@ -84,6 +84,13 @@ function requireProvisioningTarget(installationUuid: string, deviceId: string) {
       "DIRECT_CONTROLLER_REQUIRED"
     );
   }
+  if (device.firmwareVersion !== "0.1.0-pilot.15") {
+    throw new AppError(
+      "Select Main pilot.15 in a new Direct installation revision before operational provisioning",
+      409,
+      "DIRECT_CONTROLLER_FIRMWARE_REVISION_REQUIRED"
+    );
+  }
   return { installation, revision, snapshot, device };
 }
 
@@ -93,30 +100,22 @@ function activeBindings(installationId: string): ActiveBinding[] {
   );
 }
 
-function allSnapshotDevicesBound(snapshot: InstallationSnapshot, bindings: ActiveBinding[]) {
-  const active = new Map(bindings.map((binding) => [binding.deviceId, binding]));
-  return snapshot.devices.every((device) => {
-    const binding = active.get(device.deviceId);
-    return (
-      binding && (!device.firmwareVersion || binding.firmwareVersion === device.firmwareVersion)
-    );
-  });
-}
-
-function finishIfComplete(
-  installationId: string,
-  snapshot: InstallationSnapshot,
-  bindings: ActiveBinding[],
-  actor: string
-) {
-  if (!allSnapshotDevicesBound(snapshot, bindings)) {
+function finishIfComplete(installationId: string, revisionId: number, actor: string) {
+  if (!installationService.hasVerifiedProvisioningForRevision(installationId, revisionId)) {
     return { allDevicesBound: false, installationStatus: "PENDING_DELIVERY" as const };
   }
   const activated = installationService.activateProvisionedInstallation(installationId, actor);
-  return {
-    allDevicesBound: true,
-    installationStatus: activated.status,
-  };
+  return { allDevicesBound: true, installationStatus: activated.status };
+}
+
+function rejectExistingBinding(installationId: string, deviceId: string) {
+  if (activeBindings(installationId).some((binding) => binding.deviceId === deviceId)) {
+    throw new AppError(
+      "This device is already bound. Existing bindings and revisions are not reapplied by Flash & Bind; use controlled maintenance.",
+      409,
+      "ACTIVE_DEVICE_REQUIRES_MAINTENANCE"
+    );
+  }
 }
 
 export const getDeviceProvisioningHealth = asyncHandler(
@@ -173,6 +172,7 @@ export const flashInstallationDevice = asyncHandler(
     const installationId = String(request.body.installationId);
     const deviceId = String(request.body.deviceId);
     const target = requireProvisioningTarget(installationId, deviceId);
+    rejectExistingBinding(installationId, deviceId);
     const result = await deviceProvisioningLocalClient.flash(
       String(request.body.port),
       target.device.firmwareVersion ?? undefined
@@ -203,34 +203,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
     const target = requireProvisioningTarget(installationId, deviceId);
     const actor = platformActor(request);
 
-    const existing = activeBindings(installationId).find(
-      (binding) => binding.deviceId === deviceId
-    );
-    if (existing) {
-      if (existing.firmwareVersion !== target.device.firmwareVersion) {
-        throw new AppError(
-          "The controller is already bound with a different firmware version. This draft was not applied; keep the existing binding and use the approved maintenance process.",
-          409,
-          "ACTIVE_DEVICE_FIRMWARE_CHANGE_REQUIRES_MAINTENANCE"
-        );
-      }
-      const bindings = activeBindings(installationId);
-      const completion = finishIfComplete(installationId, target.snapshot, bindings, actor);
-      response.json({
-        port,
-        installationId,
-        deviceId,
-        siteCode: existing.siteCode,
-        hardwareUid: existing.hardwareUid,
-        platformBindingId: existing.platformBindingId,
-        firmwareVersion: existing.firmwareVersion,
-        protocolVersion: existing.protocolVersion,
-        bindingSchemaVersion: 1,
-        recoveredExistingBinding: true,
-        ...completion,
-      });
-      return;
-    }
+    rejectExistingBinding(installationId, deviceId);
 
     await deviceProvisioningLocalClient.validateTls(String(request.body.platformUrl));
     const detected = await deviceProvisioningLocalClient.detect(port);
@@ -273,15 +246,20 @@ export const flashAndBindInstallationDevice = asyncHandler(
       wifiPassword: request.body.wifiPassword,
       platformUrl: String(request.body.platformUrl),
       pairingCode: bootstrap.pairing_code,
+      expectedHardwareUid: flashed.hardwareUid,
+      expectedFirmwareVersion: flashed.firmwareVersion,
     });
 
     if (
       provisioned.installationId.toLowerCase() !== installationId.toLowerCase() ||
       provisioned.deviceId !== deviceId ||
-      provisioned.siteCode !== target.device.siteCode
+      provisioned.siteCode !== target.device.siteCode ||
+      provisioned.hardwareUid !== flashed.hardwareUid ||
+      provisioned.configurationRevision !== target.revision.revision ||
+      provisioned.configurationChecksum !== target.revision.checksum
     ) {
       throw new AppError(
-        "Controller reported a binding for a different logical target",
+        "Controller did not attest to the intended hardware identity and exact configuration revision",
         409,
         "DEVICE_BINDING_TARGET_MISMATCH"
       );
@@ -309,6 +287,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
       actor,
       {
         revision: target.revision.revision,
+        checksum: provisioned.configurationChecksum,
         device_identity: deviceId,
         port: provisioned.port,
         hardware_uid: provisioned.hardwareUid,
@@ -321,7 +300,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
       }
     );
 
-    const completion = finishIfComplete(installationId, target.snapshot, bindings, actor);
+    const completion = finishIfComplete(installationId, target.revision.id, actor);
     response.json({
       port: provisioned.port,
       installationId,

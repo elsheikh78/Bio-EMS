@@ -9,6 +9,7 @@ import {
   localProvisionerTlsSchema,
 } from "../modules/device-provisioning/device-provisioning.schema";
 import {
+  ControllerNeedsMaintenance,
   DeviceFirmwareVersionMismatch,
   LocalProvisioningRunner,
 } from "../modules/device-provisioning/device-provisioning.runner";
@@ -80,6 +81,8 @@ export function createDeviceProvisionerApp(runner: LocalProvisioningRunner, toke
           wifiPassword: input.wifiPassword,
           platformUrl: input.platformUrl,
           pairingCode: input.pairingCode,
+          expectedHardwareUid: input.expectedHardwareUid,
+          expectedFirmwareVersion: input.expectedFirmwareVersion,
         })
       );
     } catch (error) {
@@ -90,6 +93,10 @@ export function createDeviceProvisionerApp(runner: LocalProvisioningRunner, toke
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
     if (error instanceof z.ZodError) {
       response.status(400).json({ code: "PROVISIONER_REQUEST_INVALID" });
+      return;
+    }
+    if (error instanceof ControllerNeedsMaintenance) {
+      response.status(409).json({ code: "DIRECT_CONTROLLER_REQUIRES_MAINTENANCE" });
       return;
     }
     if (error instanceof DeviceFirmwareVersionMismatch) {

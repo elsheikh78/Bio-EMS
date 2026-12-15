@@ -28,7 +28,7 @@ The Direct-only candidate acquires DS18B20 readings on the ESP32-S3 and pins eac
 
 Live observations and replay are different. Replay retains original acquisition timestamps and does not create historical live-alarm notifications; trusted backend receipt time controls device-health freshness. Main durable SD queue and acknowledgement/retry handling require physical retention and interruption tests. The queue host suite covers FIFO/capacity/reboot/retry/corruption behavior; it is not a proof of every FAT/power-failure condition.
 
-Alarm lifecycle, thresholds, delays and calibration belong to domain services; APIs must not write time-series/business decisions directly. Notifications are durable jobs with independent delivery state; successful provider submission is not proof that a human received or acknowledged an alarm. Local backend notification failover policy must not be confused with autonomous controller GSM fallback, which is absent.
+Alarm lifecycle, thresholds, delays and calibration belong to domain services; APIs must not write time-series/business decisions directly. Notifications are durable jobs with independent delivery state; successful provider submission is not proof that a human received or acknowledged an alarm. Local platform notification routing and controller-side SIM800L fallback are distinct. The controller fallback requires an authenticated applied alarm bundle, a valid Direct mapping and durable journal; its trigger and end-to-end handset receipt are not inferred from a passing build.
 
 ## Data, API and reports
 

@@ -51,6 +51,8 @@ bool bioems_sd_mount(void) {
 #endif
 }
 
+bool bioems_sd_is_mounted(void) { return active_card != NULL; }
+
 bool bioems_sd_usage(unsigned *percent) {
   uint64_t total = 0, free_bytes = 0;
   if (!active_card || sdmmc_get_status(active_card) != ESP_OK ||

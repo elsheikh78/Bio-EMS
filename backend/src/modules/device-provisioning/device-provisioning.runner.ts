@@ -1,7 +1,8 @@
+import { DIRECT_CONTROLLER_FIRMWARE } from "../installation/installation.schema";
 import { validateDeviceTlsCertificate } from "./device-tls-certificate";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -27,6 +28,65 @@ export class DeviceFirmwareVersionMismatch extends Error {
   }
 }
 
+export class ControllerNeedsMaintenance extends Error {
+  override name = "ControllerNeedsMaintenance";
+
+  constructor() {
+    super(
+      "No complete status from an unbound Direct ESP32-S3. Check the board and COM port; use the approved Hardware Tester for a blank bench board. No flash or configuration was performed."
+    );
+  }
+}
+
+const consolePortSetup = [
+  "$ErrorActionPreference='Stop'",
+  "$portName=$env:BIOEMS_SERIAL_PORT",
+  "$serial=[System.IO.Ports.SerialPort]::new($portName,115200,[System.IO.Ports.Parity]::None,8,[System.IO.Ports.StopBits]::One)",
+  "$serial.NewLine=[Environment]::NewLine",
+  "$serial.ReadTimeout=250",
+  "$serial.WriteTimeout=3000",
+  "function Read-Window([int]$milliseconds) {",
+  "  $deadline=[DateTime]::UtcNow.AddMilliseconds($milliseconds)",
+  "  $builder=New-Object Text.StringBuilder",
+  "  while([DateTime]::UtcNow -lt $deadline) {",
+  "    Start-Sleep -Milliseconds 100",
+  "    $chunk=$serial.ReadExisting()",
+  "    if($chunk){ [void]$builder.Append($chunk) }",
+  "  }",
+  "  return $builder.ToString()",
+  "}",
+  "function Read-ControllerStatus {",
+  "  for($attempt=0; $attempt -lt 4; $attempt++) {",
+  "    $serial.DiscardInBuffer()",
+  "    $serial.WriteLine('status')",
+  "    $reply=Read-Window 2000",
+  "    if($reply -cmatch '(?m)^BIOEMS_STATUS_END\\r?$') { return $reply }",
+  "  }",
+  "  throw 'No complete solicited controller status'",
+  "}",
+  "function Get-StatusField([string]$reply,[string]$field) {",
+  "  $values=[regex]::Matches($reply,'(?m)^ *'+[regex]::Escape($field)+': *([^\\r\\n]+)\\r?$')",
+  "  if ($values.Count -ne 1) { throw ('Invalid controller status: ' + $field) }",
+  "  return $values[0].Groups[1].Value.Trim()",
+  "}",
+];
+
+const assertUnboundInSameSession = [
+  "  try {",
+  "    $initial=Read-ControllerStatus",
+  "    if((Get-StatusField $initial 'model') -cne 'BIO-EMS-SC-V1' -or",
+  "       (Get-StatusField $initial 'acquisition') -cne 'direct-ds18b20' -or",
+  "       (Get-StatusField $initial 'state') -cne 'PAIRING_MODE' -or",
+  "       (Get-StatusField $initial 'firmware') -cne $env:BIOEMS_EXPECTED_FIRMWARE -or",
+  "       (Get-StatusField $initial 'hardware-uid').ToUpperInvariant() -cne $env:BIOEMS_EXPECTED_HARDWARE_UID -or",
+  "       (Get-StatusField $initial 'protocol') -cne '1.3' -or",
+  "       (Get-StatusField $initial 'binding-schema') -cne '1' -or",
+  "       $initial -cmatch '(?m)^ *(?:platform-binding-id|installation-id|device-id):') {",
+  "      throw 'Controller differs from the verified unbound Direct target'",
+  "    }",
+  "  } catch { Write-Output 'BIOEMS_PREFLIGHT_BLOCKED'; return }",
+];
+
 export interface LocalProvisioningRunnerConfig {
   applicationRoot: string;
   esptoolPath: string;
@@ -47,6 +107,8 @@ export interface SerialProvisioningInput {
   wifiPassword?: string;
   platformUrl: string;
   pairingCode: string;
+  expectedHardwareUid: string;
+  expectedFirmwareVersion: string;
 }
 
 function normalizedInside(root: string, candidate: string): string {
@@ -101,6 +163,40 @@ function provisioningField(output: string, label: string, pattern: string): stri
   const match = output.match(expression);
   if (!match?.[1]) throw new Error("Provisioned controller did not report " + label);
   return match[1];
+}
+
+function solicitedStatus(output: string): string {
+  const markers = [...output.matchAll(/^BIOEMS_STATUS_END\r?$/gm)];
+  if (markers.length !== 1 || markers[0].index === undefined)
+    throw new ControllerNeedsMaintenance();
+  const status = output.slice(0, markers[0].index);
+  const header = status.lastIndexOf("BIO-EMS Site Controller");
+  if (header < 0) throw new ControllerNeedsMaintenance();
+  return status.slice(header);
+}
+
+function requireUnboundController(output: string): string {
+  try {
+    const status = solicitedStatus(output);
+    for (const [label, value] of [
+      ["model", "BIO-EMS-SC-V1"],
+      ["acquisition", "direct-ds18b20"],
+      ["state", "PAIRING_MODE"],
+      ["protocol", "1.3"],
+      ["binding-schema", "1"],
+    ]) {
+      if (provisioningField(status, label, "[A-Za-z0-9_.-]+") !== value)
+        throw new ControllerNeedsMaintenance();
+    }
+    const firmware = provisioningField(status, "firmware", "[A-Za-z0-9_.-]+");
+    if (!DIRECT_CONTROLLER_FIRMWARE.some((version) => version === firmware))
+      throw new ControllerNeedsMaintenance();
+    if (/^ *(?:platform-binding-id|installation-id|device-id):/m.test(status))
+      throw new ControllerNeedsMaintenance();
+    return provisioningField(status, "hardware-uid", "[A-Fa-f0-9]{12,32}").toUpperCase();
+  } catch {
+    throw new ControllerNeedsMaintenance();
+  }
 }
 
 function redactProvisioningOutput(output: string, secrets: string[]): string {
@@ -210,7 +306,17 @@ export class LocalProvisioningRunner {
     const firmwareRoot = dirname(manifestFile);
 
     const segmentArgs: string[] = [];
-    for (const segment of manifest.segments) {
+    const layout = [
+      { offset: "0x0", maxBytes: 0x8000 },
+      { offset: "0x8000", maxBytes: 0x1000 },
+      { offset: "0x10000", maxBytes: 0x3f0000 },
+    ];
+    if (manifest.flash.size !== "4MB" || manifest.segments.length !== layout.length)
+      throw new Error("Unexpected controller flash layout; no flash performed");
+    for (const [index, segment] of manifest.segments.entries()) {
+      const expected = layout[index]!;
+      if (segment.offset !== expected.offset)
+        throw new Error("Unexpected controller flash offset; no flash performed");
       if (isAbsolute(segment.file) || segment.file.includes("..")) {
         throw new Error("Firmware manifest contains an unsafe segment path");
       }
@@ -218,12 +324,16 @@ export class LocalProvisioningRunner {
         this.config.applicationRoot,
         resolve(firmwareRoot, segment.file)
       );
+      const file = statSync(path);
+      if (!file.isFile() || file.size < 1 || file.size > expected.maxBytes)
+        throw new Error("Firmware segment exceeds approved partition size; no flash performed");
       if (sha256(path) !== segment.sha256) {
         throw new Error(`Firmware segment checksum mismatch: ${segment.file}`);
       }
       segmentArgs.push(segment.offset, path);
     }
 
+    const hardwareUid = await this.readUnboundController(port);
     const args = [
       "--chip",
       "esp32s3",
@@ -252,11 +362,36 @@ export class LocalProvisioningRunner {
     });
     return {
       port,
+      hardwareUid,
       firmwareVersion: manifest.firmwareVersion,
       protocolVersion: manifest.protocolVersion,
       bindingSchemaVersion: manifest.bindingSchemaVersion,
       toolOutput: sanitizeToolOutput(`${result.stdout}\n${result.stderr}`),
     };
+  }
+
+  private async readUnboundController(port: string) {
+    const script = [
+      ...consolePortSetup,
+      "$serial.Open()",
+      "try { Write-Output (Read-ControllerStatus) }",
+      "finally { if($serial.IsOpen){ $serial.Close() }; $serial.Dispose() }",
+    ].join("\n");
+    try {
+      const { stdout } = await this.execute(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+        {
+          timeout: 23_000,
+          maxBuffer: 64_000,
+          windowsHide: true,
+          env: { ...process.env, BIOEMS_SERIAL_PORT: port },
+        }
+      );
+      return requireUnboundController(stdout);
+    } catch {
+      throw new ControllerNeedsMaintenance();
+    }
   }
 
   private readTlsCertificate(platformUrl: string) {
@@ -278,35 +413,15 @@ export class LocalProvisioningRunner {
     const port = windowsSerialPortSchema.parse(portInput);
     const { certificate, identity: tlsIdentity } = this.readTlsCertificate(input.platformUrl);
     const script = [
-      "$ErrorActionPreference='Stop'",
-      "$portName=$env:BIOEMS_SERIAL_PORT",
+      ...consolePortSetup,
       "$ssid=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:BIOEMS_WIFI_SSID_B64))",
       "$password=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:BIOEMS_WIFI_PASSWORD_B64))",
       "$platformUrl=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:BIOEMS_PLATFORM_URL_B64))",
       "$pairingCode=$env:BIOEMS_PAIRING_CODE",
       "$certificate=$env:BIOEMS_CA_DER_B64",
-      "$serial=[System.IO.Ports.SerialPort]::new($portName,115200,[System.IO.Ports.Parity]::None,8,[System.IO.Ports.StopBits]::One)",
-      "$serial.NewLine=[Environment]::NewLine",
-      "$serial.ReadTimeout=250",
-      "$serial.WriteTimeout=3000",
-      "function Read-Window([int]$milliseconds) {",
-      "  $deadline=[DateTime]::UtcNow.AddMilliseconds($milliseconds)",
-      "  $builder=New-Object Text.StringBuilder",
-      "  while([DateTime]::UtcNow -lt $deadline) {",
-      "    Start-Sleep -Milliseconds 100",
-      "    $chunk=$serial.ReadExisting()",
-      "    if($chunk){ [void]$builder.Append($chunk) }",
-      "  }",
-      "  return $builder.ToString()",
-      "}",
       "$serial.Open()",
       "try {",
-      "  Start-Sleep -Milliseconds 1800",
-      "  $serial.DiscardInBuffer()",
-      "  $serial.WriteLine('status')",
-      "  $initial=Read-Window 2500",
-      "  Write-Output $initial",
-      "  if($initial -notmatch 'hardware-uid:\\s*[A-Fa-f0-9]{12,32}') { throw 'Hardware UID was not reported' }",
+      ...assertUnboundInSameSession,
       "  $serial.WriteLine('cabegin')",
       "  if((Read-Window 300) -notmatch 'certificate transfer started') { throw 'Certificate transfer not acknowledged' }",
       "  for($offset=0; $offset -lt $certificate.Length; $offset+=160) {",
@@ -335,10 +450,9 @@ export class LocalProvisioningRunner {
       "  $pairing=Read-Window 60000",
       "  Write-Output $pairing",
       "  if($pairing -notmatch 'pairing successful') { throw 'Controller pairing did not complete successfully' }",
-      "  $serial.WriteLine('status')",
-      "  $final=Read-Window 3000",
+      "  $final=Read-ControllerStatus",
+      "  if((Get-StatusField $final 'state') -cne 'PAIRED') { throw 'Controller did not enter PAIRED state' }",
       "  Write-Output $final",
-      "  if($final -notmatch 'state:\\s*PAIRED') { throw 'Controller did not enter PAIRED state' }",
       "}",
       "finally { if($serial.IsOpen){ $serial.Close() }; $serial.Dispose() }",
     ].join("\n");
@@ -347,7 +461,7 @@ export class LocalProvisioningRunner {
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
       {
-        timeout: 80_000,
+        timeout: 108_000,
         maxBuffer: 1_000_000,
         windowsHide: true,
         env: {
@@ -362,26 +476,47 @@ export class LocalProvisioningRunner {
             "base64"
           ),
           BIOEMS_PAIRING_CODE: input.pairingCode,
+          BIOEMS_EXPECTED_HARDWARE_UID: input.expectedHardwareUid,
+          BIOEMS_EXPECTED_FIRMWARE: input.expectedFirmwareVersion,
           BIOEMS_CA_DER_B64: certificate.toString("base64"),
         },
       }
     );
     const output = `${result.stdout}\n${result.stderr}`;
+    if (/^BIOEMS_PREFLIGHT_BLOCKED\r?$/m.test(result.stdout))
+      throw new ControllerNeedsMaintenance();
+    const final = solicitedStatus(result.stdout);
+    const hardwareUid = provisioningField(
+      final,
+      "hardware-uid",
+      "[A-Fa-f0-9]{12,32}"
+    ).toUpperCase();
+    if (
+      hardwareUid !== input.expectedHardwareUid ||
+      provisioningField(final, "firmware", "[A-Za-z0-9_.-]+") !== input.expectedFirmwareVersion ||
+      provisioningField(final, "state", "PAIRED") !== "PAIRED"
+    ) {
+      throw new Error("Verified controller identity changed during provisioning");
+    }
     return {
       port,
-      hardwareUid: provisioningField(output, "hardware-uid", "[A-Fa-f0-9]{12,32}").toUpperCase(),
+      hardwareUid,
+      configurationRevision: Number(
+        provisioningField(final, "configuration-revision", "[1-9][0-9]{0,9}")
+      ),
+      configurationChecksum: provisioningField(
+        final,
+        "configuration-checksum",
+        "[a-fA-F0-9]{64}"
+      ).toLowerCase(),
       platformBindingId: provisioningField(
-        output,
+        final,
         "platform-binding-id",
         "[0-9a-fA-F-]{36}"
       ).toLowerCase(),
-      installationId: provisioningField(
-        output,
-        "installation-id",
-        "[0-9a-fA-F-]{36}"
-      ).toLowerCase(),
-      deviceId: provisioningField(output, "device-id", "[A-Za-z0-9_-]{1,80}"),
-      siteCode: provisioningField(output, "site-code", "[A-Za-z0-9_-]{1,80}"),
+      installationId: provisioningField(final, "installation-id", "[0-9a-fA-F-]{36}").toLowerCase(),
+      deviceId: provisioningField(final, "device-id", "[A-Za-z0-9_-]{1,80}"),
+      siteCode: provisioningField(final, "site-code", "[A-Za-z0-9_-]{1,80}"),
       toolOutput: redactProvisioningOutput(output, [input.wifiPassword ?? "", input.pairingCode]),
     };
   }

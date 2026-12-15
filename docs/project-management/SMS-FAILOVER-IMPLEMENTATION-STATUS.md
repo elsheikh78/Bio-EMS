@@ -1,5 +1,7 @@
 # SMS Failover — Re-established Implementation Status
 
+> **Direct-only supersedes this acquisition design.** This is dated scope or evidence. New builds use Direct-16, while SIM800L remains for alarm SMS. Follow the current project state and qualification guide before applying any legacy step. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
+
 Status date: 2026-12-02  
 Integration branch: `fix/sms-failover-rebase-main-2026-12`  
 Base: current `main` at `fff468b389c27dcf7731b32cc1dca5f331cc3ec3` (BIO-EMS 0.20.1)  

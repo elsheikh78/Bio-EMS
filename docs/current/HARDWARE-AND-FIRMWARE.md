@@ -43,10 +43,14 @@ peripherals before using that GPIO. Restore operating firmware for B1/GPIO1.
 
 Do not silently change an old installation's identity, wipe history, or put
 Direct-only firmware onto a commissioned non-Direct unit. Back up the
-configuration and evidence before controlled reprovisioning and verify
-every new bus/ROM mapping. The new tools do not provision the retired
-architecture. Prior firmware and recorded qualification reports are not
-evidence for the Direct-only build.
+configuration and evidence before considering a controlled cutover.
+For a separately approved bench cutover, retain the original SD offline
+and unmodified, power down before removing it, and start without it.
+An explicitly cleared board preserves pending health history in a verified
+archive before clearing local binding; bad or unarchivable history blocks
+the operation. Back up the old installation before its platform binding is
+revoked. Use a clean reviewed card for the new mapping and do not force an
+erase to skip any guard. Prior reports are not Direct acceptance evidence.
 
 ## Release boundaries
 

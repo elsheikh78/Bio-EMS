@@ -434,6 +434,10 @@ jobs:
         run: |
           & .\installer\windows\Test-BundledAdminRecoveryTrust.ps1 -StagingDirectory (Join-Path $env:RUNNER_TEMP "bioems-staging")
 
+      - name: Verify guarded retired firmware and programmer cleanup
+        shell: powershell
+        run: '& ".\installer\windows\Test-RetiredAcquisitionPayload.ps1"'
+
       - name: Verify legacy Repair update directory ACL migration
         shell: powershell
         run: |

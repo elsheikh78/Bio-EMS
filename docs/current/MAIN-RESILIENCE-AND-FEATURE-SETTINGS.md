@@ -1,6 +1,6 @@
 # Main resilience and System Owner feature settings
 
-**Current release candidate note — 1 December 2026:** product `0.20.1`, Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, Tester `0.7.2`, HQT-4 / 21 steps. The integration details below retain the dated PR #316 behavior scope. Autonomous SIM800L SMS failover is still not in merged main; see unmerged PR #325 and its HQT-5 gate.
+**Current source context:** 0.22.0 uses ESP32-S3 Direct-16. The detailed PR #316 measurements below retain their original scope. The later SMS fallback is separate, remains in source and is not physically qualified. See the [current bench guide](HARDWARE-AND-FIRMWARE.md).
 
 Integrated through PR [#316](https://github.com/elsheikh78/Bio-EMS/pull/316) on 31 October 2026 at `95ff1c9b519c49fe23fb3ed721b55e8ed559a444`. Tester `0.7.0`, Main `0.1.0-pilot.10`, product `0.20.0`, Nano `0.1.0-bench.2`. All seven reviewed-head workflows passed, including Windows lifecycle and Setup upload; see [the exact integration receipt](../hardware/evidence/MAIN-RESILIENCE-INTEGRATION-2026-10-31.json). The distributed Pilot packages identify tested PR merge `ff8b6ba53c44e74a46707b5daf99f1b808be72e4`. This does not create a new tagged release, prove a field upgrade or close physical acceptance. Open tests and follow-up reminders are controlled by [project state](../../PROJECT_STATE.md#open-tests-and-follow-up-reminders--do-not-infer-pass-from-ci).
 
@@ -24,11 +24,11 @@ Critical conditions are mains loss, battery low, unavailable storage and occupan
 
 A separate NVS journal retains up to 24 power/storage transition snapshots when SD or communications are unavailable. It is bounded and never silently overwrites unacknowledged entries: full/write/corruption conditions are logged and require service. Buffered transitions replay in order before current health. Their original timestamp is preserved. Fresh USB/server time or a valid commissioned DS3231 is required for accurate historical time. Neither NVS nor SD can retain unlimited history.
 
-If all three host transports are lost, remote notification waits for reconnection. Autonomous SIM800L SMS alarm fallback is **not implemented** by this Pilot implementation; existing explicit modem diagnostic/test commands remain separate. This work does not build or certify the backup power supply.
+If all three host transports are lost, remote notification waits for reconnection. The original PR #316 baseline did not contain the later controller-side SMS fallback. In current source this fallback is conditional, separate from platform routing and subject to controlled handset verification. This work does not build or certify the backup power supply.
 
 ## Power wiring hold
 
-`BIOEMS_MAINS_GOOD_GPIO` and `BIOEMS_BATTERY_LOW_GPIO` default to `-1` (unwired). Before selecting pins, review all existing ESP32-S3, W5500, SD, RTC, RS485 and modem assignments and input-voltage limits. Use properly conditioned low-voltage signals from the approved supply/backup circuit. Never connect mains directly to a GPIO. The optional active-low setting applies to both inputs. Battery-low detection must come from the actual approved battery/BMS or supervision circuit; the software does not invent chemistry-specific voltage limits or charge percentages. Confirm input polarity, stability/debounce requirements, backup changeover and 30-minute full-load endurance physically before accepting power alarms.
+`BIOEMS_MAINS_GOOD_GPIO` and `BIOEMS_BATTERY_LOW_GPIO` default to `-1` (unwired). Before selecting pins, review all existing ESP32-S3, W5500, SD, RTC, Direct probe buses and modem assignments and input-voltage limits. Use properly conditioned low-voltage signals from the approved supply/backup circuit. Never connect mains directly to a GPIO. The optional active-low setting applies to both inputs. Battery-low detection must come from the actual approved battery/BMS or supervision circuit; the software does not invent chemistry-specific voltage limits or charge percentages. Confirm input polarity, stability/debounce requirements, backup changeover and 30-minute full-load endurance physically before accepting power alarms.
 
 ## Network/battery candidate follow-up
 

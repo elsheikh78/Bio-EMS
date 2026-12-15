@@ -1,19 +1,19 @@
 # Build, Release, Deployment and Recovery
 
-**Current maintenance candidate — 1 December 2026:** product `0.20.1` (not yet tagged/published), Main `0.1.0-pilot.11`, Nano `0.1.0-bench.2`, Tester `0.7.2`, HQT-4 / 21 steps. Latest published tag remains `v0.20.0`. The current candidate excludes PR #325 SMS Failover until rebase and physical HQT-5 acceptance.
+**Current source candidate:** BIO-EMS 0.22.0 with Main pilot.15 and Hardware Tester 0.9.0, Direct-only. The authorized package includes ESP32-S3 firmware, no retired sensor-module payload or programmer. Do not install it on a site without the applicable acceptance and backup. State, review and package status are separate.
 
 
 Source-backed guide updated 31 October 2026 after PR #316. [PROJECT_STATE](../../PROJECT_STATE.md) controls candidate, release and installed-state claims. The merged source and successful CI packages do not constitute a new tagged release or a field deployment.
 
 ## Version and package authority
 
-`VERSION` is the product source authority; backend metadata and release manifest must match. Frontend0.0.0 is package metadata, not the product release identifier. Main, Nano, Tester and mobile apps carry independent versions. Record commit SHA, workflow/run, package hash, signing identity and manifest as well as version. The published v0.20.0 tag is an immutable September snapshot and must not be moved to include October code.
+`VERSION` is the product source authority; backend metadata and release manifest must match. Frontend0.0.0 is package metadata, not the product release identifier. Main, Tester and mobile apps carry independent versions. Record commit SHA, workflow/run, package hash, signing identity and manifest as well as version. The published v0.20.0 tag is an immutable September snapshot and must not be moved to include October code.
 
 CI workflow files define actual build inputs. Backend/frontend quality uses Node 22, cloud Node 24; firmware ESP-IDF/Arduino tooling and Windows packaging use their respective workflows. Local Linux builds/Expo exports are not native Windows/iOS release evidence. Dependency advisory closure is a release gate independent of functional CI success.
 
 ## Windows client
 
-`installer/windows/Build-Setup.ps1`, `New-InstallerStaging.ps1`, `BioEMS.iss`, `package-contract.json` and vendor-input lock define staging/packaging. Services, protected configuration, pre-start migrations and post-install health are controlled scripts. Update validation checks package/signature/contracts before privileged jobs. The standalone Tester package is separate from Client Setup; neither package silently pairs controllers.
+`installer/windows/Build-Setup.ps1`, `New-InstallerStaging.ps1`, `BioEMS.iss`, `package-contract.json` and vendor-input lock define staging/packaging. Services, protected configuration, pre-start migrations and post-install health are controlled scripts. Update validation checks package/signature/contracts before privileged jobs. The standalone Tester is separate from Client Setup and it never pairs a controller. Client commissioning requires a validated Direct configuration and verified matching hardware. Document backup/rollback before any existing Windows estate upgrade.
 
 Use the governed Pilot launcher/setup and retain its diagnostics. Manufacturer tools and private signing/recovery responsibilities remain separate from customer client installation. Pilot internal/development certificates must not be represented as commercial production trust. Current physical reboot/repair/upgrade/rollback/uninstall/second-PC results must be attached to the exact installer package.
 

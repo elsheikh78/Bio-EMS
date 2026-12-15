@@ -40,6 +40,20 @@ try {
   throw
 } finally {$content.Dispose();$inputStream.Dispose();$http.Dispose()}
 if ($job.state -ne 'PREPARED' -or $job.sha256 -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $SetupPath).Hash.ToLowerInvariant()) {throw 'Update package did not pass verification'}
+# Stage the retired application payload left on disk by an older Setup. The
+# update must retire only these verified paths and preserve actual site data.
+$retiredMarkers = @(
+    'firmware\sim-d4-nano\retirement-ci.txt',
+    'runtime\avrdude\retirement-ci.txt',
+    'backend\dist\src\modules\device-provisioning\sim-flashing.runner.js'
+)
+foreach ($relative in $retiredMarkers) {
+    $candidate = Join-Path $application $relative
+    New-Item -ItemType Directory -Path (Split-Path -Parent $candidate) -Force | Out-Null
+    Set-Content -LiteralPath $candidate -Value 'retired CI payload' -Encoding ASCII
+}
+$unrelated = Join-Path $persistent 'data\retirement-kept-ci.txt'
+Set-Content -LiteralPath $unrelated -Value 'preserve customer data' -Encoding ASCII
 Invoke-RestMethod -Uri "$base/platform-updates/$($job.jobId)/apply" -Method Post -Headers $headers | Out-Null
 $deadline=[DateTime]::UtcNow.AddMinutes(15)
 $path=Join-Path $persistent "update-jobs\$($job.jobId).json"
@@ -61,6 +75,27 @@ $tokenAfter=@(Get-Content -LiteralPath $environmentPath | Where-Object { $_.Star
 if ($tokenAfter.Count -ne 1 -or $tokenAfter[0] -cne $tokenBefore[0]) {throw 'Repair changed the existing Provisioner secret'}
 $health=Invoke-RestMethod -Uri "$base/health"
 if ($health.status -ne 'UP') {throw 'Backend did not recover'}
+$lifecycle = Get-Content -LiteralPath (Join-Path $persistent 'logs\last-lifecycle.json') -Raw | ConvertFrom-Json
+if ($lifecycle.state -ne 'UPDATE_HEALTH_VERIFIED' -or @($lifecycle.retiredAcquisitionPayload).Count -ne 3) {
+    throw 'Repair did not record the retired acquisition payload'
+}
+foreach ($relative in $retiredMarkers) {
+    if (Test-Path -LiteralPath (Join-Path $application $relative)) {
+        throw "Retired acquisition remains in the active install: $relative"
+    }
+    $preserved = Join-Path (Join-Path $lifecycle.backupPath 'application') $relative
+    if ((Get-Content -LiteralPath $preserved -Raw).Trim() -ne 'retired CI payload') {
+        throw "Rollback snapshot did not preserve retired acquisition: $relative"
+    }
+}
+if ((Get-Content -LiteralPath $unrelated -Raw).Trim() -ne 'preserve customer data') {
+    throw 'Repair changed unrelated persistent data'
+}
+[xml]$provisioner = Get-Content -LiteralPath (Join-Path $application 'services\BIOEMS-Provisioner.xml') -Raw
+$provisionerCertificate = @($provisioner.service.env | Where-Object name -eq 'BIOEMS_PROVISIONER_TLS_CERT')
+if ($provisionerCertificate.Count -ne 1 -or $provisionerCertificate[0].value -ne (Join-Path $persistent 'config\bioems-local.cer')) {
+    throw 'Repair lost the public TLS certificate path used for Direct commissioning'
+}
 $state=Invoke-RestMethod -Uri "$base/platform-updates" -Headers $headers
 if ($state.latestJob.state -ne 'SUCCEEDED' -or $state.internetEnabled) {throw 'Client cannot see terminal update result'}
 # Modifying the signed executable must fail verification before installation.

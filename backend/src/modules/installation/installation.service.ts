@@ -283,6 +283,54 @@ export class InstallationService {
     return result;
   }
 
+  private verifiedProvisioningBindings(
+    installationId: number,
+    revisionId: number,
+    checksum: string
+  ) {
+    return this.database
+      .prepare(
+        `SELECT b.device_identity AS deviceIdentity,b.platform_binding_id AS platformBindingId,
+              b.hardware_uid AS hardwareUid,b.firmware_version AS firmwareVersion
+       FROM device_platform_bindings b
+       WHERE b.installation_id=? AND b.status='ACTIVE'
+         AND EXISTS (
+           SELECT 1 FROM platform_installation_events e
+           WHERE e.installation_id=b.installation_id AND e.revision_id=?
+             AND e.event_type='DEVICE_PROVISIONING_COMPLETED'
+             AND json_extract(e.evidence_json,'$.device_identity')=b.device_identity
+             AND json_extract(e.evidence_json,'$.platform_binding_id')=b.platform_binding_id
+             AND json_extract(e.evidence_json,'$.hardware_uid')=b.hardware_uid
+             AND json_extract(e.evidence_json,'$.firmware_version')=b.firmware_version
+             AND json_extract(e.evidence_json,'$.checksum')=?
+         )`
+      )
+      .all(installationId, revisionId, checksum) as Array<{
+      deviceIdentity: string;
+      platformBindingId: string;
+      hardwareUid: string;
+      firmwareVersion: string;
+    }>;
+  }
+
+  hasVerifiedProvisioningForRevision(uuid: string, revisionId: number) {
+    const installation = this.find(uuid);
+    const latest = this.latest(installation.id);
+    if (installation.status !== "PENDING_DELIVERY" || latest.id !== revisionId) return false;
+    const snapshot = JSON.parse(latest.snapshot_json) as InstallationSnapshot;
+    const bindings = this.verifiedProvisioningBindings(installation.id, latest.id, latest.checksum);
+    return (
+      snapshot.devices.length > 0 &&
+      snapshot.devices.every((device) =>
+        bindings.some(
+          (binding) =>
+            binding.deviceIdentity === device.deviceId &&
+            (!device.firmwareVersion || device.firmwareVersion === binding.firmwareVersion)
+        )
+      )
+    );
+  }
+
   activateProvisionedInstallation(uuid: string, actor: string) {
     const installation = this.find(uuid);
     if (installation.status !== "PENDING_DELIVERY") {
@@ -290,27 +338,13 @@ export class InstallationService {
     }
 
     const latest = this.latest(installation.id);
-    const snapshot = JSON.parse(latest.snapshot_json) as InstallationSnapshot;
-    const expectedDevices = snapshot.devices.map((device) => device.deviceId);
-    const bindings = this.database
-      .prepare(
-        `SELECT device_identity AS deviceIdentity,platform_binding_id AS platformBindingId,
-                hardware_uid AS hardwareUid
-         FROM device_platform_bindings
-         WHERE installation_id=? AND status='ACTIVE'`
-      )
-      .all(installation.id) as Array<{
-      deviceIdentity: string;
-      platformBindingId: string;
-      hardwareUid: string;
-    }>;
-    const activeByDevice = new Map(bindings.map((binding) => [binding.deviceIdentity, binding]));
-    if (
-      expectedDevices.length === 0 ||
-      expectedDevices.some((deviceId) => !activeByDevice.has(deviceId))
-    ) {
+    if (!this.hasVerifiedProvisioningForRevision(uuid, latest.id)) {
       throw conflict("DEVICE_BINDINGS_INCOMPLETE");
     }
+    const snapshot = JSON.parse(latest.snapshot_json) as InstallationSnapshot;
+    const expectedDevices = snapshot.devices.map((device) => device.deviceId);
+    const bindings = this.verifiedProvisioningBindings(installation.id, latest.id, latest.checksum);
+    const activeByDevice = new Map(bindings.map((binding) => [binding.deviceIdentity, binding]));
 
     return this.database.transaction(() => {
       const now = new Date().toISOString();

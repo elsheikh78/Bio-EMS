@@ -39,6 +39,8 @@ describe("Direct hardware provisioner", () => {
         networkMode: "ethernet",
         platformUrl: "https://bioems.example",
         pairingCode: "123456789012",
+        expectedHardwareUid: "AABBCCDDEEFF",
+        expectedFirmwareVersion: "0.1.0-pilot.15",
       });
     expect(response.status).toBe(503);
     expect(provision).toHaveBeenCalledWith(
