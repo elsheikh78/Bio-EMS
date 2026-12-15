@@ -14,7 +14,7 @@ class QualificationTests(unittest.TestCase):
   self.assertEqual(run['config']['checks'],list(CHECKS));self.assertEqual(analyze(run)['overall'],'INCOMPLETE')
  def test_sequence_and_out_of_scope(self):
   rid=self.store.start(self.config)
-  with self.assertRaisesRegex(ValueError,'Previous'):record_manual(self.store,rid,'short_rs485','PASS','observation')
+  with self.assertRaisesRegex(ValueError,'Previous'):record_manual(self.store,rid,'four_channels','PASS','observation')
   with self.assertRaisesRegex(ValueError,'outside'):record_manual(self.store,rid,'visual','PASS','observation')
   record_manual(self.store,rid,'bench_setup','PASS','label and wiring evidence')
   with self.assertRaises(ValueError):record_manual(self.store,rid,'power','PASS','no meter')
@@ -31,8 +31,8 @@ class QualificationTests(unittest.TestCase):
   self.assertNotIn('qualification_plan',self.store.load(rid)['config'])
  def test_fault_code_retained_and_unknown_rejected(self):
   rid=self.store.start(self.config)
-  record_manual(self.store,rid,'bench_setup','FAIL','inspection issue',fault_code='SIM_COMM_LOSS')
-  self.assertEqual(self.store.load(rid)['events'][-1]['payload']['fault_code'],'SIM_COMM_LOSS')
+  record_manual(self.store,rid,'bench_setup','FAIL','inspection issue',fault_code='DIRECT_BUS_FAULT')
+  self.assertEqual(self.store.load(rid)['events'][-1]['payload']['fault_code'],'DIRECT_BUS_FAULT')
   with self.assertRaisesRegex(ValueError,'fault code'):record_manual(self.store,rid,'bench_setup','FAIL','issue',fault_code='invented')
 
  def test_numeric_gate_rejects_missing_data_and_records_failure(self):

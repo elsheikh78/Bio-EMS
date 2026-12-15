@@ -43,17 +43,16 @@ def write_pdf(run,path):
  add('Limits are operator-approved bench criteria, not manufacturer accuracy specifications. All transport faults block PASS. Missing required checks block PASS. Sensor errors are assessed against the frozen error-rate limit.')
  if c.get('qualification_plan'):
   add('Staged qualification procedure','Heading2')
-  add('MANUAL checklist disposition. Linked sensor/RS485 acquisitions and physical evidence require reviewer verification. No simultaneous sixteen-channel acquisition or automatic GSM fallback is claimed.')
+  add('MANUAL checklist disposition. Linked Direct acquisitions and physical evidence require reviewer verification. A checklist alone does not qualify the full population or SMS fallback.')
   add(c.get('qualification_revision',''))
   for step in c['qualification_plan']:
    add(step['title'],'Heading3');add(step['instructions'])
- if c['profile']=='Main + Nano / 4 sensors via RS485':
-  add('Integrated path: Main USB -> RS485 -> Nano -> four probes. Main hardware UID is observed; sensor ROM and Nano unique identity/sample age are not available in this protocol. Sequence/time are host scan counters, not device uptime. Perform and record individual probe response/recovery; a fresh scan alone does not prove a new sensor conversion. Network, SD, GSM, RTC and UPS are outside this selected scope.')
- if a['channels']: story.append(PageBreak())
+ if c['profile'].startswith('Main Direct /'):
+  add('Direct acquisition is observed on the ESP32-S3 USB console. Sensor ROM and bus identify each probe. Host scan counters do not establish device uptime.')
  for r in a['channels']:
   add(f"Channel {r['channel']} | {r['status']}",'Heading2')
   def f(v): return '-' if v is None else f'{v:.3f}'
-  table([['ROM / metric','Result'],['Sensor ROM',', '.join(r['roms']) or ('Not available via Modbus; SIM '+str(c['sim_address'])+' / input '+str(r['channel']) if c['profile']=='Main + Nano / 4 sensors via RS485' else 'Not detected')],['Valid / faulty samples',f"{r['valid']} / {r['errors']}"],['Minimum / maximum / mean (C)',f"{f(r['minimum'])} / {f(r['maximum'])} / {f(r['mean'])}"],['Span / error rate / max reference error',f"{f(r['span'])} C / {f(r['error_pct'])}% / {f(r['max_reference_error'])} C"],['Analysis','; '.join(r['reasons']) or 'All selected automated criteria met']], [65*mm,109*mm])
+  table([['ROM / metric','Result'],['Sensor ROM',', '.join(r['roms']) or 'Not detected'],['Valid / faulty samples',f"{r['valid']} / {r['errors']}"],['Minimum / maximum / mean (C)',f"{f(r['minimum'])} / {f(r['maximum'])} / {f(r['mean'])}"],['Span / error rate / max reference error',f"{f(r['span'])} C / {f(r['error_pct'])}% / {f(r['max_reference_error'])} C"],['Analysis','; '.join(r['reasons']) or 'All selected automated criteria met']], [65*mm,109*mm])
   points=[]
   for e in run['events']:
    if e['kind']=='frame':

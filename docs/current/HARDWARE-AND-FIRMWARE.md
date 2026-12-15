@@ -1,62 +1,61 @@
 # Hardware, Firmware and Standalone Tester
 
-> Delivery baseline recorded 2 December 2026: product 0.20.1 candidate, Main pilot.12, Nano bench.2, Hardware Tester 0.7.3, HQT-5 / 25 steps, based on merge commit 94e94d2e78ad69655bb64d1457162be689f240d3 (PR #330). Physical acceptance remains open under HW-01–HW-12 and the HQT-5 manual gates in [project state](../../PROJECT_STATE.md).
+The 0.22.0 Direct-only engineering candidate targets ESP32-S3 Main pilot.15
+and Hardware Tester 0.9.0. Review [project state](../../PROJECT_STATE.md)
+before treating a source candidate as a released or accepted build.
 
-Reviewed 2 December 2026 against the merged delivery baseline. Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, Tester `0.7.3`, HQT-5 / 25 steps. Product `0.20.1` remains a candidate unless a separately approved tag/release is confirmed. The previously delivered ZIP name and SHA-256 are recorded in [project state](../../PROJECT_STATE.md) as a conversation handoff record; they were not independently re-downloaded/re-hashed in this documentation update. Before redistribution verify the exact-head package, embedded manifest and reproducible-build image identity. Versions alone do not identify a binary.
+## Operating hardware
 
-## Responsibility and topology
+- Up to sixteen three-wire DS18B20 probes on eight 1-Wire buses. Bind each
+  channel to the actual probe's bus and factory ROM. There is no auxiliary
+  sensor controller in the operating build.
+- Retained subsystems: W5500, Wi-Fi, microSD, DS3231 RTC, and SIM800L SMS.
+  The cellular modem is independent of the retired sensor acquisition path.
+- Use the [Direct-16 signal map](DIRECT-16-DS18B20.md). Power off before
+  rewiring. Verify board/module identity, supply rails and level translation.
+  On an isolated test board use one approved power source; do not parallel
+  USB and external supply. Do not energize the installed assembly on this
+  document alone.
 
-Tester performs new hardware qualification offline. System Owner retains logical installation, discovery, flash/bind/provisioning and the read-only historical archive. Tester does not require platform login, cloud, MQTT or customer database. New hardware tests cannot be written through the retired platform API. Existing reports are preserved; there is no automatic cross-database import.
+## Windows bench workflow
 
-The Main operating source uses one shared 9600 8N1 RS485 bus. Nano addresses 1–4 each serve four independent probes, mapped to up to sixteen channels. The integrated automated Tester run selects one address/four probes at a time. The 25-step HQT-5 manual qualification record can link many runs, but cannot itself create simultaneous sixteen-channel acquisition evidence.
+1. Extract the complete matching Tester package and close any other serial
+   programs. Connect the isolated ESP32-S3 over its USB-UART port.
+2. In **6 Operating firmware**, choose the matching ESP32-S3 image. Use
+   **Read Main status (no flash)** if this version may already be present.
+   Routine operating firmware upload is not a full erase or commissioning.
+3. In **1 Test setup**, select **Main Direct / 1 DS18B20** for a probe
+   on B1/GPIO1. Run with at least 20 valid readings for one ROM, at least
+   60 seconds and no transport faults. Use **2 Live sensors** for the log.
+4. Finalize and export JSON, CSV or PDF under **4 Records / PDF**. Retain
+   failed and repeated runs. A retry remains an error even if readings resume;
+   simulator/demo runs cannot be accepted as physical evidence.
+5. Separately qualify shared-B1 probe identification, four and eight probes,
+   installed cables and all sixteen before claiming the full capacity.
+   Manual checks and independent network, storage, RTC and alarm tests
+   still apply. See [qualification](QUALIFICATION-AND-ACCEPTANCE.md).
 
-## Identify modules before wiring
+**Isolated QC is not the operating test.** Tab 5 writes the ESP32-S3
+QC sketch using GPIO4. Disconnect the operational SD harness and other
+peripherals before using that GPIO. Restore operating firmware for B1/GPIO1.
 
-LM2596 HW-411 is a DC-DC step-down power converter. HW-519 is the automatic-direction TTL-to-RS485 interface. Neither identity alone approves its installed voltage, current, isolation or cable behavior. Verify actual supply specifications and interface logic levels for each physical board; do not infer ESP32 3.3 V compatibility from a generic seller's title.
+## Existing installations
 
-Power OFF for wiring or probe disconnection/replacement. Use stable soldered headers and verified probe pin functions. No mains wiring on a breadboard. Avoid parallel USB/external power arrangements until the board/supply topology is reviewed.
+Do not silently change an old installation's identity, wipe history, or put
+Direct-only firmware onto a commissioned non-Direct unit. Back up the
+configuration and evidence before considering a controlled cutover.
+For a separately approved bench cutover, retain the original SD offline
+and unmodified, power down before removing it, and start without it.
+An explicitly cleared board preserves pending health history in a verified
+archive before clearing local binding; bad or unarchivable history blocks
+the operation. Back up the old installation before its platform binding is
+revoked. Use a clean reviewed card for the new mapping and do not force an
+erase to skip any guard. Prior reports are not Direct acceptance evidence.
 
-| Isolated/operating path | Source-backed connection/setting |
-| --- | --- |
-| ESP32 isolated QC probe | VDD 3V3, GND, DQ GPIO4 with 4.7k pull-up to 3V3; disconnect SD/peripherals because operational SD MOSI shares GPIO4 |
-| Nano isolated QC probes | VDD 5V, GND, independent DQ D2/D3/D4/D5; one 4.7k pull-up to 5V per input |
-| Nano HW-519 serial | D1/TX to RXD, D0/RX from TXD, common reference; no D6 direction control |
-| Main operating UART | HW-519 R4 logic VCC supply intent from MC1 ESP32-S3 3V3 (not 5V); GPIO17 TX to module UART input, module TX output to GPIO18 RX only after exact R4 voltage/direction/threshold checks |
-| RS485 side | Controlled A+/B− bus and reference scheme; verify actual board labels, topology and termination against wiring design |
-| USB programming Nano | Disconnect interfering HW-519 D0/D1 connections or its power as instructed before programming **and** QC USB reads |
+## Release boundaries
 
-HW-519 controls direction automatically; do not add DE/RE GPIO operations or assume four Main hardware serial ports. The current four-SIM physical expansion wiring candidate is documented in [Folded RS485 MAIN/SIM build and test design Rev 0.2](../hardware/MAIN-SIM-FOLDED-RS485-BUILD-AND-TEST-2026-11-05.md). It records four CAT6 home runs, the folded A/B return path, J1–J4/X1–X4, L12/L23/L34 and T1–T4. This is an engineering draft, **not released for energising**; termination value, bias/fail-safe, HW-519 levels, connector ratings, CAT6 voltage drop and full-path signal integrity remain physical HOLD items. The [20 October wiring reference](../hardware/MAIN-SIM-WIRING-REFERENCE-2026-10-20.md) is retained as earlier bench/history context and must not override the newer four-SIM physical interconnect proposal. See also [HW-519 contract](HW-519-RS485-BENCH-CONTRACT-2026-10-06.md) and [Tester README](../../tools/hardware-tester/README.md). Do not use a software audit as electrical design approval.
-
-## Flash from Tester
-
-Extract the complete Windows package and keep the EXE, images, runtime tools and manifests together. Select the intended COM and board. Connect only the intended board, isolate interfering peripherals and review the overwrite confirmation.
-
-- Tab 5: **Flash QC firmware**. Choose ESP32-S3, Nano classic 57600 or Nano new bootloader 115200. Nano choice must match its installed bootloader. Wrong profile failure is not permission to override device signature/readback checks.
-- QC runtime stream is `bioems-qc/1` at 115200 regardless of Nano upload baud. Tool verification and a matching runtime stream are required for flash success. This does not mean probes passed.
-- Tab 6: **Operating firmware**. Restore bundled Main pilot.11 or Nano bench.2 for integrated bus tests. Uploading QC overwrites operating firmware; using the wrong sketch cannot test the operating path.
-- Tab 7: **Qualification guide**. Choose the staged checklist scope, record each required step in order and link actual acquisition runs.
-
-Manifest hashes detect damage and identify the selected package, not malicious repackaging or a unique Nano identity. Nano has no unique serial attestation. No full-chip erase, eFuse programming, signature override or readback disable is part of this procedure. See [operating upload guide](../../tools/hardware-tester/OPERATING_FIRMWARE_GUIDE.md).
-
-## Acceptance and power limits
-
-Run configuration freezes temperature range, duration/sample count, error/span/freshness and optional reference tolerance. These are controlled procedure inputs; defaults are not universally approved acceptance limits. Power evidence needs measured value, ordered approved low/high bounds and instrument ID. Obtain limits for each actual rail/component/load from the approved design/specification; this audit does not invent a blanket ±5% limit. Record no-load/load/transient/far-end behavior, especially modem transmission and backup changeover.
-
-Qualification has 25 ordered steps in `tools/hardware-tester/qualification.py` (revision `HQT-5 / pilot.12 / bench.2`). Required cable metric: `success_rate_percent >= 99.99`. Endurance/full-population metrics `unexplained_reboots` and `unrecovered_faults` must both be nonnegative integers equal to zero. Other required manual evidence, durations, population and linked runs remain necessary. Missing mandatory checks produce incomplete evidence; manual PASS is not independent instrument proof.
-
-The plan requires 5/10/intended maximum up to 20 m sensor-cable runs, short/long RS485, network recovery, explicit SMS, 24-hour selected-population endurance, four bus addresses, 48-hour sixteen-probe population evidence, calibration, at least 30-minute SD offline/replay, RTC retention and at least 30-minute full-load central backup. Record evidence independently for every fitted required function. Do not equate one-SIM USB success with complete assembly acceptance.
-
-## Storage, time and GSM
-
-Operating firmware implements SD queue/replay with original timestamps and corruption visibility, DS3231 UTC commissioning/retention commands, and explicit `gsmdiag`/`gsmtest`. Confirm actual network delivery, SD pending/history and reboot retention with hardware. Host scan counters do not prove device uptime; integrated scans do not expose probe ROM or conversion age. Autonomous controller GSM alarm fallback is absent. Explicit authorized test SMS receipt does not establish automatic alarm failover.
-
-Tester retains runs, earlier fault/retest attempts, hash-chain/seal evidence and JSON/CSV/PDF exports. Preserve the SQLite data plus controlled exports and reviewer signatures. Demo mode cannot be accepted as hardware evidence. No connected hardware was exercised by the code audit.
-
-The separate A/B USB-maintenance build is a designated-board conversion, not an ordinary Tester update. It is described in the [security execution guide](../security/SECURITY-OPERATIONS-AR.md); physical recovery and production key activation remain unaccepted.
-
-
-## Central LiFePO4 backup — four-hour design target
-
-The proposed complete-system backup is an 8S LiFePO4 pack, 25.6 V nominal / 20 Ah, with a dedicated 29.2 V CC/CV charger, BMS, regulated 24 V buck-boost battery path and reverse-blocking dual-source power path. The existing S-72-24 remains the normal 24 V source; it is not a direct charger for the 8S battery. The battery must not be connected directly to the 24 V PSU output.
-
-See [Central LiFePO4 four-hour backup power design Rev 0.1](../hardware/MAIN-LIFEPO4-4H-BACKUP-POWER-DESIGN-2026-11-06.md) for the load assumptions, functional wiring, procurement specification, protection classes and acceptance plan. The 20 Ah choice is a design target, not proof of 240-minute autonomy. The previous 1.0–1.5 A estimate is provisional; measure Main + four SIM-D4 + sixteen probes and GSM burst load before final fuse/conductor selection. Exact component models, AC safety review, transfer, recharge, thermal and 240-minute full-population tests remain OPEN. **Do not energise this draft design or claim HW acceptance from documentation alone.**
+Match the firmware and installer manifests to the exact CI source commit.
+Signed Windows installer and repair checks do not establish behavior on
+a customer's hardware. Flashing images, approving new electrical wiring
+and qualifying the site are separate steps. The A/B maintenance build is
+designated-board only; do not use it as the ordinary bench image.

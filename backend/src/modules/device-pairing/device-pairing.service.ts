@@ -3,7 +3,10 @@ import type Database from "better-sqlite3";
 import { sqlite } from "../../../database/sqlite/client";
 import { AppError } from "../../errors/app-error";
 import type { DevicePairingClaimInput } from "./device-pairing.schema";
-import type { InstallationSnapshot } from "../installation/installation.schema";
+import {
+  isProvisionableDirectController,
+  type InstallationSnapshot,
+} from "../installation/installation.schema";
 
 const PAIRING_TTL_MS = 10 * 60_000;
 const BINDING_SCHEMA_VERSION = 1;
@@ -68,6 +71,13 @@ export class DevicePairingService {
     const device = snapshot.devices.find((item) => item.deviceId === deviceIdentity);
     if (!device)
       throw new AppError("Device not found in installation", 404, "PAIRING_DEVICE_NOT_FOUND");
+
+    if (!isProvisionableDirectController(device)) {
+      throw conflict(
+        "DIRECT_CONTROLLER_REQUIRED",
+        "Configure this device for Direct DS18B20 before pairing"
+      );
+    }
 
     const existingBinding = this.database
       .prepare(
@@ -161,6 +171,12 @@ export class DevicePairingService {
     const snapshot = JSON.parse(revision.snapshot_json) as InstallationSnapshot;
     const device = snapshot.devices.find((item) => item.deviceId === session.device_identity);
     if (!device) throw conflict("PAIRING_DEVICE_REMOVED");
+    if (!isProvisionableDirectController(device)) {
+      throw conflict(
+        "DIRECT_CONTROLLER_REQUIRED",
+        "Configure this device for Direct DS18B20 before pairing"
+      );
+    }
     if (input.protocol_version !== PILOT_PROTOCOL_VERSION) {
       throw conflict("DEVICE_PROTOCOL_VERSION_MISMATCH");
     }

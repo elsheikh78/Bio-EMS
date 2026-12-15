@@ -1,5 +1,7 @@
 # BIO EGYPT Pilot — Open-Items Register
 
+> **Direct-only supersedes this acquisition design.** This is dated scope or evidence. New builds use Direct-16, while SIM800L remains for alarm SMS. Follow the current project state and qualification guide before applying any legacy step. Use the [current Direct-16 guide](../../current/DIRECT-16-DS18B20.md).
+
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../current/QUALIFICATION-AND-ACCEPTANCE.md>) describes the reviewed source baseline; [Project state](<../../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../archive/2026-10-28-pre-audit/docs/pilot/bio-egypt/BIO-EGYPT-OPEN-ITEMS.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 

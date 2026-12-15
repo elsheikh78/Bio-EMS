@@ -1,4 +1,4 @@
-import { sensorChannelLabel } from "../devices/simMapping";
+import { sensorChannelLabel } from "../devices/sensorChannelLabel";
 import {
   Alert,
   Box,

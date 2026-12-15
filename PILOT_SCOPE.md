@@ -1,5 +1,7 @@
 # BIO-EMS Pilot Scope
 
+> **Direct-only supersedes this acquisition design.** This is dated scope or evidence. New builds use Direct-16, while SIM800L remains for alarm SMS. Follow the current project state and qualification guide before applying any legacy step. Use the [current Direct-16 guide](docs/current/DIRECT-16-DS18B20.md).
+
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<docs/README.md>) describes the reviewed source baseline; [Project state](<PROJECT_STATE.md>) controls current status. [Original pre-audit document](<docs/archive/2026-10-28-pre-audit/PILOT_SCOPE.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
 
 

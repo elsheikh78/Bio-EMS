@@ -39,8 +39,8 @@
 #include "rtc.h"
 #include "runtime_policy.h"
 #include "sd_storage.h"
-#include "sim_modbus.h"
 #include "direct_ds18b20.h"
+#include "direct_history.h"
 #include <net/if.h>
 #include <stdatomic.h>
 #include <strings.h>
@@ -54,6 +54,7 @@
 static atomic_bool clock_trusted;
 static atomic_bool server_time_synced;
 static SemaphoreHandle_t clock_mutex;
+static SemaphoreHandle_t acquisition_mutex;
 static bool rtc_ready;
 static bool storage_ready;
 static atomic_uint queued_records;
@@ -68,7 +69,6 @@ static esp_netif_t *wifi_netif;
 static const char *active_transport = "offline";
 static int64_t primary_unavailable_since_us;
 static bool local_alarm_engine_ready;
-static atomic_bool legacy_bus_ready;
 static bool direct_bus_ready;
 
 typedef struct {
@@ -99,14 +99,122 @@ static bool nvs_get_text(const char *key, char *buffer, size_t size) {
   return err == ESP_OK;
 }
 
-static bool direct_profile_active(void) {
-  char map[BIOEMS_DIRECT_MAP_LEN + 1];
-  return nvs_get_text("direct_map", map, sizeof(map)) && map[0] != '\0';
-}
-
 static bool read_direct_map(bioems_direct_probe_t probes[BIOEMS_DIRECT_CHANNELS]) {
   char map[BIOEMS_DIRECT_MAP_LEN + 1];
   return nvs_get_text("direct_map", map, sizeof(map)) && bioems_direct_map_parse(map, probes);
+}
+
+typedef enum { DIRECT_UNBOUND, DIRECT_BOUND, DIRECT_BINDING_INVALID } direct_binding_state_t;
+
+static direct_binding_state_t direct_binding_state(void) {
+  nvs_handle_t handle;
+  esp_err_t result = nvs_open("bioems", NVS_READONLY, &handle);
+  if (result == ESP_ERR_NVS_NOT_FOUND)
+    return DIRECT_UNBOUND;
+  if (result != ESP_OK)
+    return DIRECT_BINDING_INVALID;
+  char binding[40];
+  size_t size = sizeof(binding);
+  result = nvs_get_str(handle, "binding_id", binding, &size);
+  nvs_close(handle);
+  if (result == ESP_ERR_NVS_NOT_FOUND || (result == ESP_OK && !binding[0]))
+    return DIRECT_UNBOUND;
+  if (result != ESP_OK)
+    return DIRECT_BINDING_INVALID;
+  bioems_direct_probe_t probes[BIOEMS_DIRECT_CHANNELS];
+  return read_direct_map(probes) ? DIRECT_BOUND : DIRECT_BINDING_INVALID;
+}
+
+#define HEALTH_JOURNAL_LIMIT 12288
+#define HEALTH_JOURNAL_KEY "health_journal"
+#define HEALTH_ARCHIVE_KEY "health_archive"
+
+/* Return 0 only for a known empty journal, 1 for pending history, -1 for
+ * uncertain/unreadable contents. Never let uncertainty authorize a cutover. */
+static int read_pending_health(nvs_handle_t handle, char **raw, size_t *size) {
+  *raw = NULL;
+  *size = 0;
+  esp_err_t result = nvs_get_str(handle, HEALTH_JOURNAL_KEY, NULL, size);
+  if (result == ESP_ERR_NVS_NOT_FOUND) return 0;
+  if (result != ESP_OK || *size < 3 || *size > HEALTH_JOURNAL_LIMIT) return -1;
+  char *text = malloc(*size);
+  if (!text) return -1;
+  if (nvs_get_str(handle, HEALTH_JOURNAL_KEY, text, size) != ESP_OK) {
+    free(text);
+    return -1;
+  }
+  cJSON *journal = cJSON_ParseWithOpts(text, NULL, true);
+  if (!cJSON_IsArray(journal)) {
+    cJSON_Delete(journal);
+    free(text);
+    return -1;
+  }
+  int count = cJSON_GetArraySize(journal);
+  cJSON_Delete(journal);
+  if (!count) {
+    free(text);
+    return 0;
+  }
+  *raw = text;
+  return 1;
+}
+
+static bool pending_health_clear_for_pairing(void) {
+  nvs_handle_t handle;
+  esp_err_t result = nvs_open("bioems", NVS_READONLY, &handle);
+  if (result == ESP_ERR_NVS_NOT_FOUND) return true;
+  if (result != ESP_OK) return false;
+  char *raw;
+  size_t size;
+  int state = read_pending_health(handle, &raw, &size);
+  free(raw);
+  nvs_close(handle);
+  return state == 0;
+}
+
+static bool archive_pending_health(nvs_handle_t handle) {
+  char *raw;
+  size_t size;
+  int state = read_pending_health(handle, &raw, &size);
+  if (state <= 0) return state == 0;
+
+  size_t archive_size = 0;
+  esp_err_t query = nvs_get_str(handle, HEALTH_ARCHIVE_KEY, NULL, &archive_size);
+  bool ok = false;
+  if (query == ESP_ERR_NVS_NOT_FOUND) {
+    if (direct_archive_action(raw, size, NULL, 0) != DIRECT_ARCHIVE_WRITE ||
+        nvs_set_str(handle, HEALTH_ARCHIVE_KEY, raw) != ESP_OK ||
+        nvs_commit(handle) != ESP_OK)
+      goto done;
+    archive_size = size;
+  } else if (query != ESP_OK) {
+    goto done;
+  }
+
+  // Look back after commit, or verify a byte-identical prior archive on retry.
+  if (archive_size != size) goto done;
+  char *archive = malloc(archive_size);
+  if (archive) {
+    ok = nvs_get_str(handle, HEALTH_ARCHIVE_KEY, archive, &archive_size) == ESP_OK &&
+         direct_archive_action(raw, size, archive, archive_size) == DIRECT_ARCHIVE_ALREADY_VERIFIED;
+    free(archive);
+  }
+done:
+  free(raw);
+  return ok;
+}
+
+static bool sd_queue_allows_binding(const char *binding) {
+  if (!storage_ready) return false;
+  char record[OFFLINE_RECORD_MAX];
+  int result = offline_queue_peek(record, sizeof(record));
+  if (result <= 0) return result == 0;
+  cJSON *root = cJSON_ParseWithOpts(record, NULL, true);
+  const cJSON *owner = cJSON_GetObjectItemCaseSensitive(root, "binding");
+  bool matches = cJSON_IsString(owner) &&
+                 direct_queue_accepts_owner(owner->valuestring, binding);
+  cJSON_Delete(root);
+  return matches;
 }
 
 static bool direct_pins_available(void) {
@@ -325,24 +433,25 @@ static bool persist_pairing_response(const char *body) {
   const cJSON *acquisition =
       configured_device ? cJSON_GetObjectItemCaseSensitive(configured_device, "sensorAcquisition") : NULL;
   bool direct = cJSON_IsString(acquisition) && strcmp(acquisition->valuestring, BIOEMS_DIRECT_PROFILE) == 0;
-  const cJSON *sim_modules =
-      configured_device ? cJSON_GetObjectItemCaseSensitive(configured_device, "simModules") : NULL;
+  // A registration with retired module metadata is not a Direct binding.
+  if (!direct || cJSON_HasObjectItem(configured_device, "simModules")) {
+    cJSON_Delete(root);
+    return false;
+  }
   const cJSON *mappings =
       configured_device ? cJSON_GetObjectItemCaseSensitive(configured_device, "mappings") : NULL;
 
-  bool valid = cJSON_IsString(binding) && cJSON_IsString(installation) && cJSON_IsString(device) &&
+  bool valid = cJSON_IsString(binding) && binding->valuestring[0] &&
+               strlen(binding->valuestring) < 40 && cJSON_IsString(installation) && cJSON_IsString(device) &&
                cJSON_IsString(site) && cJSON_IsString(site_uuid) && strlen(site_uuid->valuestring) == 36 &&
                cJSON_IsString(telemetry) && cJSON_IsString(heartbeat) &&
                cJSON_IsNumber(revision) && cJSON_IsString(checksum);
   valid = valid && cJSON_IsString(telemetry_token) && strlen(telemetry_token->valuestring) == 64;
   char direct_map[BIOEMS_DIRECT_MAP_LEN + 1] = {0};
-  if (acquisition && !direct &&
-      (!cJSON_IsString(acquisition) || strcmp(acquisition->valuestring, BIOEMS_RS485_PROFILE) != 0))
-    valid = false;
-  if (direct) {
+  {
     memset(direct_map, '-', BIOEMS_DIRECT_MAP_LEN);
-    if (!direct_bus_ready || (sim_modules && (!cJSON_IsNumber(sim_modules) || sim_modules->valuedouble != 0)) ||
-        !cJSON_IsArray(mappings) || cJSON_GetArraySize(mappings) > BIOEMS_DIRECT_CHANNELS)
+    if (!direct_bus_ready || !cJSON_IsArray(mappings) || cJSON_GetArraySize(mappings) < 1 ||
+        cJSON_GetArraySize(mappings) > BIOEMS_DIRECT_CHANNELS)
       valid = false;
     const cJSON *mapping = NULL;
     cJSON_ArrayForEach(mapping, mappings) {
@@ -369,34 +478,11 @@ static bool persist_pairing_response(const char *body) {
     bioems_direct_probe_t probes[BIOEMS_DIRECT_CHANNELS];
     if (!bioems_direct_map_parse(direct_map, probes)) valid = false;
   }
-  if (!direct && sim_modules &&
-      (!cJSON_IsNumber(sim_modules) || sim_modules->valuedouble != sim_modules->valueint ||
-       sim_modules->valueint < 1 || sim_modules->valueint > SIM_MAX_MODULES))
-    valid = false;
-  uint32_t mapped_mask = 0;
-  if (!direct && sim_modules) {
-    if (!cJSON_IsArray(mappings))
-      valid = false;
-    const cJSON *mapping = NULL;
-    cJSON_ArrayForEach(mapping, mappings) {
-      const cJSON *channel = cJSON_GetObjectItemCaseSensitive(mapping, "channel");
-      if (!cJSON_IsNumber(channel) || channel->valuedouble != channel->valueint ||
-          channel->valueint < 1 || channel->valueint > sim_modules->valueint * 4)
-        valid = false;
-      else
-        mapped_mask |= 1u << (channel->valueint - 1);
-    }
-  }
-
   if (valid) {
     char revision_text[16];
     snprintf(revision_text, sizeof(revision_text), "%d", revision->valueint);
-    char module_count[2];
-    char channel_mask[9];
-    snprintf(module_count, sizeof(module_count), "%d", !direct && sim_modules ? sim_modules->valueint : 0);
-    snprintf(channel_mask, sizeof(channel_mask), "%08lx", (unsigned long)mapped_mask);
-    valid = nvs_set_text("binding_id", binding->valuestring) == ESP_OK &&
-            nvs_set_text("tele_token", telemetry_token->valuestring) == ESP_OK &&
+    // Publish the binding ID last so no partial mapping can start telemetry.
+    valid = nvs_set_text("tele_token", telemetry_token->valuestring) == ESP_OK &&
             nvs_set_text("install_id", installation->valuestring) == ESP_OK &&
             nvs_set_text("device_id", device->valuestring) == ESP_OK &&
             nvs_set_text("site_code", site->valuestring) == ESP_OK &&
@@ -405,10 +491,9 @@ static bool persist_pairing_response(const char *body) {
             nvs_set_text("heart_topic", heartbeat->valuestring) == ESP_OK &&
             nvs_set_text("config_rev", revision_text) == ESP_OK &&
             nvs_set_text("config_sha", checksum->valuestring) == ESP_OK &&
-            nvs_set_text("sim_count", module_count) == ESP_OK &&
-            nvs_set_text("sim_mask", channel_mask) == ESP_OK &&
             nvs_set_text("direct_map", direct_map) == ESP_OK &&
-            nvs_set_text("bind_schema", "1") == ESP_OK;
+            nvs_set_text("bind_schema", "1") == ESP_OK &&
+            nvs_set_text("binding_id", binding->valuestring) == ESP_OK;
   }
 
   cJSON_Delete(root);
@@ -416,6 +501,18 @@ static bool persist_pairing_response(const char *body) {
 }
 
 static bool claim_pairing(const char *code) {
+  if (direct_binding_state() != DIRECT_UNBOUND) {
+    puts("Existing binding retained. Revoke it and explicitly clear it before pairing again.");
+    return false;
+  }
+  if (!direct_bus_ready || !acquisition_mutex) {
+    puts("Direct sensor interface unavailable; pairing was not attempted.");
+    return false;
+  }
+  if (offline_queue_count() || !pending_health_clear_for_pairing()) {
+    puts("Prior local history must be preserved before pairing. Archive the old SD and use the controlled clearbinding procedure.");
+    return false;
+  }
   if (!valid_pairing_code(code)) {
     printf("pairing code must contain exactly 12 digits\n");
     return false;
@@ -498,8 +595,8 @@ static bool claim_pairing(const char *code) {
 
   if (paired) {
     runtime_policy_init();
-    if (!direct_profile_active() && !legacy_bus_ready)
-      legacy_bus_ready = sim_modbus_init();
+    if (storage_ready && !bioems_sms_worker_ready() && !bioems_sms_worker_init())
+      ESP_LOGW(TAG, "SMS_FAILOVER_WORKER_NOT_READY: verify SD journal and SIM800L");
     printf("pairing successful; pairing code was not stored\n");
   } else if (status == 201) {
     printf("pairing response could not be persisted\n");
@@ -514,14 +611,16 @@ static void print_status(void) {
   char installation[MAX_NVS_TEXT] = {0};
   char device[MAX_NVS_TEXT] = {0};
   char site[MAX_NVS_TEXT] = {0};
-  bool paired = nvs_get_text("binding_id", binding, sizeof(binding));
+  char config_rev[16] = {0}, config_sha[65] = {0};
+  direct_binding_state_t state = direct_binding_state();
+  bool paired = state == DIRECT_BOUND && nvs_get_text("binding_id", binding, sizeof(binding));
 
   printf("BIO-EMS Site Controller\n");
   printf("  network-mode: automatic-priority\n");
   printf("  active-transport: %s\n", active_transport);
   printf("  model: %s\n", BIOEMS_CONTROLLER_MODEL);
   printf("  firmware: %s\n", BIOEMS_FIRMWARE_VERSION);
-  printf("  acquisition: %s\n", direct_profile_active() ? BIOEMS_DIRECT_PROFILE : BIOEMS_RS485_PROFILE);
+  printf("  acquisition: %s\n", BIOEMS_DIRECT_PROFILE);
   bioems_update_status();
   printf("  tls-identity-validation: REQUIRED\n");
   printf("  secure-boot-enabled: %s\n", esp_secure_boot_enabled() ? "true" : "false");
@@ -529,7 +628,8 @@ static void print_status(void) {
   printf("  protocol: %s\n", BIOEMS_PROTOCOL_VERSION);
   printf("  binding-schema: %d\n", BIOEMS_BINDING_SCHEMA_VERSION);
   printf("  hardware-uid: %s\n", uid);
-  printf("  state: %s\n", paired ? "PAIRED" : "PAIRING_MODE");
+  printf("  state: %s\n", paired ? "PAIRED" :
+         state == DIRECT_BINDING_INVALID ? "INVALID_DIRECT_BINDING" : "PAIRING_MODE");
 
   if (paired) {
     nvs_get_text("install_id", installation, sizeof(installation));
@@ -539,26 +639,61 @@ static void print_status(void) {
     printf("  installation-id: %s\n", installation);
     printf("  device-id: %s\n", device);
     printf("  site-code: %s\n", site);
+    if (nvs_get_text("config_rev", config_rev, sizeof(config_rev)) && config_rev[0])
+      printf("  configuration-revision: %s\n", config_rev);
+    if (nvs_get_text("config_sha", config_sha, sizeof(config_sha)) && config_sha[0])
+      printf("  configuration-checksum: %s\n", config_sha);
   }
 }
 
 static void clear_binding(void) {
-  nvs_handle_t handle;
-  if (nvs_open("bioems", NVS_READWRITE, &handle) != ESP_OK)
+  if (!acquisition_mutex || xSemaphoreTake(acquisition_mutex, pdMS_TO_TICKS(1000)) != pdTRUE) {
+    puts("Binding not cleared: acquisition is busy; retry during maintenance");
     return;
-  const char *keys[] = {
-      "binding_id",  "tele_token", "install_id", "device_id",   "site_code", "site_uuid", "tele_topic",
-      "heart_topic", "config_rev", "config_sha", "bind_schema", "sim_count", "sim_mask", "direct_map",
-  };
-  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-    nvs_erase_key(handle, keys[i]);
   }
-  nvs_commit(handle);
+  if (bioems_sd_is_mounted()) {
+    puts("Binding not cleared: power OFF, preserve and remove the prior SD card, and restart without it");
+    goto release;
+  }
+
+  nvs_handle_t handle;
+  if (nvs_open("bioems", NVS_READWRITE, &handle) != ESP_OK) {
+    puts("Binding not cleared: configuration storage unavailable");
+    goto release;
+  }
+  if (!archive_pending_health(handle)) {
+    puts("Binding not cleared: pending health history could not be archived intact; service backup required");
+    nvs_close(handle);
+    goto release;
+  }
+
+  const char *keys[] = {
+      // Remove the active binding ID last. A failed cutover must never silently
+      // pair on top of an existing binding or an unarchived active journal.
+      "tele_token", "install_id", "device_id", "site_code", "site_uuid", "tele_topic",
+      "heart_topic", "config_rev", "config_sha", "bind_schema", "direct_map", HEALTH_JOURNAL_KEY,
+      "binding_id",
+  };
+  bool ok = true;
+  for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+    esp_err_t err = nvs_erase_key(handle, keys[i]);
+    if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
+      ok = false;
+      break;
+    }
+  }
+  if (nvs_commit(handle) != ESP_OK) ok = false;
   nvs_close(handle);
+  bioems_sms_worker_set_primary_available(true);
   bioems_alarm_config_clear();
   bioems_alarm_engine_clear();
   local_alarm_engine_ready = false;
-  printf("local binding cleared; backend binding must be revoked separately by System Owner\n");
+  if (ok)
+    puts("local binding cleared; preserved history remains archived; backend binding must be revoked separately by System Owner");
+  else
+    puts("Binding clear incomplete: do not recommission before verifying retained state and service recovery");
+release:
+  xSemaphoreGive(acquisition_mutex);
 }
 
 static bool runtime_exchange(const char *binding, const char *type, const char *body, cJSON **response_out) {
@@ -774,7 +909,7 @@ static void deliver_or_store(const char *readings) {
   free(identified);
   bool queued = false;
   bool was_empty = offline_queue_count() == 0;
-  if (trusted && runtime_policy.offlineStorage && storage_ready) {
+  if (trusted && runtime_policy.offlineStorage && sd_queue_allows_binding(binding)) {
     char record[OFFLINE_RECORD_MAX];
     snprintf(record, sizeof(record), "{\"binding\":\"%s\",\"payload\":%s}", binding, body);
     queued = offline_queue_append(record);
@@ -821,6 +956,10 @@ static void report_health(void) {
       disk = queue_percent;
     if (disk > 100)
       disk = 100;
+  }
+  if (healthy && !sd_queue_allows_binding(binding)) {
+    healthy = false;
+    ESP_LOGW(TAG, "SD_HISTORY_HELD: wrong binding or unreadable head; preserve card, live delivery only");
   }
   cJSON *health = cJSON_CreateObject();
   time_t now = time(NULL);
@@ -943,7 +1082,7 @@ static void sync_offline_alarm_config(void) {
   int64_t now = esp_timer_get_time();
   if (!storage_ready || !network_ready() || now < retry_at) return;
   char binding[40], site_uuid[40], device_id[100];
-  if (!nvs_get_text("binding_id", binding, sizeof(binding)) ||
+  if (!nvs_get_text("binding_id", binding, sizeof(binding)) || !sd_queue_allows_binding(binding) ||
       !nvs_get_text("site_uuid", site_uuid, sizeof(site_uuid)) ||
       !nvs_get_text("device_id", device_id, sizeof(device_id))) return;
   bioems_alarm_config_init(site_uuid, device_id);
@@ -1091,48 +1230,6 @@ static void process_local_alarm_sms(const bioems_alarm_event_t *event) {
   }
 }
 
-static void poll_legacy_probes(void) {
-  char count_text[2] = {0};
-  char mask_text[9] = {0};
-  int count = nvs_get_text("sim_count", count_text, sizeof(count_text)) ? atoi(count_text) : 0;
-  uint32_t mapped_mask = nvs_get_text("sim_mask", mask_text, sizeof(mask_text))
-                             ? (uint32_t)strtoul(mask_text, NULL, 16)
-                             : 0;
-  for (int address = 1; address <= count && address <= SIM_MAX_MODULES; ++address) {
-    sim_modbus_sample_t sample = {0};
-    if (!sim_modbus_read(address, &sample)) {
-      ESP_LOGW(TAG, "SIM-D4 address %d did not return a valid Modbus frame", address);
-      continue;
-    }
-    char readings[256] = {0};
-    size_t used = 0;
-    for (int probe = 0; probe < SIM_CHANNELS_PER_MODULE; ++probe) {
-      int channel = (address - 1) * SIM_CHANNELS_PER_MODULE + probe + 1;
-      if (!(mapped_mask & (1u << (channel - 1))))
-        continue;
-      if (sample.status[probe] == 0 && sample.tenths_celsius[probe] != INT16_MIN) {
-        ESP_LOGI(TAG, "SIM channel %d = %.1f C", channel,
-                 (double)sample.tenths_celsius[probe] / 10.0);
-        bioems_alarm_event_t alarm_event;
-        if (bioems_alarm_engine_evaluate(channel, (double)sample.tenths_celsius[probe] / 10.0,
-                                         esp_timer_get_time(),
-                                         atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
-                                         &alarm_event) && alarm_event.recovered)
-          process_local_alarm_sms(&alarm_event);
-        int written = snprintf(readings + used, sizeof(readings) - used,
-                               "%s{\"channel\":%d,\"value\":%.1f}", used ? "," : "", channel,
-                               (double)sample.tenths_celsius[probe] / 10.0);
-        if (written > 0 && (size_t)written < sizeof(readings) - used)
-          used += written;
-      } else {
-        ESP_LOGW(TAG, "SIM channel %d sensor status %u", channel, sample.status[probe]);
-      }
-    }
-    if (used)
-      deliver_or_store(readings);
-  }
-}
-
 static void poll_direct_probes(void) {
   bioems_direct_probe_t probes[BIOEMS_DIRECT_CHANNELS];
   if (!direct_bus_ready || !read_direct_map(probes) || !bioems_direct_read(probes, BIOEMS_DIRECT_CHANNELS)) {
@@ -1169,58 +1266,27 @@ static void sensor_poll_task(void *argument) {
   while (true) {
     runtime_policy_check_rollback();
     bioems_ble_enable(runtime_policy.bluetooth);
-    connect_network();
-    report_health();
-    sync_offline_alarm_config();
-    if (direct_profile_active()) poll_direct_probes();
-    else if (legacy_bus_ready) poll_legacy_probes();
-    replay_samples();
-    bioems_alarm_event_t active_alarm_events[16];
-    unsigned active_alarm_count = bioems_alarm_engine_collect_active(
-        esp_timer_get_time(), atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
-        active_alarm_events, sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
-    for (unsigned i = 0; i < active_alarm_count; i++)
-      process_local_alarm_sms(&active_alarm_events[i]);
+    if (xSemaphoreTake(acquisition_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      if (direct_bus_ready && direct_binding_state() == DIRECT_BOUND) {
+        connect_network();
+        report_health();
+        sync_offline_alarm_config();
+        poll_direct_probes();
+        replay_samples();
+        bioems_alarm_event_t active_alarm_events[16];
+        unsigned active_alarm_count = bioems_alarm_engine_collect_active(
+            esp_timer_get_time(), atomic_load(&clock_trusted) ? (int64_t)time(NULL) : 0,
+            active_alarm_events, sizeof(active_alarm_events) / sizeof(active_alarm_events[0]));
+        for (unsigned i = 0; i < active_alarm_count; i++)
+          process_local_alarm_sms(&active_alarm_events[i]);
+      }
+      xSemaphoreGive(acquisition_mutex);
+    }
     if (runtime_policy.wifi && wifi_events &&
         !(xEventGroupGetBits(wifi_events) & WIFI_CONNECTED_BIT))
       esp_wifi_connect();
     vTaskDelay(pdMS_TO_TICKS(5000));
   }
-}
-
-static void print_sim_scan(void) {
-  cJSON *root = cJSON_CreateObject();
-  cJSON *modules = cJSON_AddArrayToObject(root, "modules");
-  char uid[33];
-  hardware_uid(uid);
-  cJSON_AddStringToObject(root, "hardwareUid", uid);
-  for (int address = 1; address <= SIM_MAX_MODULES; ++address) {
-    sim_modbus_sample_t sample = {0};
-    bool present = sim_modbus_read(address, &sample);
-    cJSON *module = cJSON_CreateObject();
-    cJSON_AddNumberToObject(module, "address", address);
-    cJSON_AddBoolToObject(module, "responding", present);
-    cJSON_AddItemToArray(modules, module);
-    cJSON *inputs = cJSON_AddArrayToObject(module, "inputs");
-    if (!present)
-      continue;
-    for (int input = 0; input < SIM_CHANNELS_PER_MODULE; ++input) {
-      cJSON *probe = cJSON_CreateObject();
-      cJSON_AddNumberToObject(probe, "input", input + 1);
-      cJSON_AddNumberToObject(probe, "channel", (address - 1) * 4 + input + 1);
-      cJSON_AddNumberToObject(probe, "status", sample.status[input]);
-      bool valid = sample.status[input] == 0 && sample.tenths_celsius[input] != INT16_MIN;
-      if (valid)
-        cJSON_AddNumberToObject(probe, "value", sample.tenths_celsius[input] / 10.0);
-      cJSON_AddItemToArray(inputs, probe);
-    }
-  }
-  char *json = cJSON_PrintUnformatted(root);
-  if (json) {
-    printf("BIOEMS_SIM_SCAN:%s\n", json);
-    free(json);
-  }
-  cJSON_Delete(root);
 }
 
 static bool add_direct_scan_probe(cJSON *array, const bioems_direct_probe_t *probe, unsigned channel) {
@@ -1247,10 +1313,13 @@ static void emit_direct_scan(const char *json) {
 }
 
 static void print_direct_scan(void) {
-  char binding[40];
-  bool direct = direct_profile_active();
-  if (!direct_bus_ready || (!direct && nvs_get_text("binding_id", binding, sizeof(binding)))) {
-    emit_direct_scan("{\"error\":\"Use unbound bench or Direct mode with non-conflicting pins\"}");
+  direct_binding_state_t state = direct_binding_state();
+  if (!direct_bus_ready) {
+    emit_direct_scan("{\"error\":\"Direct interface unavailable; check firmware pin configuration\"}");
+    return;
+  }
+  if (state == DIRECT_BINDING_INVALID) {
+    emit_direct_scan("{\"error\":\"Existing binding has no valid Direct sensor map; use an unbound bench unit or explicitly recommission\"}");
     return;
   }
   bioems_direct_probe_t discovered[BIOEMS_DIRECT_CHANNELS];
@@ -1259,7 +1328,7 @@ static void print_direct_scan(void) {
   bool truncated = false;
   uint8_t bus_status[BIOEMS_DIRECT_BUS_COUNT];
   if (!bioems_direct_discover(discovered, &count, &truncated, bus_status) ||
-      (direct && (!read_direct_map(mapped) || !bioems_direct_read(mapped, BIOEMS_DIRECT_CHANNELS)))) {
+      (state == DIRECT_BOUND && (!read_direct_map(mapped) || !bioems_direct_read(mapped, BIOEMS_DIRECT_CHANNELS)))) {
     emit_direct_scan("{\"error\":\"Direct sensor bus busy or configuration invalid\"}");
     return;
   }
@@ -1321,7 +1390,7 @@ static void command_loop(void) {
   char *line = input.text;
   bool prompt = true;
   unsigned burst = 0;
-  printf("bench: directscan | simscan | rtc | gsmdiag | gsmtest <+country-number> (sends one SMS)\n");
+  printf("bench: directscan | rtc | gsmdiag | gsmtest <+country-number> (sends one SMS)\n");
   printf("commands: status | setwifi <ssid> <password> | setplatform <url> | pair <12-digit-code> "
          "| clearbinding\n");
 
@@ -1378,12 +1447,6 @@ static void command_loop(void) {
     if (strcmp(line, "storage") == 0) {
       printf("SD mounted=%d timeTrusted=%d queued=%u\n", storage_ready, atomic_load(&clock_trusted),
              atomic_load(&queued_records));
-      continue;
-    }
-    if (strcmp(line, "simscan") == 0) {
-      if (direct_profile_active() || !legacy_bus_ready)
-        printf("SIM_SCAN_UNAVAILABLE: Direct mode or RS485 unavailable\n");
-      else print_sim_scan();
       continue;
     }
     if (strcmp(line, "directscan") == 0) {
@@ -1538,6 +1601,9 @@ void app_main(void) {
   }
 
   clock_mutex = xSemaphoreCreateMutex();
+  acquisition_mutex = xSemaphoreCreateMutex();
+  if (!acquisition_mutex)
+    ESP_LOGE(TAG, "ACQUISITION_MUTEX_UNAVAILABLE: operating task disabled");
   rtc_ready = bioems_rtc_init();
   char rtc_valid[4] = {0};
   time_t rtc_epoch = 0;
@@ -1563,10 +1629,18 @@ void app_main(void) {
   bool gsm_ready = bioems_gsm_init();
   if (!gsm_ready) ESP_LOGW(TAG, "GSM_MODEM_NOT_INITIALIZED");
   else (void)bioems_gsm_diagnostics(); // Read SIM identity and network state at every boot.
-  bool sms_worker_ready = storage_ready && gsm_ready && bioems_sms_worker_init();
-  if (!sms_worker_ready)
+  direct_bus_ready = direct_pins_available() && bioems_direct_init();
+  if (!direct_bus_ready) ESP_LOGE(TAG, "DIRECT_DS18B20_PIN_CONFLICT_OR_INIT_FAILED");
+  direct_binding_state_t state = direct_binding_state();
+  if (state == DIRECT_BINDING_INVALID)
+    ESP_LOGE(TAG, "DIRECT_BINDING_INVALID: stored data retained; telemetry suspended until explicitly recommissioned");
+  bool bound_direct = direct_bus_ready && acquisition_mutex && state == DIRECT_BOUND;
+  char boot_binding[40];
+  bool matched_sd = bound_direct && nvs_get_text("binding_id", boot_binding, sizeof(boot_binding)) &&
+                    sd_queue_allows_binding(boot_binding);
+  if (bound_direct && (!matched_sd || !gsm_ready || !bioems_sms_worker_init()))
     ESP_LOGW(TAG, "SMS_FAILOVER_WORKER_NOT_READY: verify SD journal, SIM800L UART and modem build setting");
-  if (storage_ready && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
+  if (matched_sd && nvs_get_text("site_uuid", initial_site_uuid, sizeof(initial_site_uuid)) &&
       nvs_get_text("device_id", initial_device_id, sizeof(initial_device_id))) {
     bioems_alarm_config_init(initial_site_uuid, initial_device_id);
     local_alarm_engine_ready = bioems_alarm_config_ready() &&
@@ -1578,15 +1652,9 @@ void app_main(void) {
     ESP_LOGW(TAG, "STORAGE_UNAVAILABLE: live delivery only");
   ESP_LOGI(TAG, "BIO-EMS Site Controller boot");
   print_status();
-  char current_binding[MAX_NVS_TEXT];
-  if (nvs_get_text("binding_id", current_binding, sizeof(current_binding)))
+  if (bound_direct)
     connect_network();
-  direct_bus_ready = direct_pins_available() && bioems_direct_init();
-  if (!direct_bus_ready) ESP_LOGW(TAG, "DIRECT_DS18B20_PIN_CONFLICT_OR_INIT_FAILED");
-  if (!direct_profile_active()) {
-    legacy_bus_ready = sim_modbus_init();
-    if (!legacy_bus_ready) ESP_LOGE(TAG, "SIM-D4 UART initialization failed");
-  }
-  xTaskCreate(sensor_poll_task, "sensor_poll", 32768, NULL, 5, NULL);
+  if (acquisition_mutex)
+    xTaskCreate(sensor_poll_task, "sensor_poll", 32768, NULL, 5, NULL);
   command_loop();
 }

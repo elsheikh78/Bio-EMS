@@ -50,7 +50,7 @@ const direct = (count: number) => {
         type: "zone-controller",
         protocol: "mqtt",
         sensorAcquisition: "direct-ds18b20",
-        firmwareVersion: "0.1.0-pilot.13",
+        firmwareVersion: "0.1.0-pilot.15",
         mappings,
       },
     ],
@@ -68,7 +68,7 @@ describe("Direct DS18B20 installation configuration", () => {
     }
   );
 
-  it.each(["0.1.0-pilot.13", "0.1.0-pilot.14", "0.1.0-pilot.12"])(
+  it.each(["0.1.0-pilot.13", "0.1.0-pilot.14", "0.1.0-pilot.15", "0.1.0-pilot.12"])(
     "checks Direct firmware compatibility for %s",
     (firmwareVersion) => {
       const input = direct(1);

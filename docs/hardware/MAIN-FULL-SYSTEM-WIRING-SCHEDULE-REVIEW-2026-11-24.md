@@ -1,5 +1,7 @@
 # BIO-EMS MAIN — Full-System Wiring Schedule Review
 
+> **Direct-only supersedes this acquisition design.** Historical topology and bench evidence only. Do not use retired wiring, module addresses, BOM or flash instructions for the Direct-only candidate. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
+
 **Date:** 2026-11-24  
 **Revision:** 0.1  
 **Status:** Engineering review record — **NOT RELEASED FOR ENERGISING**  

@@ -1,5 +1,7 @@
 # Main-unit central backup power and SD storage
 
+> **Direct-only supersedes this acquisition design.** Keep the historic evidence and qualified component restrictions. Old module loads, harnesses and proposed current/fuse/backup values are not approval for a Direct assembly; verify the new BOM and loads separately. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
+
 Decision: 18 October 2026. Updated: 31 October 2026, revision 2; aligned with merged PRs #316 and #317.
 
 [Current project state](../../PROJECT_STATE.md) is authoritative for acceptance. [Runtime behavior and rollout](../current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md) describes Main 0.1.0-pilot.10, Nano 0.1.0-bench.2, Tester 0.7.0 and HQT-3 (21 steps). Product source remains 0.20.0; record exact package/image hashes.

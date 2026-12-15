@@ -28,9 +28,9 @@ export const windowsInstallerManifestSchema = z
               "winsw",
               "influx-cli",
               "esptool",
-              "avrdude",
+
               "site-controller-firmware",
-              "sim-d4-firmware",
+
               "owner-commissioning-trust",
               "admin-recovery-trust",
             ]),
@@ -41,8 +41,8 @@ export const windowsInstallerManifestSchema = z
           })
           .strict()
       )
-      .min(11)
-      .max(13),
+      .min(9)
+      .max(11),
   })
   .strict()
   .superRefine((manifest, context) => {
@@ -57,9 +57,8 @@ export const windowsInstallerManifestSchema = z
       "winsw",
       "influx-cli",
       "esptool",
-      "avrdude",
+
       "site-controller-firmware",
-      "sim-d4-firmware",
     ] as const;
     const hasRequiredArtifacts = requiredIds.every((id) => uniqueIds.has(id));
     const hasOwnerTrust = uniqueIds.has("owner-commissioning-trust");
@@ -100,15 +99,7 @@ export const vendorInputLockSchema = z
       .array(
         z
           .object({
-            id: z.enum([
-              "node",
-              "mosquitto",
-              "influxdb",
-              "winsw",
-              "influx-cli",
-              "esptool",
-              "avrdude",
-            ]),
+            id: z.enum(["node", "mosquitto", "influxdb", "winsw", "influx-cli", "esptool"]),
             version: z.string().regex(/^\d+\.\d+\.\d+$/),
             fileName: z.string().regex(/^[A-Za-z0-9._-]+$/),
             sourceUrl: z
@@ -130,19 +121,11 @@ export const vendorInputLockSchema = z
           })
           .strict()
       )
-      .length(7),
+      .length(6),
   })
   .strict()
   .superRefine((value, context) => {
-    const expected = new Set([
-      "node",
-      "mosquitto",
-      "influxdb",
-      "winsw",
-      "influx-cli",
-      "esptool",
-      "avrdude",
-    ]);
+    const expected = new Set(["node", "mosquitto", "influxdb", "winsw", "influx-cli", "esptool"]);
     const ids = value.inputs.map((input) => input.id);
     if (new Set(ids).size !== expected.size || ids.some((id) => !expected.has(id))) {
       context.addIssue({ code: "custom", message: "Vendor input set must be exact" });
@@ -175,9 +158,8 @@ const runtimeArtifactIds = [
   "winsw",
   "influx-cli",
   "esptool",
-  "avrdude",
+
   "site-controller-firmware",
-  "sim-d4-firmware",
 ];
 const forbiddenNames = [
   ".env",

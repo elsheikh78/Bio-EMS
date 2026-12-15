@@ -27,11 +27,11 @@ class DiagnosticTests(unittest.TestCase):
   def clock():now[0]+=1;return now[0]
   r=collect(p,clock=clock)
   self.assertTrue(all(not c['complete'] for c in r['commands']))
- def test_frozen_rev_b_checks(self):
+ def test_current_manual_checks(self):
   with tempfile.TemporaryDirectory() as t:
    s=Store(Path(t)/'q.sqlite')
-   c=dict(unit='MAIN1',operator='QC',procedure='RevB',profile='Main + 1 SIM / Rev B',minimum_c=0,maximum_c=40,duration_s=4,min_samples=2,max_error_pct=0,max_span_c=2,stale_s=8,reference_c=None,tolerance_c=.5,instrument='')
+   c=dict(unit='MAIN1',operator='QC',procedure='Direct checklist',profile='Assembly / manual evidence',minimum_c=0,maximum_c=40,duration_s=4,min_samples=2,max_error_pct=0,max_span_c=2,stale_s=8,reference_c=None,tolerance_c=.5,instrument='')
    r=s.start(c);run=s.load(r)
-   self.assertIn('rtc',run['config']['checks']);self.assertNotIn('battery',run['config']['checks'])
+   self.assertIn('rtc',run['config']['checks']);self.assertIn('battery',run['config']['checks'])
    self.assertEqual(analyze(run)['overall'],'INCOMPLETE');s.db.close()
 if __name__=='__main__':unittest.main()

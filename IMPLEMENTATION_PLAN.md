@@ -1,5 +1,7 @@
 # BIO-EMS Implementation Plan
 
+> **Direct-only supersedes this acquisition design.** This is dated scope or evidence. New builds use Direct-16, while SIM800L remains for alarm SMS. Follow the current project state and qualification guide before applying any legacy step. Use the [current Direct-16 guide](docs/current/DIRECT-16-DS18B20.md).
+
 ## Security phase-two execution
 
 Source candidate adds revocable company sessions and the test-tool migration. Complete remote CI/review, controlled D1 backup/migration/Worker deployment and real company login/logout replay checks. The later Main TLS/mobile source candidate is implemented; complete native CI, existing-PC certificate rollout, device acceptance and supported Expo advisory closure, preserving existing production device-trust gates.

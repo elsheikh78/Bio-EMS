@@ -1,10 +1,10 @@
 name: Standalone Hardware QC Tester
 on:
   pull_request:
-    paths: ['tools/hardware-tester/**', 'firmware/site-controller-esp32s3/**', 'firmware/sim-d4-nano/**', '.github/workflows/hardware-tester.yml']
+    paths: ['tools/hardware-tester/**', 'firmware/site-controller-esp32s3/**', '.github/workflows/hardware-tester.yml']
   push:
     branches: [main]
-    paths: ['tools/hardware-tester/**', 'firmware/site-controller-esp32s3/**', 'firmware/sim-d4-nano/**', '.github/workflows/hardware-tester.yml']
+    paths: ['tools/hardware-tester/**', 'firmware/site-controller-esp32s3/**', '.github/workflows/hardware-tester.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,28 +51,16 @@ jobs:
           python smoke.py sample-output --gui
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: arduino/setup-arduino-cli@v2
-      - name: Compile isolated sensor firmware for ESP32-S3 and Nano
+      - name: Compile isolated sensor firmware for ESP32-S3
         run: |
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@3.3.2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          arduino-cli core install arduino:avr@1.8.6
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           arduino-cli lib install "OneWire@2.3.8" "DallasTemperature@4.0.5"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           arduino-cli compile --fqbn esp32:esp32:esp32s3 --output-dir firmware/build/esp32 firmware/QC_Sensors
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old --output-dir firmware/build/nano firmware/QC_Sensors
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 --output-dir firmware/build/nano-new firmware/QC_Sensors
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Compile operating Nano for both bootloaders
-        run: |
-          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old --output-dir firmware/operating/nano-old ../../firmware/sim-d4-nano/SIM_D4
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328 --output-dir firmware/operating/nano-new ../../firmware/sim-d4-nano/SIM_D4
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/download-artifact@v4
         with:
@@ -107,8 +95,6 @@ jobs:
         run: |
           $process = Start-Process -FilePath runtime/esptool/BIOEMS-QC-Flash-Tool.exe -ArgumentList 'version' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw 'Bundled esptool failed' }
-          $process = Start-Process -FilePath runtime/avrdude/avrdude.exe -ArgumentList '-C', 'runtime/avrdude/avrdude.conf', '-?' -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw 'Bundled AVRDUDE failed' }
       - name: Package standalone deliverable
         run: |
           New-Item -ItemType Directory -Force package | Out-Null

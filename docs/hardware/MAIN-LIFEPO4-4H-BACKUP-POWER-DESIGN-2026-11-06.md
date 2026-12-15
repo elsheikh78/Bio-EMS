@@ -1,4 +1,6 @@
 # BIO-EMS — Central LiFePO4 Backup Power Design
+
+> **Direct-only supersedes this acquisition design.** Keep the historic evidence and qualified component restrictions. Old module loads, harnesses and proposed current/fuse/backup values are not approval for a Direct assembly; verify the new BOM and loads separately. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
 **Document:** MAIN + four SIM-D4 central backup supply, charging, protection and acceptance  
 **Revision:** 0.1  
 **Date:** 2026-11-06  

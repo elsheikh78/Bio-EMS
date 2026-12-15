@@ -131,7 +131,7 @@ describe("controlled installation lifecycle", () => {
     ]);
   });
 
-  it("activates the governed revision automatically after all logical devices are bound", () => {
+  it("requires fresh matching physical receipts before activating a Direct revision", () => {
     const draft = service.create(customerId, snapshot, "owner#1");
     service.validate(draft.uuid, "owner#1");
     service.queue(draft.uuid, "owner#1");
@@ -157,6 +157,35 @@ describe("controlled installation lifecycle", () => {
       )
       .run(installationId, now);
 
+    expect(service.hasVerifiedProvisioningForRevision(draft.uuid, -1)).toBe(false);
+    expect(() => service.activateProvisionedInstallation(draft.uuid, "owner#1")).toThrow();
+    const revisionId = Number(
+      database
+        .prepare("SELECT id FROM platform_installation_revisions WHERE installation_id=?")
+        .pluck()
+        .get(installationId)
+    );
+    const proof = database.prepare(
+      `INSERT INTO platform_installation_events(installation_id,revision_id,event_type,actor_identity,occurred_at,evidence_json)
+       VALUES(?,?,'DEVICE_PROVISIONING_COMPLETED','owner#1',?,?)`
+    );
+    const evidence = {
+      device_identity: "CTRL1",
+      platform_binding_id: "11111111-1111-4111-8111-111111111111",
+      hardware_uid: "AABBCCDDEEFF",
+      firmware_version: "0.1.0-pilot.1",
+      checksum: "b".repeat(64),
+    };
+    proof.run(installationId, revisionId, now, JSON.stringify(evidence));
+    expect(service.hasVerifiedProvisioningForRevision(draft.uuid, revisionId)).toBe(false);
+    expect(() => service.activateProvisionedInstallation(draft.uuid, "owner#1")).toThrow();
+    proof.run(
+      installationId,
+      revisionId,
+      now,
+      JSON.stringify({ ...evidence, checksum: draft.checksum })
+    );
+    expect(service.hasVerifiedProvisioningForRevision(draft.uuid, revisionId)).toBe(true);
     expect(service.activateProvisionedInstallation(draft.uuid, "owner#1")).toMatchObject({
       status: "CONFIG_ACTIVE",
       latestRevision: 1,

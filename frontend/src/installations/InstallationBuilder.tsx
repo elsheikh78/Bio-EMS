@@ -1,4 +1,3 @@
-import { simMappingLabel } from "../devices/simMapping";
 import {
   Alert,
   Box,
@@ -19,21 +18,18 @@ import {
 import {
   buildSnapshot,
   builderStateFromSnapshot,
-  defaultUnit,
-  isDirectDevice,
-  maxDeviceChannel,
+  CURRENT_DIRECT_FIRMWARE,
+  DIRECT_SENSOR_CHANNELS,
   newDirectDevice,
   nextAreaCode,
   nextChannel,
   nextDeviceCode,
   nextTelemetryCode,
-  telemetryTypes,
   validBuilder,
   type DraftArea,
   type DraftDevice,
   type DraftTelemetry,
   type InstallationBuilderSnapshot,
-  type TelemetryType,
 } from "./InstallationBuilder.model";
 
 const copy = {
@@ -270,7 +266,7 @@ export function InstallationBuilder({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (!valid) return;
+    if (!valid || initial.incompatibleProfile) return;
     await onSubmit(buildSnapshot(context, areas, devices));
   };
 
@@ -279,6 +275,15 @@ export function InstallationBuilder({
     0,
   );
 
+  if (initial.incompatibleProfile) {
+    return (
+      <Alert severity="warning">
+        {language === "ar"
+          ? "التهيئة السابقة محفوظة للرجوع إليها. أنشئ تهيئة Direct جديدة بأرقام ROM الفعلية؛ لن تُحوَّل القنوات القديمة تلقائيًا."
+          : "The previous configuration is retained for reference. Create a new Direct configuration with the actual ROMs; previous channels are not converted automatically."}
+      </Alert>
+    );
+  }
   return (
     <Box component="form" onSubmit={(event) => void submit(event)}>
       <Typography sx={{ fontWeight: 700 }}>{text.identity}</Typography>
@@ -348,41 +353,66 @@ export function InstallationBuilder({
                 {device.deviceId}
               </Typography>
               <Typography variant="caption">BIO-EMS-SC-V1</Typography>
-              {isDirectDevice(device) ? (
-                <Typography variant="body2">
-                  {language === "ar"
-                    ? "DS18B20 مباشر · 16 قناة"
-                    : "Direct DS18B20 · 16 channels"}
-                </Typography>
-              ) : (
+              <Typography variant="body2">
+                {language === "ar"
+                  ? "DS18B20 مباشر · 16 قناة"
+                  : "Direct DS18B20 · 16 channels"}
+              </Typography>
+
+              {initial.devices.some(
+                (stored) =>
+                  stored.deviceId === device.deviceId &&
+                  (stored.firmwareVersion === "0.1.0-pilot.13" ||
+                    stored.firmwareVersion === "0.1.0-pilot.14"),
+              ) ? (
                 <TextField
                   select
                   size="small"
                   sx={{ display: "block", mt: 1, minWidth: 190 }}
                   label={
                     language === "ar"
-                      ? "وحدات SIM-D4 المركبة"
-                      : "Fitted SIM-D4 modules"
+                      ? `فيرموير المراجعة · ${device.deviceId}`
+                      : `Revision firmware · ${device.deviceId}`
                   }
-                  value={device.simModules ?? 1}
+                  helperText={
+                    language === "ar"
+                      ? "يتغير هدف المراجعة فقط؛ لا يتم تفليش الجهاز من هنا."
+                      : "Changes this draft only. Does not flash the device."
+                  }
+                  value={device.firmwareVersion ?? CURRENT_DIRECT_FIRMWARE}
                   onChange={(event) =>
                     setDevices((current) =>
                       current.map((item) =>
                         item.deviceId === device.deviceId
-                          ? { ...item, simModules: Number(event.target.value) }
+                          ? { ...item, firmwareVersion: event.target.value }
                           : item,
                       ),
                     )
                   }
                 >
-                  {[1, 2, 3, 4].map((count) => (
-                    <MenuItem key={count} value={count}>
-                      {count} SIM · {count * 4}{" "}
-                      {language === "ar" ? "قنوات" : "channels"}
-                    </MenuItem>
-                  ))}
+                  <MenuItem
+                    value={
+                      initial.devices.find(
+                        (stored) => stored.deviceId === device.deviceId,
+                      )?.firmwareVersion
+                    }
+                  >
+                    {
+                      initial.devices.find(
+                        (stored) => stored.deviceId === device.deviceId,
+                      )?.firmwareVersion
+                    }
+                  </MenuItem>
+                  <MenuItem value={CURRENT_DIRECT_FIRMWARE}>
+                    {CURRENT_DIRECT_FIRMWARE}
+                  </MenuItem>
                 </TextField>
+              ) : (
+                <Typography variant="caption">
+                  {CURRENT_DIRECT_FIRMWARE}
+                </Typography>
               )}
+
               {devices.length > 1 ? (
                 <Button
                   size="small"
@@ -490,10 +520,6 @@ export function InstallationBuilder({
             ) : null}
 
             {area.telemetries.map((telemetry) => {
-              const device = devices.find(
-                (item) => item.deviceId === telemetry.deviceId,
-              );
-              const direct = isDirectDevice(device);
               return (
                 <Box
                   key={telemetry.code}
@@ -523,34 +549,14 @@ export function InstallationBuilder({
                     }
                   />
                   <TextField
-                    select
                     label={text.telemetryType}
-                    disabled={direct}
-                    value={telemetry.type}
-                    onChange={(event) => {
-                      const nextType = event.target.value as TelemetryType;
-                      updateTelemetry(area.code, telemetry.code, {
-                        type: nextType,
-                        unit: defaultUnit(nextType),
-                      });
-                    }}
-                  >
-                    {telemetryTypes.map((type) => (
-                      <MenuItem key={type} value={type}>
-                        {text.types[type]}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                    value={text.types.TEMPERATURE}
+                    slotProps={{ htmlInput: { readOnly: true } }}
+                  />
                   <TextField
-                    required
                     label={text.unit}
-                    disabled={direct}
-                    value={telemetry.unit}
-                    onChange={(event) =>
-                      updateTelemetry(area.code, telemetry.code, {
-                        unit: event.target.value,
-                      })
-                    }
+                    value="°C"
+                    slotProps={{ htmlInput: { readOnly: true } }}
                   />
                   <TextField
                     select
@@ -559,17 +565,13 @@ export function InstallationBuilder({
                     value={telemetry.deviceId}
                     onChange={(event) => {
                       const nextDeviceId = event.target.value;
-                      const nextIsDirect = isDirectDevice(
-                        devices.find((item) => item.deviceId === nextDeviceId),
-                      );
                       updateTelemetry(area.code, telemetry.code, {
                         deviceId: nextDeviceId,
                         channel: nextChannel(areas, nextDeviceId),
                         sensorBus: undefined,
                         sensorRom: undefined,
-                        ...(nextIsDirect
-                          ? { type: "TEMPERATURE", unit: "°C" }
-                          : {}),
+                        type: "TEMPERATURE",
+                        unit: "°C",
                       });
                     }}
                   >
@@ -584,15 +586,10 @@ export function InstallationBuilder({
                     type="number"
                     label={text.channel}
                     value={telemetry.channel}
-                    helperText={
-                      direct
-                        ? undefined
-                        : simMappingLabel(telemetry.channel, language === "ar")
-                    }
                     slotProps={{
                       htmlInput: {
                         min: 1,
-                        max: maxDeviceChannel(device),
+                        max: DIRECT_SENSOR_CHANNELS,
                         step: 1,
                       },
                     }}
@@ -602,47 +599,42 @@ export function InstallationBuilder({
                       })
                     }
                   />
-                  {direct ? (
-                    <>
-                      <TextField
-                        required
-                        select
-                        label={language === "ar" ? "خط 1-Wire" : "1-Wire bus"}
-                        value={telemetry.sensorBus ?? ""}
-                        onChange={(event) =>
-                          updateTelemetry(area.code, telemetry.code, {
-                            sensorBus: Number(event.target.value),
-                          })
-                        }
-                      >
-                        {Array.from({ length: 8 }, (_, index) => index + 1).map(
-                          (bus) => (
-                            <MenuItem key={bus} value={bus}>
-                              {bus}
-                            </MenuItem>
-                          ),
-                        )}
-                      </TextField>
-                      <TextField
-                        required
-                        label={
-                          language === "ar" ? "رقم ROM للحساس" : "Sensor ROM"
-                        }
-                        helperText={
-                          language === "ar"
-                            ? "انسخ رقم الحساس من Hardware Tester"
-                            : "Copy the sensor ROM from Hardware Tester"
-                        }
-                        value={telemetry.sensorRom ?? ""}
-                        onChange={(event) =>
-                          updateTelemetry(area.code, telemetry.code, {
-                            sensorRom: event.target.value.toUpperCase(),
-                          })
-                        }
-                        slotProps={{ htmlInput: { maxLength: 16, dir: "ltr" } }}
-                      />
-                    </>
-                  ) : null}
+                  <TextField
+                    required
+                    select
+                    label={language === "ar" ? "خط 1-Wire" : "1-Wire bus"}
+                    value={telemetry.sensorBus ?? ""}
+                    onChange={(event) =>
+                      updateTelemetry(area.code, telemetry.code, {
+                        sensorBus: Number(event.target.value),
+                      })
+                    }
+                  >
+                    {Array.from({ length: 8 }, (_, index) => index + 1).map(
+                      (bus) => (
+                        <MenuItem key={bus} value={bus}>
+                          {bus}
+                        </MenuItem>
+                      ),
+                    )}
+                  </TextField>
+                  <TextField
+                    required
+                    label={language === "ar" ? "رقم ROM للحساس" : "Sensor ROM"}
+                    helperText={
+                      language === "ar"
+                        ? "انسخ رقم الحساس من Hardware Tester"
+                        : "Copy the sensor ROM from Hardware Tester"
+                    }
+                    value={telemetry.sensorRom ?? ""}
+                    onChange={(event) =>
+                      updateTelemetry(area.code, telemetry.code, {
+                        sensorRom: event.target.value.toUpperCase(),
+                      })
+                    }
+                    slotProps={{ htmlInput: { maxLength: 16, dir: "ltr" } }}
+                  />
+
                   {telemetry.type === "TEMPERATURE" ? (
                     <Box
                       sx={{

@@ -82,5 +82,5 @@ policy, network credential validation, and page states. Windows CI additionally 
 its signed Setup through the real installed API, applies through the independent task,
 checks health/identity/result and unchanged Provisioner secrets, verifies fresh/legacy
 secret compatibility and update directory ACL migration, and rejects a tampered executable. ESP-IDF CI compiles
-and packages firmware. Passing CI does not establish physical W5500 link, RS485
+and packages firmware. Passing CI does not establish physical W5500 link, Direct sensor lines
 coexistence, power margin, or endurance; those require the user's actual bench hardware.

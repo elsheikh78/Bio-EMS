@@ -1,4 +1,6 @@
 # BIO-EMS Main — Hardware Assembly Checkpoint
+
+> **Direct-only supersedes this acquisition design.** Historical topology and bench evidence only. Do not use retired wiring, module addresses, BOM or flash instructions for the Direct-only candidate. Use the [current Direct-16 guide](../current/DIRECT-16-DS18B20.md).
 **Checkpoint:** 2026-11-24  
 **Purpose:** Record the component-by-component decisions and the exact next starting points.  
 **Status:** Documentation of discussion/design decisions only; no physical test is declared PASS by this record.

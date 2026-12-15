@@ -1,5 +1,13 @@
 # BIO-EMS Changelog
 
+## 2026-12-15 — 0.22.0 Direct-only candidate
+
+- Remove the retired sensor module from firmware, Hardware Tester,
+  provisioning, and Windows installer payloads. New acquisition is
+  Direct-16 on ESP32-S3 only; existing history is not rewritten.
+- Preserve SIM800L alarm SMS, Ethernet/Wi-Fi, SD and RTC. Hardware
+  verification at the target installation remains open.
+
 ## 2026-12-15 — Direct-16 UART maintenance candidate
 
 - Main pilot.14 buffers UART commands until line termination and rejects oversized
