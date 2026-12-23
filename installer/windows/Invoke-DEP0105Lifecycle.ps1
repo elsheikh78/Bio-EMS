@@ -270,11 +270,8 @@ function Ensure-DeviceProvisionerService {
     if ($esptools.Count -ne 1) { throw "Repair expected exactly one controlled esptool executable" }
     $firmwareManifest = Join-Path $application "firmware\site-controller\manifest.json"
     if (-not (Test-Path -LiteralPath $firmwareManifest -PathType Leaf)) { throw "Governed ESP32-S3 firmware manifest is missing during Repair" }
-    $simAvrdude = @(Get-ChildItem -LiteralPath (Join-Path $application "runtime\avrdude") -Filter "avrdude.exe" -File -Recurse)
-    $simAvrdudeConfig = @(Get-ChildItem -LiteralPath (Join-Path $application "runtime\avrdude") -Filter "avrdude.conf" -File -Recurse)
-    if ($simAvrdude.Count -ne 1 -or $simAvrdudeConfig.Count -ne 1) { throw "Repair expected one controlled AVRDUDE executable and configuration" }
-    $simManifest = Join-Path $application "firmware\sim-d4-nano\manifest.json"
-    if (-not (Test-Path -LiteralPath $simManifest -PathType Leaf)) { throw "SIM-D4 Nano firmware manifest is missing during Repair" }
+    $publicCertificate = Join-Path $persistent "config\bioems-local.cer"
+    if (-not (Test-Path -LiteralPath $publicCertificate -PathType Leaf)) { throw "The local TLS certificate required by Device Provisioner is missing during Repair" }
     $provisionerScript = Join-Path $application "backend\dist\src\scripts\start-device-provisioner.js"
     if (-not (Test-Path -LiteralPath $provisionerScript -PathType Leaf)) { throw "Device Provisioner service script is missing during Repair" }
 
@@ -296,9 +293,7 @@ function Ensure-DeviceProvisionerService {
         BIOEMS_APPLICATION_ROOT = $application
         BIOEMS_PROVISIONER_ESPTOOL_PATH = $esptools[0].FullName
         BIOEMS_PROVISIONER_FIRMWARE_MANIFEST = $firmwareManifest
-        BIOEMS_SIM_AVRDUDE_PATH = $simAvrdude[0].FullName
-        BIOEMS_SIM_AVRDUDE_CONFIG = $simAvrdudeConfig[0].FullName
-        BIOEMS_SIM_FIRMWARE_MANIFEST = $simManifest
+        BIOEMS_PROVISIONER_TLS_CERT = $publicCertificate
         BIOEMS_PROVISIONER_PORT = "9444"
     }).GetEnumerator()) {
         $writer.WriteStartElement("env")
@@ -366,6 +361,95 @@ function Get-Manifest([string]$root) {
     return @(Get-ChildItem -LiteralPath $root -File -Recurse | Sort-Object FullName | ForEach-Object {
         [ordered]@{ relativePath = $_.FullName.Substring($root.Length).TrimStart('\'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
     })
+}
+function Get-CheckedRetirementItem([string]$root, [string]$relative) {
+    $current = Get-Item -LiteralPath $root -Force
+    if (-not $current.PSIsContainer -or ($current.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Unsafe retirement root: $root"
+    }
+    foreach ($part in $relative.Split('\')) {
+        if ($part -notmatch '^[a-zA-Z0-9_.-]+$' -or $part -in @('.', '..')) {
+            throw "Invalid retirement path: $relative"
+        }
+        if (-not $current.PSIsContainer) { throw "Invalid retirement parent: $($current.FullName)" }
+        $parent = $current.FullName
+        $current = Get-ChildItem -LiteralPath $parent -Force | Where-Object Name -eq $part
+        if (-not $current) { return $null }
+        if ($current.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Retirement refuses a linked file or directory: $($current.FullName)"
+        }
+    }
+    return $current
+}
+function Get-RetirementFiles([System.IO.FileSystemInfo]$item) {
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Retirement refuses a linked file or directory: $($item.FullName)"
+    }
+    if (-not $item.PSIsContainer) { return $item }
+    foreach ($child in (Get-ChildItem -LiteralPath $item.FullName -Force)) {
+        Get-RetirementFiles $child
+    }
+}
+function Remove-RetiredAcquisitionPayload([string]$applicationRoot, [string]$backupRoot) {
+    $backupApp = Join-Path $backupRoot "application"
+    $manifestPath = Join-Path $backupRoot "backup-manifest.json"
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.schemaVersion -ne 1) { throw "Retirement requires a verified pre-update manifest" }
+
+    $hashes = @{}
+    foreach ($entry in $manifest.application) { $hashes[$entry.relativePath] = $entry.sha256 }
+
+    $paths = @(
+        "firmware\sim-d4-nano",
+        "runtime\avrdude",
+        "backend\dist\src\modules\device-provisioning\sim-flashing.runner.js",
+        "backend\dist\src\modules\device-provisioning\sim-flashing.runner.js.map",
+        "backend\dist\src\modules\device-provisioning\sim-flashing.runner.d.ts",
+        "backend\dist\src\modules\device-provisioning\sim-flashing.runner.d.ts.map"
+    )
+    $normalizedApp = (Get-Item -LiteralPath $applicationRoot -Force).FullName.TrimEnd('\')
+    $confirmed = @()
+    foreach ($relative in $paths) {
+        $item = Get-CheckedRetirementItem $applicationRoot $relative
+        if (-not $item) { continue }
+        $backupItem = Get-CheckedRetirementItem $backupApp $relative
+        if (-not $backupItem -or $item.PSIsContainer -ne $backupItem.PSIsContainer) {
+            throw "Retired payload is not present in the verified backup: $relative"
+        }
+        # Check both trees for links, then compare the live payload, the retained
+        # rollback snapshot and its recorded hashes before deleting anything.
+        $liveFiles = @(Get-RetirementFiles $item)
+        $backupFiles = @(Get-RetirementFiles $backupItem)
+        if ($liveFiles.Count -ne $backupFiles.Count) {
+            throw "Retired payload and its snapshot differ: $relative"
+        }
+        foreach ($file in $liveFiles) {
+            $path = $file.FullName.Substring($normalizedApp.Length).TrimStart('\')
+            $snapshot = Get-CheckedRetirementItem $backupApp $path
+            $recorded = $hashes[$path]
+            if (-not $snapshot -or $snapshot.PSIsContainer -or $recorded -notmatch '^[0-9a-f]{64}$' -or
+                (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $recorded -or
+                (Get-FileHash -LiteralPath $snapshot.FullName -Algorithm SHA256).Hash -ne $recorded) {
+                throw "Retired payload was not backed up byte-for-byte: $path"
+            }
+        }
+        $confirmed += $relative
+    }
+
+    foreach ($relative in $confirmed) {
+        $item = Get-CheckedRetirementItem $applicationRoot $relative
+        if (-not $item) { continue }
+        $null = @(Get-RetirementFiles $item)
+        if ($item.PSIsContainer) {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        } else {
+            Remove-Item -LiteralPath $item.FullName -Force
+        }
+        if (Get-CheckedRetirementItem $applicationRoot $relative) {
+            throw "Retired payload could not be removed: $relative"
+        }
+    }
+    return $confirmed
 }
 function Remove-ControlledService([string]$service) {
     $wrapper = Join-Path $application "services\$service.exe"
@@ -607,7 +691,14 @@ if ($Mode -eq "PostUpdate") {
     if (-not (Test-Path -LiteralPath $pointer -PathType Leaf)) { throw "Verified lifecycle backup pointer is missing" }
     $state = Get-Content -LiteralPath $pointer -Raw | ConvertFrom-Json
     $backup = [IO.Path]::GetFullPath($state.backupPath)
-    if (-not $backup.StartsWith((Join-Path $persistent "backups"), [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path (Join-Path $backup "backup-manifest.json"))) { throw "Lifecycle backup is invalid" }
+    $backupRootPath = [IO.Path]::GetFullPath((Join-Path $persistent "backups"))
+    $backupName = Split-Path -Leaf $backup
+    if ($state.state -ne "VERIFIED_BACKUP_READY" -or
+        -not [string]::Equals((Split-Path -Parent $backup), $backupRootPath, [StringComparison]::OrdinalIgnoreCase) -or
+        $backupName -notmatch '^lifecycle-\d{8}T\d{6}Z$' -or
+        -not (Get-CheckedRetirementItem $persistent ("backups\" + $backupName + "\backup-manifest.json"))) {
+        throw "Lifecycle backup is invalid"
+    }
     try {
         Repair-BackendIdentityProvisioning
         Ensure-DeviceProvisionerService
@@ -623,6 +714,10 @@ if ($Mode -eq "PostUpdate") {
         # The health script uses terminating errors as its failure contract;
         # $LASTEXITCODE may still contain a successful non-zero robocopy result.
         & (Join-Path $application "installer\Test-PostInstallHealth.ps1") @healthArgs
+        # Only old deploy-owned paths backed up byte-for-byte can disappear
+        # from the active install. The persistent data snapshot is untouched.
+        $retired = @(Remove-RetiredAcquisitionPayload $application $backup)
+        $state | Add-Member -NotePropertyName retiredAcquisitionPayload -NotePropertyValue $retired -Force
         $state.state = "UPDATE_HEALTH_VERIFIED"
         Write-Utf8 (Join-Path $persistent "logs\last-lifecycle.json") $state
         Remove-Item -LiteralPath $pointer -Force

@@ -22,7 +22,7 @@ class QC(unittest.TestCase):
   self.assertIn('platform_main_offline', QUALIFICATION_CHECKS)
   self.assertIn('SMS_SUBMISSION_UNKNOWN', FAULT_CODES)
   self.assertIn('SMS_DUPLICATE', FAULT_CODES)
-  self.assertIn('HQT-5', REVISION)
+  self.assertIn('HQT-6', REVISION)
   run = self.s.load(self.r)
   self.assertNotIn('sms_failover', run['config']['checks'])
  def test_insufficient_samples(self):self.cap.feed(self.frame());self.manual();self.cap.stop();self.assertEqual(self.result(),'INCOMPLETE')
@@ -52,7 +52,7 @@ class QC(unittest.TestCase):
  def test_reference(self):
   self.r=self.s.start(dict(self.c,reference_c=20,instrument='REF-1'));self.cap=Capture(self.s,self.r,lambda:self.t);self.complete();self.assertEqual(self.result(),'FAIL')
  def test_wrong_board(self):
-  with self.assertRaises(ValueError):parse_frame(self.frame(),'nano')
+  with self.assertRaises(ValueError):parse_frame(self.frame(),'unknown-target')
  def test_export(self):
   from report import write_pdf
   self.complete();run=self.s.load(self.r);p=export_bundle(run,self.tmp.name);pdf=write_pdf(run,p.with_suffix('.pdf'));self.assertTrue(pdf.read_bytes().startswith(b'%PDF'));self.assertIn('analysis',json.loads(p.read_text()))
@@ -64,11 +64,16 @@ class QC(unittest.TestCase):
   with self.assertRaises(ValueError):record_manual(self.s,self.r,'power','PASS','Measured',value=3.3,low=3.1,high=3.5)
  def test_range_fault_persists(self):
   self.cap.feed(self.frame(temp=45));self.t=2;self.cap.feed(self.frame(2));self.t=4;self.cap.feed(self.frame(3));self.manual();self.cap.stop();self.assertEqual(self.result(),'FAIL')
- def test_nano_missing_channels(self):
-  self.r=self.s.start(dict(self.c,profile='Nano / 4 sensors'));self.cap=Capture(self.s,self.r,lambda:self.t)
-  for i in range(3):
-   f=json.loads(self.frame(i+1));f['board']='nano';self.t=i*2;self.cap.feed(json.dumps(f))
-  self.manual();self.cap.stop();self.assertEqual(self.result(),'FAIL')
+ def test_retired_scope_is_not_selectable_and_old_runs_remain_readable(self):
+  with self.assertRaisesRegex(ValueError,'Unknown profile'):self.s.start(dict(self.c,profile='Retired Scope'))
+  self.complete()
+  run=self.s.load(self.r)
+  run['config']['profile']='Retired Scope'
+  run['config']['checks']=['retired_check']
+  result=analyze(run)
+  self.assertEqual(result['overall'],'ARCHIVED - NOT CURRENT QUALIFICATION')
+  self.assertEqual(result['channels'][0]['valid'],2)
+  self.assertEqual(result['manual'][0]['check'],'retired_check')
  def test_manual_only_no_stale(self):
   self.r=self.s.start(dict(self.c,profile='Assembly / manual evidence'));self.cap=Capture(self.s,self.r,lambda:self.t);self.t=60;self.cap.tick();self.cap.stop();self.assertEqual(analyze(self.s.load(self.r))['transport_errors'],0)
 if __name__=='__main__':unittest.main()

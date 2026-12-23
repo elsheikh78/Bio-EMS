@@ -7,6 +7,23 @@ import { LocalProvisioningRunner } from "./device-provisioning.runner";
 
 type Invocation = { executable: string; args: string[] };
 
+const uid = "AABBCCDDEEFF";
+const version = "0.1.0-pilot.15";
+const status = (state: string, extra = "") =>
+  [
+    "BIO-EMS Site Controller",
+    "model: BIO-EMS-SC-V1",
+    "acquisition: direct-ds18b20",
+    "hardware-uid: " + uid,
+    "firmware: " + version,
+    "protocol: 1.3",
+    "binding-schema: 1",
+    "state: " + state,
+    extra,
+    "BIOEMS_STATUS_END",
+    "",
+  ].join("\n");
+
 describe("LocalProvisioningRunner", () => {
   const directories: string[] = [];
 
@@ -131,16 +148,17 @@ describe("LocalProvisioningRunner", () => {
         schemaVersion: 1,
         target: "esp32s3",
         model: "BIO-EMS-SC-V1",
-        firmwareVersion: "0.1.0-pilot.1",
+        firmwareVersion: "0.1.0-pilot.15",
         protocolVersion: "1.3",
         bindingSchemaVersion: 1,
         sourceCommit: "a".repeat(40),
         buildSystem: "ESP-IDF 5.5.5",
+        reproducibleBuild: true,
         flash: {
           baud: 460800,
           mode: "dio",
           frequency: "40m",
-          size: "detect",
+          size: "4MB",
         },
         segments: [
           { offset: "0x0", file: "bootloader.bin", sha256: digest(bootloader) },
@@ -151,29 +169,74 @@ describe("LocalProvisioningRunner", () => {
     );
 
     const calls: Invocation[] = [];
+    let currentState = "PAIRING_MODE";
+    let bindingMarker = "";
     const runner = new LocalProvisioningRunner(
       { applicationRoot: root, esptoolPath, firmwareManifestPath: manifestPath },
       async (executable, args) => {
         calls.push({ executable, args });
-        return { stdout: "Hash of data verified.\nHard resetting via RTS pin...", stderr: "" };
+        return {
+          stdout:
+            executable === "powershell.exe"
+              ? status(currentState, bindingMarker)
+              : "Hash of data verified.\nHard resetting via RTS pin...",
+          stderr: "",
+        };
       }
     );
 
-    await expect(runner.flash("COM8")).resolves.toMatchObject({
+    await expect(runner.flash("COM8", "0.1.0-pilot.13")).rejects.toThrow("no flash performed");
+    expect(calls).toHaveLength(0);
+    await expect(runner.flash("COM8", "0.1.0-pilot.15")).resolves.toMatchObject({
       port: "COM8",
-      firmwareVersion: "0.1.0-pilot.1",
+      hardwareUid: uid,
+      firmwareVersion: "0.1.0-pilot.15",
       protocolVersion: "1.3",
       bindingSchemaVersion: 1,
     });
-    expect(calls[0].executable).toBe(esptoolPath);
-    expect(calls[0].args).toContain("write-flash");
-    expect(calls[0].args).toContain("0x10000");
-    expect(calls[0].args.some((value) => value.endsWith("bioems-site-controller.bin"))).toBe(true);
+    expect(calls[0].executable).toBe("powershell.exe");
+    expect(calls[0].args.join(" ")).toContain("WriteLine('status')");
+    expect(calls[0].args.join(" ")).not.toContain("cabegin");
+    expect(calls[1].executable).toBe(esptoolPath);
+    expect(calls[1].args).toContain("write-flash");
+    expect(calls[1].args).toContain("0x10000");
+    expect(calls[1].args.some((value) => value.endsWith("bioems-site-controller.bin"))).toBe(true);
+    calls.length = 0;
+    for (const state of ["PAIRED", "INVALID_DIRECT_BINDING", "unknown"]) {
+      currentState = state;
+      await expect(runner.flash("COM8", version)).rejects.toThrow(/unbound Direct/);
+    }
+    currentState = "PAIRING_MODE";
+    bindingMarker = "platform-binding-id: 11111111-1111-4111-8111-111111111111";
+    await expect(runner.flash("COM8", version)).rejects.toThrow(/unbound Direct/);
+    expect(calls.map((entry) => entry.executable)).toEqual(Array(4).fill("powershell.exe"));
+    calls.length = 0;
+    const changedManifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      segments: Array<{ offset: string }>;
+    };
+    changedManifest.segments[0]!.offset = "0x9000";
+    writeFileSync(manifestPath, JSON.stringify(changedManifest));
+    await expect(runner.flash("COM8", version)).rejects.toThrow(
+      /unexpected controller flash offset/i
+    );
+    expect(calls).toHaveLength(0);
+    changedManifest.segments[0]!.offset = "0x0";
+    // Make the checksum match; size must still prevent overflow into later partitions.
+    const oversized = Buffer.alloc(0x8001);
+    writeFileSync(join(firmware, "bootloader.bin"), oversized);
+    Object.assign(changedManifest.segments[0]!, { sha256: digest(oversized) });
+    writeFileSync(manifestPath, JSON.stringify(changedManifest));
+    await expect(runner.flash("COM8", version)).rejects.toThrow(/partition size/i);
+    expect(calls).toHaveLength(0);
   });
 
   it("fails closed when a firmware segment checksum does not match", async () => {
     const { root, firmware, esptoolPath } = workspace();
     writeFileSync(join(firmware, "app.bin"), "tampered");
+    const bytes = Buffer.from("controlled");
+    writeFileSync(join(firmware, "boot.bin"), bytes);
+    writeFileSync(join(firmware, "table.bin"), bytes);
+    const correct = createHash("sha256").update(bytes).digest("hex");
     const manifestPath = join(firmware, "manifest.json");
     writeFileSync(
       manifestPath,
@@ -181,13 +244,18 @@ describe("LocalProvisioningRunner", () => {
         schemaVersion: 1,
         target: "esp32s3",
         model: "BIO-EMS-SC-V1",
-        firmwareVersion: "0.1.0-pilot.1",
+        firmwareVersion: "0.1.0-pilot.15",
         protocolVersion: "1.3",
         bindingSchemaVersion: 1,
         sourceCommit: "a".repeat(40),
         buildSystem: "ESP-IDF 5.5.5",
-        flash: { baud: 460800, mode: "dio", frequency: "40m", size: "detect" },
-        segments: [{ offset: "0x10000", file: "app.bin", sha256: "a".repeat(64) }],
+        reproducibleBuild: true,
+        flash: { baud: 460800, mode: "dio", frequency: "40m", size: "4MB" },
+        segments: [
+          { offset: "0x0", file: "boot.bin", sha256: correct },
+          { offset: "0x8000", file: "table.bin", sha256: correct },
+          { offset: "0x10000", file: "app.bin", sha256: "a".repeat(64) },
+        ],
       })
     );
 
@@ -218,11 +286,17 @@ describe("LocalProvisioningRunner", () => {
             "wifi configuration saved secret-pass",
             "platform url saved",
             "pairing successful 123456789012",
-            "state: PAIRED",
-            "platform-binding-id: 11111111-1111-4111-8111-111111111111",
-            "installation-id: 22222222-2222-4222-8222-222222222222",
-            "device-id: D001",
-            "site-code: SITE1",
+            status(
+              "PAIRED",
+              [
+                "configuration-revision: 2",
+                "configuration-checksum: " + "a".repeat(64),
+                "platform-binding-id: 11111111-1111-4111-8111-111111111111",
+                "installation-id: 22222222-2222-4222-8222-222222222222",
+                "device-id: D001",
+                "site-code: SITE1",
+              ].join("\n")
+            ),
           ].join("\n"),
           stderr: "",
         };
@@ -234,17 +308,28 @@ describe("LocalProvisioningRunner", () => {
       wifiPassword: "secret-pass",
       platformUrl: "https://192.168.1.20",
       pairingCode: "123456789012",
+      expectedHardwareUid: uid,
+      expectedFirmwareVersion: version,
     });
 
     expect(captured?.executable).toBe("powershell.exe");
     expect(captured?.args.join(" ")).not.toContain("secret-pass");
     expect(captured?.args.join(" ")).not.toContain("123456789012");
     expect(captured?.env?.BIOEMS_PAIRING_CODE).toBe("123456789012");
+    expect(captured?.env?.BIOEMS_EXPECTED_HARDWARE_UID).toBe(uid);
+    const commands = captured?.args.join(" ") ?? "";
+    expect(commands.indexOf("BIOEMS_PREFLIGHT_BLOCKED")).toBeLessThan(
+      commands.indexOf("WriteLine('cabegin')")
+    );
+    expect(commands).toContain("Get-StatusField $initial 'state'");
+    expect(commands).toContain("BIOEMS_STATUS_END");
     expect(result).toMatchObject({
       port: "COM7",
       hardwareUid: "AABBCCDDEEFF",
       platformBindingId: "11111111-1111-4111-8111-111111111111",
       installationId: "22222222-2222-4222-8222-222222222222",
+      configurationRevision: 2,
+      configurationChecksum: "a".repeat(64),
       deviceId: "D001",
       siteCode: "SITE1",
     });
@@ -278,6 +363,8 @@ describe("TLS preflight before serial side effects", () => {
         runner.provision("COM7", {
           platformUrl: "https://192.168.1.21",
           pairingCode: "123456789012",
+          expectedHardwareUid: uid,
+          expectedFirmwareVersion: version,
           wifiSsid: "test",
           wifiPassword: "not-sent",
         })

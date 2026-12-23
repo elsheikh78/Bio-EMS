@@ -1,12 +1,12 @@
 name: Internal Windows Setup
 
-# HW-519 release QA: rebuild artifacts from the final documentation-cleanup commit.
 
 on:
   workflow_dispatch:
   pull_request:
     branches:
       - main
+      - fix/direct16-uart-stability
     paths:
       - ".github/workflows/windows-internal-setup.yml"
       - "backend/**"
@@ -29,39 +29,6 @@ permissions:
   contents: read
 
 jobs:
-  sim_firmware:
-    name: Build SIM-D4 Nano bench firmware
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Verify HW-519 automatic-direction Nano contract
-        shell: bash
-        run: |
-          set -euo pipefail
-          ! grep -R "kDirection\|DE and /RE\|DE/RE tied" firmware/sim-d4-nano/SIM_D4 firmware/sim-d4-nano/README.md
-          grep -q "HW-519" firmware/sim-d4-nano/SIM_D4/SIM_D4.ino
-          grep -q "D6 | Not used for RS485" firmware/sim-d4-nano/README.md
-      - uses: arduino/setup-arduino-cli@v2
-        with:
-          version: "1.5.1"
-      - name: Build pinned Arduino AVR Nano target
-        shell: bash
-        run: |
-          set -euo pipefail
-          arduino-cli core update-index
-          arduino-cli core install arduino:avr@1.8.6
-          arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old \
-            --output-dir sim-build firmware/sim-d4-nano/SIM_D4
-          python3 firmware/sim-d4-nano/package_firmware.py \
-            --hex sim-build/SIM_D4.ino.hex --output-dir sim-package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BIO-EMS-SIM-D4-${{ github.sha }}-bench
-          path: sim-package/**
-          if-no-files-found: error
-          retention-days: 14
-
   firmware:
     name: Build governed ESP32-S3 Pilot firmware
     runs-on: ubuntu-latest
@@ -70,14 +37,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-
-      - name: Verify HW-519 automatic-direction controller contract
-        shell: bash
-        run: |
-          set -euo pipefail
-          ! grep -R "SIM_RS485_DE_GPIO\|gpio_set_level(SIM_RS485_DE" firmware/site-controller-esp32s3/main
-          grep -q "HW-519" firmware/site-controller-esp32s3/main/sim_modbus.c
-          grep -q "GPIO16 is not used for RS485 direction control" firmware/site-controller-esp32s3/README.md
 
       - name: Build ESP32-S3 firmware with pinned ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
@@ -134,7 +93,7 @@ jobs:
 
   build:
     name: Build signed BIO EGYPT pilot Setup
-    needs: [firmware, sim_firmware]
+    needs: [firmware]
     runs-on: windows-2022
     timeout-minutes: 50
 
@@ -168,12 +127,6 @@ jobs:
         with:
           name: BIO-EMS-ESP32S3-${{ github.sha }}-pilot
           path: ${{ runner.temp }}\bioems-firmware-package
-
-      - name: Download SIM-D4 Nano bench firmware package
-        uses: actions/download-artifact@v4
-        with:
-          name: BIO-EMS-SIM-D4-${{ github.sha }}-bench
-          path: ${{ runner.temp }}\bioems-sim-package
 
       - name: Install and verify pinned Inno Setup compiler
         shell: powershell
@@ -265,7 +218,6 @@ jobs:
             -RepositoryRoot $env:GITHUB_WORKSPACE `
             -VendorCache $vendor `
             -FirmwarePackageDirectory (Join-Path $env:RUNNER_TEMP "bioems-firmware-package") `
-            -SimFirmwarePackageDirectory (Join-Path $env:RUNNER_TEMP "bioems-sim-package") `
             -StagingDirectory $stage `
             -SourceCommit $env:GITHUB_SHA `
             -BuildTimestamp $timestamp
@@ -401,6 +353,12 @@ jobs:
           if ($setupLogText -notmatch '(?s)Test-PostInstallHealth\.ps1.*?Process exit code: 0') {
             throw "BIO-EMS elevated post-install health did not report exit code 0"
           }
+          $healthEvidence = Get-Content -LiteralPath "C:\ProgramData\BIO-EMS\logs\post-install-health.json" -Raw | ConvertFrom-Json
+          if ($healthEvidence.status -ne "PASS" -or
+              $healthEvidence.checks.'provisioner:loopback' -ne $true -or
+              $healthEvidence.checks.'direct:firmware-package' -ne $true) {
+            throw "Clean install did not pass the Direct-only health checks"
+          }
           if ($setupLogText -notmatch '(?s)Initialize-PilotAdmin\.ps1.*?Process exit code: 0') {
             throw "BIO-EMS elevated customer administrator bootstrap did not report exit code 0"
           }
@@ -416,6 +374,20 @@ jobs:
                 Get-Content -LiteralPath $_.FullName -Tail 120 -ErrorAction SilentlyContinue
               }
             throw "BIO-EMS service is not running: $($stoppedServices.Name -join ',')"
+          }
+          $installed = Join-Path $env:ProgramFiles "BIO-EMS"
+          $controllerManifest = Get-Content -LiteralPath (Join-Path $installed "firmware\site-controller\manifest.json") -Raw | ConvertFrom-Json
+          if ($controllerManifest.target -ne "esp32s3" -or $controllerManifest.firmwareVersion -ne "0.1.0-pilot.15") {
+            throw "Clean Direct-only Setup shipped the wrong operating firmware"
+          }
+          foreach ($obsolete in @("firmware\sim-d4-nano", "runtime\avrdude")) {
+            if (Test-Path -LiteralPath (Join-Path $installed $obsolete)) {
+              throw "Clean Direct-only Setup shipped retired acquisition tooling: $obsolete"
+            }
+          }
+          [xml]$provisioner = Get-Content -LiteralPath (Join-Path $installed "services\BIOEMS-Provisioner.xml") -Raw
+          if (@($provisioner.service.env | Where-Object { $_.name -like "BIOEMS_SIM_*" }).Count -ne 0) {
+            throw "Provisioner still advertises retired configuration on a clean install"
           }
           $backendHealth = $null
           $backendHealthError = $null
@@ -467,6 +439,10 @@ jobs:
         shell: powershell
         run: |
           & .\installer\windows\Test-BundledAdminRecoveryTrust.ps1 -StagingDirectory (Join-Path $env:RUNNER_TEMP "bioems-staging")
+
+      - name: Verify guarded retired firmware and programmer cleanup
+        shell: powershell
+        run: '& ".\installer\windows\Test-RetiredAcquisitionPayload.ps1"'
 
       - name: Verify legacy Repair update directory ACL migration
         shell: powershell

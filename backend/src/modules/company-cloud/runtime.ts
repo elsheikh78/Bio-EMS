@@ -239,7 +239,7 @@ async function tick(currentGeneration: number) {
         summary,
         publicKey: connection.publicKey,
         status: "UP",
-        version: process.env.BIOEMS_PRODUCT_VERSION || "0.20.1",
+        version: process.env.BIOEMS_PRODUCT_VERSION || "0.21.0",
         uptime: Math.floor(process.uptime()),
         remoteControl: connection.remoteControl,
       });

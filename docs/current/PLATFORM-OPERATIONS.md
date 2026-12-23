@@ -12,7 +12,23 @@ For an alarm, inspect current/stale readings, event chronology, acknowledgement 
 
 ## Installation and device provisioning
 
-System Owner defines the logical installation and validates its revision. Provisioning connects the intended supported controller, selects the logical device and governed network configuration, flashes/binds through the platform workflow, checks hardware UID/binding and receives configuration. Preserve installation identity and audited revision history through restore/transfer. Standalone bench flashing does not pair a device or invent its platform credentials.
+System Owner defines the logical installation and validates its revision. New
+ESP32-S3 commissioning requires Direct DS18B20, the intended number of
+channels, a bus B1–B8 and a unique valid factory ROM per channel. A new
+candidate installation targets pilot.15. Stop before editing an existing
+bound controller: back up its configuration/history and verify the intended
+migration separately. A recorded binding or an uploaded binary alone does not
+prove that the new revision is running on the board.
+
+For a new bench unit, first verify one Direct probe in the standalone Tester.
+A blank board is not accepted by Client provisioning: install and verify the
+matching operating image in Tester first. Then use the matching Client
+**System Owner → Installation Builder** for the
+map and **Device provisioning → Flash & Bind** for the intended unbound
+controller. Confirm exact device identity, firmware compatibility, reported applied configuration revision/checksum and new
+readings attributed to the correct channels. Change Wi-Fi settings only through
+the approved Owner workflow. Do not share credentials in evidence exports.
+Standalone firmware flashing does not pair a device.
 
 Source navigation: `frontend/src/` owner/installation features; `backend/src/modules/installation/`, `modules/device-pairing/`, platform operations routes and provisioning services. Detailed retained operating instructions are in installation identity, provisioning and commissioning documents; their dated evidence is not a new acceptance result.
 
@@ -22,7 +38,7 @@ Open **System Owner → System feature settings** (`/system-owner/settings`). Se
 
 A saved revision is not proof of device application: check the applied revision and last contact. An unreachable trial rolls back after 60 seconds; save a new revision to retry a rejected change. Configure automatic Ethernet → Wi-Fi → BLE commissioning with Wi-Fi fallback credentials before relying on it. Customer ADMIN cannot edit these owner policies.
 
-Power/card faults use CRITICAL/highest-priority escalation, immediate eligible-recipient dispatch and five-minute repeats until ACK/recovery. Acknowledge through the authorized customer Alarms page or owner settings; ACK is not measured recovery. Unwired supply inputs stay unknown. No remote alert is immediate while all three host paths are lost, and autonomous controller GSM fallback remains unimplemented. See [operating details](MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md); keep reminding the owner of relevant open HW/DEP IDs in project-state follow-up.
+Power/card faults use CRITICAL/highest-priority escalation, immediate eligible-recipient dispatch and five-minute repeats until ACK/recovery. Acknowledge through the authorized customer Alarms page or owner settings; ACK is not measured recovery. Unwired supply inputs stay unknown. No remote alert is immediate while all three host paths are lost, The separate controller-side SIM800L fallback code is retained for eligible sensor alarms; it requires valid Direct binding and applied recipient/configuration, storage/journal readiness, powered Main, a qualifying link outage and an available modem/network. Handset receipt remains a physical test. See [operating details](MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md); keep reminding the owner of relevant open HW/DEP IDs in project-state follow-up.
 
 ## Hardware tests
 

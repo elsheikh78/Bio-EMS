@@ -1,28 +1,58 @@
-# BIO-EMS ESP32-S3 Site Controller Firmware — Pilot Pairing v1
+# BIO-EMS ESP32-S3 Direct-16 Site Controller
 
-> Current baseline — 1 December 2026: Main `0.1.0-pilot.11`, product `0.20.1` maintenance candidate, Hardware Tester `0.7.2`, HQT-4 / 21 steps. PR #325 autonomous SMS Failover is not merged and is excluded from this firmware. PR #316 runtime failover, BLE relay, durable sample receipts and owner policy/health exchange are described in [the resilience guide](../../docs/current/MAIN-RESILIENCE-AND-FEATURE-SETTINGS.md). Physical acceptance remains open.
+## Direct-16 acquisition — pilot.15 candidate
 
+This firmware requires the `direct-ds18b20` device profile, up to 16 individually
+mapped DS18B20s on eight independent 1-Wire data buses. SIM800L is the independent cellular modem
+and remains available. W5500 (GPIO10–13), microSD (GPIO4–7), RTC I²C
+(GPIO8/9), and SIM800L UART (GPIO14/21) retain their existing electrical contracts;
+an enabled peripheral or configurable mains/battery input conflicting with the
+Direct GPIOs prevents Direct initialization.
 
-> Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../docs/current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../docs/archive/2026-10-28-pre-audit/firmware/site-controller-esp32s3/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.
+| Direct bus | B1 | B2 | B3 | B4 | B5 | B6 | B7 | B8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ESP32-S3 data GPIO | 1 | 2 | 15 | 16 | 39 | 40 | 41 | 42 |
 
+These are candidate pins for the documented ESP32-S3 DevKitC-1, not validation of
+an unknown clone or existing extension-board wiring. B5–B8 require the external
+GPIO JTAG group unused. Use an isolated bench assembly first.
+Each populated bus starts with one 4.7 kΩ pull-up to regulated 3.3 V; never pull an
+ESP32-S3 pin to 5 V. Probes use externally powered three-wire wiring, with data
+and ground routed as a pair. Begin with one probe per cable/bus for Manial and qualify
+the actual cable runs. Do not fan long point-to-point cables out as a passive
+star from a single bus. A resistance value and GPIO assignment do not establish
+an allowed cable length; qualify rises, CRC, sensor faults, noise, and recovery.
 
-## Current operating/testing boundary — 31 October 2026
+The controlled installation profile maps `channel` 1–16 to `sensorBus` 1–8 and
+a 16-digit uppercase family-28 `sensorRom` (CRC last). Use the same binding,
+health, HTTPS telemetry, alarm and SD replay protocols; missing or invalid
+probes never shift downstream channels or emit guessed data. For a new Direct
+site use a fresh logical-device configuration, record the ROM for each location,
+and pair through the usual governed workflow. Existing queued records are not
+converted when changing profile; back them up or resolve them before reassignment.
+A board with an existing binding but no usable Direct map reports `INVALID_DIRECT_BINDING` and does not send telemetry, replay data, or start automatic SMS. Data are retained. Back up and explicitly revoke/clear the old binding and commission Direct before enabling monitoring. Existing valid Direct bindings are preserved by a normal operating firmware flash.
 
-Tester 0.7.2 flashes isolated QC in tab 5 and restores operating pilot.11 in tab 6; tab 7 records HQT-4 with 21 ordered checks for new runs. Main uses one shared 9600 RS485 bus. Automated integrated Tester acquisition observes one selected Nano/four probes. Physical acceptance remains open. The pilot firmware sends live/replay samples over HTTPS through the device telemetry bridge; native MQTT topic configuration does not prove native MQTT publishing. HTTPS endpoint-name checking is required in this candidate. Provisioning verifies the controlled certificate SAN against the configured DNS/IP origin before flashing; existing installations need the coordinated rollout in docs/security/MAIN-TLS-ENDPOINT-IDENTITY-WORK-PACKAGE.md.
+`directscan` is a read-only USB command for an unbound bench board or bound Direct
+device. It reports bus numbering/GPIO, bus status, ROM, status and temperature
+for discovered probes; configured probes also report channel, and mapped missing
+probes retain their slots. Status 0 is OK, 1 is missing, 2 is CRC/data error and 3
+is a bus fault (including unsupported parasite powering). A truncated inventory is
+not acceptance. A successful diagnostic establishes neither site commissioning nor
+continuous monitoring. Verify 2, 4 and 8 probes at Manial, then qualify 16 before
+claiming release capacity; check traces and a full cold start, disconnect/reconnect,
+temperature/reference comparison, W5500/SD/RTC coexistence and SIM800L activity.
 
-See [hardware/firmware guide](../../docs/current/HARDWARE-AND-FIRMWARE.md) and [security findings](../../docs/audit/2026-10-28/FINDINGS.md). Older sections below retain their dated boundary.
+## Operating and qualification boundaries
 
-## 30 September hardware integration boundary
+Use Hardware Tester 0.9.0 tab 6 for the pilot.15 operating image, and select the actual Direct probe count in Test setup. Tab 5 is an independent one-probe QC image that uses GPIO4, with SD disconnected. The staged qualification checklist is HQT-6; code checks, a working USB scan, and a linked acquisition report do not replace physical qualification.
 
-This source is the ESP32-S3 pairing/provisioning foundation and now includes the bench-candidate MAIN-16/SIM-D4 Modbus polling, mapping and USB scan path. That acquisition path and the separate SIM-D4 Nano firmware are not physically qualified; integrated SIM800L fallback also remains open. Wi-Fi bootstrap instructions below do not prove the proposed Ethernet bench path. Record exact source SHA and firmware manifest; shared firmware version alone does not identify a binary.
-
-Status: **Pilot firmware foundation. Not Production device-trust evidence.**
+The firmware sends live and replay readings through the authenticated device runtime. HTTPS endpoint-name checking remains mandatory with a controlled device trust root. Native MQTT endpoint fields are pairing metadata, not proof of native MQTT publishing.
 
 ## Identity model
 
 One firmware build is used across the Pilot fleet:
 
-- firmware version: `0.1.0-pilot.11`;
+- firmware version: `0.1.0-pilot.15`;
 - MQTT protocol version: `1.3`;
 - binding schema version: `1`.
 
@@ -84,7 +114,7 @@ rejects replay, prevents one active hardware UID from binding to multiple device
 approved firmware/protocol version, and creates an immutable platform binding identity.
 
 Once a Device has an ACTIVE platform binding, telemetry/heartbeat messages must carry the same
-platform binding ID and hardware UID. Unpaired legacy devices remain accepted during the Pilot
+platform binding ID and hardware UID. Unpaired boards remain available for controlled bench checks during the Pilot
 transition; after pairing, omission or mismatch is rejected.
 
 The Windows installer generates a customer-local HTTPS certificate. During USB provisioning,
@@ -105,51 +135,6 @@ Device CA / mTLS architecture. Before Production:
 - add revocation/replacement and clone-detection tests.
 
 Do not burn irreversible security eFuses on development boards during this Pilot stage.
-# SIM-D4 bench acquisition (draft)
-
-An installation may declare `simModules` from 1 through 4. The ESP32 polls
-Modbus addresses `1..simModules` at 9600 8N1 every five seconds. Address 1
-contributes channels 1–4, address 2 channels 5–8, address 3 channels 9–12,
-and address 4 channels 13–16. Any channel without an installed probe returns
-an invalid status and is not a usable temperature reading. Only declare
-modules that are physically present; assign consecutive addresses starting at
-1 using the Nano D7/D8 jumpers.
-
-Bench RS485 interface: HW-519 automatic-direction TTL-to-RS485. ESP32-S3
-GPIO17 TX connects to HW-519 RXD and GPIO18 RX connects from HW-519 TXD.
-GPIO16 is not used for RS485 direction control and must not be wired to the
-HW-519. The module controls half-duplex transmit/receive direction in hardware.
-Both boards must share the required signal reference for the bench setup. Verify
-the purchased module markings, logic/power voltage, A+/B- polarity, termination
-and grounding before energizing. UART pins can be overridden at build time with
-`SIM_RS485_TX_GPIO` and `SIM_RS485_RX_GPIO`.
-
-The controller posts only valid, mapped temperature readings to the BIO-EMS HTTPS endpoint.
-The server verifies a per-binding token and resolves the site/device identity from the binding,
-then uses the existing telemetry processing path. The installer MQTT listener remains bound to
-loopback with backend credentials. The HTTPS delivery is not yet validated on physical hardware;
-fault reporting, controller power monitoring, retries and buffering need field qualification.
-
-## USB SIM diagnostics (Pilot 0.1.0-pilot.4)
-
-Connect the controller USB and the powered SIM-D4 RS485 bus, select the controller COM
-port, then use **Scan SIMs and sensors**. The serial `simscan` command checks addresses
-1–4 regardless of the configured fitted count, and reports each response and four input
-statuses/valid temperatures. A UART mutex prevents polling and diagnostics overlapping.
-A missing response can mean absent hardware, wiring/power faults, wrong address or invalid
-frames; it does not prove a module is absent. Duplicate physical RS485 addresses cannot be
-reliably identified by this scan. The scan does not save mappings or commission the site.
-
-Nano USB **Detect Nano / SIM** reads an ATmega328P bootloader signature without flash
-writes, trying 57600 then 115200 baud. A compatible signature does not identify a particular
-SIM instance or verify its sensor wiring. Flashing repeats detection and requires the baud
-specified by the governed Nano firmware manifest; the current package requires 57600.
-
-Re-save/revalidate unprovisioned installation revisions for the new controller version before
-Flash & Bind. Existing sensor channel assignments are preserved; do not delete sensors.
-Hardware tests of detection, USB serial scan, RS485 addressing and missing probes are still
-required. USB diagnostics do not implement a remote network scan.
-
 ## Network selection and retained W5500 bench wiring
 
 Current automatic commissioning configures Ethernet first, Wi-Fi second and encrypted BLE third. The backend accepts a delivery only through an authenticated application acknowledgement. Wi-Fi credentials must be provided for fallback; BLE terminates at the bound local Windows host and does not replace IP-based initial pairing. Upgrade the client before Main and retain binding identity during policy changes.
@@ -169,7 +154,6 @@ are not a statement that the earlier Word wiring diagram already used this map.
 | INT | Unconnected; polling mode |
 | RST | Module hardware reset/power-on reset; no MCU reset GPIO |
 
-Keep GPIO17/18 for the existing HW-519 RS485 interface. Use the purchased module's
 specified power input and 3.3 V logic; do not connect a 5 V logic signal to ESP32-S3.
 W5500 driver initialization and link recovery require bench verification on hardware.
 

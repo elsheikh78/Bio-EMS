@@ -10,8 +10,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-TARGETS = {'ESP32-S3': 'esp32s3', 'Nano classic bootloader 57600': 'nano-old',
-           'Nano new bootloader 115200': 'nano-new'}
+
+TARGETS = {'ESP32-S3': 'esp32s3'}
 
 def package_root():
     return Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
@@ -33,15 +33,13 @@ def load_target(root, target):
         raise ValueError('Unsupported QC package')
     if not re.fullmatch('[0-9a-f]{40}', m['source_commit']):
         raise ValueError('Missing source commit')
+    if target != 'esp32s3' or set(m['targets']) != {'esp32s3'} or set(m['tools']) != {'esptool'}:
+        raise ValueError('QC package must be ESP32-S3 only')
     t = m['targets'][target]
-    expected = 'esp32s3' if target == 'esp32s3' else 'nano'
-    if t['board'] != expected: raise ValueError('Wrong target board')
+    if t['board'] != 'esp32s3': raise ValueError('Wrong target board')
     images = [(item, checked_file(root, item)) for item in t['images']]
-    if target == 'esp32s3':
-        if [item['offset'] for item, _ in images] != ['0x0','0x8000','0xe000','0x10000']:
-            raise ValueError('Unexpected ESP32-S3 flash layout')
-    elif len(images) != 1 or t['baud'] != {'nano-old':57600,'nano-new':115200}[target]:
-        raise ValueError('Unsupported Nano image or bootloader baud')
+    if [item['offset'] for item, _ in images] != ['0x0','0x8000','0xe000','0x10000']:
+        raise ValueError('Unexpected ESP32-S3 flash layout')
     tools = {key: checked_file(root, val) for key, val in m['tools'].items()}
     for entry in m.get('tool_files', []): checked_file(root, entry)
     return m, t, images, tools
@@ -49,16 +47,11 @@ def load_target(root, target):
 def command(root, target, port, detect=False):
     if not port or port.startswith('-'): raise ValueError('Select a serial port')
     m,t,images,tools = load_target(root,target)
-    if target == 'esp32s3':
-        cmd = [str(tools['esptool'])] + ['--chip','esp32s3','--port',port,'--baud','115200']
-        if detect: cmd += ['chip_id']
-        else:
-            cmd += ['write_flash','--flash_mode','dio','--flash_freq','80m','--flash_size','keep']
-            for item,path in images: cmd += [item['offset'], str(path)]
+    cmd = [str(tools['esptool'])] + ['--chip','esp32s3','--port',port,'--baud','115200']
+    if detect: cmd += ['chip_id']
     else:
-        cmd = [str(tools['avrdude']),'-C',str(tools['avrdude_conf']),'-p','atmega328p','-c','arduino','-P',port,'-b',str(t['baud'])]
-        if detect: cmd += ['-n']
-        else: cmd += ['-D','-U','flash:w:'+str(images[0][1])+':i']
+        cmd += ['write_flash','--flash_mode','dio','--flash_freq','80m','--flash_size','keep']
+        for item,path in images: cmd += [item['offset'], str(path)]
     return cmd, m, t
 
 def run_command(cmd, emit, timeout=180):

@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/direct16-uart-stability
   push:
     branches:
       - main

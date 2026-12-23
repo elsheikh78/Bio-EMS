@@ -10,13 +10,15 @@
 ## Controlled inputs
 
 `installer/windows/vendor-input-lock.json` is the machine-readable authority for the
-four vendor inputs. It freezes the version, download file, HTTPS source, SHA-256 and
+governed vendor inputs. It freezes the version, download file, HTTPS source, SHA-256 and
 license evidence for:
 
 - Node.js 22.22.0 Windows x64;
 - Eclipse Mosquitto 2.1.2 Windows x64;
-- InfluxDB OSS 2.9.1 Windows AMD64; and
-- WinSW 2.12.0 x64.
+- InfluxDB OSS 2.9.1 Windows AMD64;
+- WinSW 2.12.0 x64;
+- Influx CLI 2.8.0; and
+- esptool 5.4.0.
 
 The Node.js and InfluxDB hashes are tied to vendor-published checksum evidence. The
 Mosquitto and WinSW hashes are controlled captures of the named official release
@@ -30,6 +32,10 @@ only its SHA-256. The evidence contents and any license key must remain outside 
 
 ## Controlled build flow
 
+The example uses the current Direct-only staging parameter set. Match the Main
+manifest and checkout. For the signed Pilot proof use the exact workflow;
+production trust requirements are not relaxed by this example.
+
 Run these commands from Windows PowerShell with explicit paths:
 
 ```powershell
@@ -40,7 +46,6 @@ Run these commands from Windows PowerShell with explicit paths:
   -RepositoryRoot C:\src\Bio-EMS `
   -VendorCache C:\BIO-EMS-Build\vendor-cache `
   -FirmwarePackageDirectory C:\BIO-EMS-Build\firmware-site-controller `
-  -SimFirmwarePackageDirectory C:\BIO-EMS-Build\firmware-sim-d4-nano `
   -StagingDirectory C:\BIO-EMS-Build\staging `
   -SourceCommit 0123456789abcdef0123456789abcdef01234567 `
   -BuildTimestamp 2026-09-08T12:00:00Z

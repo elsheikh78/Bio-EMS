@@ -37,6 +37,33 @@ export class DeviceProvisioningLocalClient {
       });
       const payload = (await response.json()) as unknown;
       if (!response.ok) {
+        if (
+          response.status === 409 &&
+          payload &&
+          typeof payload === "object" &&
+          "code" in payload &&
+          payload.code === "DIRECT_CONTROLLER_REQUIRES_MAINTENANCE"
+        ) {
+          throw new AppError(
+            "No verified unbound Direct ESP32-S3 on this COM port. No configuration was written. Prepare blank boards with Hardware Tester; keep bound or incompatible boards in controlled maintenance.",
+            409,
+            "DIRECT_CONTROLLER_REQUIRES_MAINTENANCE"
+          );
+        }
+        if (
+          path === "/flash" &&
+          response.status === 409 &&
+          payload &&
+          typeof payload === "object" &&
+          "code" in payload &&
+          payload.code === "DEVICE_FIRMWARE_VERSION_MISMATCH"
+        ) {
+          throw new AppError(
+            "Controlled firmware does not match the installation device target; no flash performed",
+            409,
+            "DEVICE_FIRMWARE_VERSION_MISMATCH"
+          );
+        }
         throw unavailable(
           `Local device provisioner rejected the operation with HTTP ${response.status}`
         );
@@ -56,38 +83,6 @@ export class DeviceProvisioningLocalClient {
       esptoolReady: boolean;
       firmwareReady: boolean;
     }>("/health");
-  }
-
-  simHealth() {
-    return this.request<{
-      toolReady: boolean;
-      firmwareReady: boolean;
-      firmwareVersion: string | null;
-    }>("/sim/health");
-  }
-
-  simDetect(port: string) {
-    return this.request<{
-      port: string;
-      supported: boolean;
-      chip: string | null;
-      baud: number | null;
-    }>("/sim/detect", { method: "POST", body: { port }, timeoutMs: 40000 });
-  }
-
-  scanSims(port: string) {
-    return this.request<object>("/sim/scan", { method: "POST", body: { port }, timeoutMs: 30000 });
-  }
-
-  simFlash(port: string, firmwareVersion: string) {
-    return this.request<{ port: string; firmwareVersion: string; toolOutput: string }>(
-      "/sim/flash",
-      {
-        method: "POST",
-        body: { port, firmwareVersion },
-        timeoutMs: 150_000,
-      }
-    );
   }
 
   ports() {
@@ -119,14 +114,15 @@ export class DeviceProvisioningLocalClient {
     }>("/validate-tls", { method: "POST", body: { platformUrl } });
   }
 
-  flash(port: string) {
+  flash(port: string, expectedFirmwareVersion?: string) {
     return this.request<{
       port: string;
+      hardwareUid: string;
       firmwareVersion: string;
       protocolVersion: string;
       bindingSchemaVersion: number;
       toolOutput: string;
-    }>("/flash", { method: "POST", body: { port }, timeoutMs: 210_000 });
+    }>("/flash", { method: "POST", body: { port, expectedFirmwareVersion }, timeoutMs: 230_000 });
   }
 
   provision(
@@ -137,12 +133,16 @@ export class DeviceProvisioningLocalClient {
       wifiPassword?: string;
       platformUrl: string;
       pairingCode: string;
+      expectedHardwareUid: string;
+      expectedFirmwareVersion: string;
     }
   ) {
     return this.request<{
       port: string;
       hardwareUid: string;
       platformBindingId: string;
+      configurationRevision: number;
+      configurationChecksum: string;
       installationId: string;
       deviceId: string;
       siteCode: string;
@@ -150,7 +150,7 @@ export class DeviceProvisioningLocalClient {
     }>("/provision", {
       method: "POST",
       body: { port, ...input },
-      timeoutMs: 90_000,
+      timeoutMs: 120_000,
     });
   }
 }

@@ -9,24 +9,20 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = '0.7.3'
+VERSION = '0.9.0'
 PROTOCOL = 'bioems-qc/1'
-PROFILES = {'ESP32 / 1 sensor': ('esp32s3', 1), 'Nano / 4 sensors': ('nano', 4),
-            'Main + Nano / 4 sensors via RS485': ('main-rs485', 4),
-            'Assembly / manual evidence': ('manual', 0),
-            'Main + 1 SIM / Rev B': ('manual', 0)}
+PROFILES = {'ESP32 / 1 sensor': ('esp32s3', 1), 'Assembly / manual evidence': ('manual', 0)}
 CHECKS = {
  'visual': ('Assembly and wiring inspection', 'Correct components, secure contacts, no exposed shorts; power OFF'),
  'continuity': ('Continuity / short inspection', 'Power OFF: verify intended continuity and absence of supply shorts using a meter'),
  'power': ('Supply voltage', 'Measure rail with a suitable meter; record value, approved limits and instrument ID'),
  'response': ('Probe response', 'Warm each metal probe by hand; confirm rise and subsequent recovery'),
  'recovery': ('Disconnect / recovery', 'Stop acquisition, power OFF to rewire, verify fault and recovery in separate recorded attempts'),
- 'rs485': ('MAIN to SIM RS485', 'Verify module identity, addresses, all fitted channels and fault/recovery; attach raw evidence'),
  'network': ('Wi-Fi / Ethernet', 'Record selected interface, link loss/recovery and actual delivery evidence'),
  'sd': ('SD storage and replay', 'Record storage, power restart and replay without lost/duplicate records'),
- 'gsm': ('2G / explicit bench SMS', 'pilot.12: gsmdiag registration plus deliberate gsmtest to an authorized recipient; automatic SMS Failover remains a separate HQT-5 manual hardware acceptance gate'),
- 'rtc': ('DS3231 UTC and battery restore', 'pilot.9 GPIO8/9: commission UTC, record rtc flags, cold boot and compare retained UTC against a trusted clock'),
- 'battery': ('Central backup endurance', 'Measure Main + fitted SIM load, interruption duration and minimum rails'),
+ 'gsm': ('2G / explicit bench SMS', 'gsmdiag registration plus deliberate gsmtest to an authorized recipient; automatic SMS Failover remains a separate HQT-6 manual hardware acceptance gate'),
+ 'rtc': ('DS3231 UTC and battery restore', 'GPIO8/9: commission UTC, record rtc flags, cold boot and compare retained UTC against a trusted clock'),
+ 'battery': ('Central backup endurance', 'Measure the fully populated controller load, interruption duration and minimum rails'),
  'soak': ('Integrated endurance', 'Record duration, population, missing samples, resets and communications faults'),
 }
 
@@ -35,6 +31,8 @@ BASE_CHECK_KEYS = tuple(CHECKS)
 # Shared power semantics keep numeric meter validation for the qualification scope.
 CHECKS.update({k:v for k,v in QUALIFICATION_CHECKS.items() if k not in CHECKS})
 PROFILES[QUALIFICATION_PROFILE] = ('manual', 0)
+for _n in range(1, 17):
+ PROFILES[f'Main Direct / {_n} DS18B20'] = ('main-direct', _n)
 
 def utc():
  return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -46,9 +44,8 @@ def number(value):
 
 def validate_config(c):
  if c['profile'] not in PROFILES: raise ValueError('Unknown profile')
- if PROFILES[c['profile']][0] == 'main-rs485':
-  if type(c.get('sim_address')) is not int or c['sim_address'] not in range(1,5): raise ValueError('SIM address must be 1 to 4')
-  if c['stale_s'] < 20: raise ValueError('Integrated polling requires freshness gap >= 20 s')
+ if PROFILES[c['profile']][0] == 'main-direct' and c['stale_s'] < 20:
+  raise ValueError('Direct polling requires freshness gap >= 20 s')
  for k in ('unit', 'operator', 'procedure'):
   if not str(c.get(k, '')).strip(): raise ValueError('Required: ' + k)
  for k in ('minimum_c','maximum_c','duration_s','min_samples','max_error_pct','max_span_c','stale_s'):
@@ -75,8 +72,7 @@ CREATE TABLE IF NOT EXISTS seals(run_id TEXT PRIMARY KEY, event_count INTEGER, l
   validate_config(config)
   count=PROFILES[config['profile']][1]
   config['checks']=(['visual','continuity','power','response','recovery'] if count else
-    [k for k in BASE_CHECK_KEYS if k!='battery'] if config['profile']=='Main + 1 SIM / Rev B' else list(BASE_CHECK_KEYS))
-  if PROFILES[config['profile']][0] == 'main-rs485': config['checks'].append('rs485')
+    list(BASE_CHECK_KEYS))
   if config['profile']==QUALIFICATION_PROFILE:
    config['checks']=list(QUALIFICATION_CHECKS)
    config['qualification_revision']=QUALIFICATION_REVISION
@@ -117,21 +113,24 @@ CREATE TABLE IF NOT EXISTS seals(run_id TEXT PRIMARY KEY, event_count INTEGER, l
   return {'id':row[0], 'started':row[1], 'ended':row[2], 'config':json.loads(row[3]), 'mode':row[4], 'events':events, 'integrity':bool(intact), 'last_hash':previous}
 
 def parse_frame(line, expected_board):
+ expected_protocol='bioems-direct-scan/1' if expected_board=='main-direct' else PROTOCOL
+ if expected_board not in ('main-direct', 'esp32s3'): raise ValueError('Unsupported board profile')
+ limit=16 if expected_board=='main-direct' else 1
  frame=json.loads(line)
- if not isinstance(frame,dict) or frame.get('protocol') != ('bioems-main-scan/1' if expected_board=='main-rs485' else PROTOCOL) or frame.get('board') != expected_board: raise ValueError('Wrong protocol / board: use supplied QC firmware')
+ if not isinstance(frame,dict) or frame.get('protocol') != expected_protocol or frame.get('board') != expected_board: raise ValueError('Wrong protocol / board: use supplied QC firmware')
  if not isinstance(frame.get('uid'),str) or not frame['uid'] or len(frame['uid']) > 64: raise ValueError('Missing board identity')
  if not isinstance(frame.get('firmware'),str) or not frame['firmware']: raise ValueError('Missing firmware identity')
  for k in ('seq','uptime_ms'):
   if isinstance(frame.get(k),bool) or not isinstance(frame.get(k),int) or frame[k]<0: raise ValueError('Invalid sequence/time')
- if not isinstance(frame.get('channels'),list) or len(frame['channels'])>4: raise ValueError('Invalid channels')
+ if not isinstance(frame.get('channels'),list) or len(frame['channels'])>limit: raise ValueError('Invalid channels')
  seen=set()
  for c in frame['channels']:
-  if not isinstance(c,dict) or type(c.get('channel')) is not int or c['channel'] not in range(1,5) or c['channel'] in seen: raise ValueError('Invalid/duplicate channel')
+  if not isinstance(c,dict) or type(c.get('channel')) is not int or c['channel'] not in range(1,limit+1) or c['channel'] in seen: raise ValueError('Invalid/duplicate channel')
   seen.add(c['channel'])
   if c.get('status') not in ('ok','missing','crc','invalid','multiple','parasite'): raise ValueError('Unknown channel status')
   if c['status']=='ok':
-   if expected_board != 'main-rs485' and (not isinstance(c.get('rom'),str) or len(c['rom'])!=16 or not c['rom'].lower().startswith('28')): raise ValueError('Invalid DS18B20 ROM')
-   if expected_board != 'main-rs485': int(c['rom'],16)
+   if not isinstance(c.get('rom'),str) or len(c['rom'])!=16 or not c['rom'].lower().startswith('28'): raise ValueError('Invalid DS18B20 ROM')
+   int(c['rom'],16)
    if not -55 <= number(c.get('temperature_c')) <= 125: raise ValueError('Invalid temperature')
  return frame
 
@@ -144,7 +143,7 @@ class Capture:
   try:
    f=parse_frame(line,board)
    identity=(f['board'],f['uid'],f['firmware'])
-   if board=='main-rs485' and f.get('sim_address')!=self.config['sim_address']: raise ValueError('Wrong SIM address')
+   if board=='main-direct' and {x['channel'] for x in f['channels']}!=set(range(1,channels+1)): raise ValueError('Wrong Direct-16 run population')
    if self.identity and self.identity!=identity: raise ValueError('Device/firmware identity changed: start a separate run')
    if self.seq is not None and (f['seq']<=self.seq or f['uptime_ms']<=self.uptime): raise ValueError('Duplicate/out-of-order sample or board reset')
    if self.seq is not None and f['seq']>self.seq+1:
@@ -170,8 +169,14 @@ class Capture:
   self.store.finish(self.rid)
 
 def analyze(run):
- c=run['config']; count=PROFILES[c['profile']][1]
+ c=run['config']
  frames=[e['payload'] for e in run['events'] if e['kind']=='frame']
+ archived = c['profile'] not in PROFILES or (
+  c['profile']==QUALIFICATION_PROFILE and c.get('qualification_revision')!=QUALIFICATION_REVISION
+ )
+ # Old sealed records remain readable/exportable, but cannot qualify Direct hardware.
+ count=(max((x['channel'] for e in frames for x in e['data']['channels']),default=0)
+        if archived else PROFILES[c['profile']][1])
  transports=[e for e in run['events'] if e['kind']=='transport']
  ends=[e['payload']['elapsed_s'] for e in run['events'] if e['kind']=='capture_end']
  duration=max(ends or [0]); results=[]
@@ -202,9 +207,11 @@ def analyze(run):
  for key in required:
   attempts=[e for e in run['events'] if e['kind']=='manual' and e['payload'].get('check')==key]
   last=attempts[-1]['payload'] if attempts else None
-  manual.append({'check':key,'title':CHECKS[key][0],'status':last['status'] if last else 'NOT TESTED','evidence':last['evidence'] if last else '', 'attempts':len(attempts)})
+  titles={step['code']:step['title'] for step in c.get('qualification_plan',[])}
+  manual.append({'check':key,'title':titles.get(key,CHECKS.get(key,(key,''))[0]),'status':last['status'] if last else 'NOT TESTED','evidence':last['evidence'] if last else '', 'attempts':len(attempts)})
  states=[x['status'] for x in results+manual]
  if not run['integrity']: overall='INVALID EVIDENCE'
+ elif archived: overall='ARCHIVED - NOT CURRENT QUALIFICATION'
  elif run['mode']!='HARDWARE': overall='DEMO - NOT HARDWARE EVIDENCE'
  elif transports or 'FAIL' in states: overall='FAIL'
  elif not run['ended'] or not states or any(s!='PASS' for s in states): overall='INCOMPLETE'
@@ -257,9 +264,9 @@ def export_bundle(run, folder):
  stem='QC-'+run['id']; data=dict(run); data['analysis']=analyze(run)
  path=folder/(stem+'.json'); path.write_text(json.dumps(data,indent=2,allow_nan=False),encoding='utf-8')
  with (folder/(stem+'.csv')).open('w',newline='',encoding='utf-8-sig') as f:
-  w=csv.writer(f); w.writerow(['run_id','host_utc','elapsed_s','seq','board','uid','firmware','channel','rom','status','temperature_c','sim_address','system_channel','sequence_source'])
+  w=csv.writer(f); w.writerow(['run_id','host_utc','elapsed_s','seq','board','uid','firmware','channel','rom','status','temperature_c','sensor_bus','system_channel','sequence_source'])
   for e in run['events']:
    if e['kind']=='frame':
     p=e['payload']; d=p['data']
-    for ch in d['channels']: w.writerow([run['id'],e['timestamp'],p['elapsed_s'],d['seq'],d['board'],d['uid'],d['firmware'],ch['channel'],ch.get('rom',''),ch['status'],ch.get('temperature_c',''),ch.get('sim_address',''),ch.get('system_channel',''),d.get('sequence_source','device')])
+    for ch in d['channels']: w.writerow([run['id'],e['timestamp'],p['elapsed_s'],d['seq'],d['board'],d['uid'],d['firmware'],ch['channel'],ch.get('rom',''),ch['status'],ch.get('temperature_c',''),ch.get('sensor_bus',''),ch.get('system_channel',''),d.get('sequence_source','device')])
  return path

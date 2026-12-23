@@ -1,5 +1,7 @@
 # مرجع Main + SIM — 20 أكتوبر 2026
 
+> **Direct-only supersedes this acquisition design.** Historical topology and bench evidence only. Do not use retired wiring, module addresses, BOM or flash instructions for the Direct-only candidate. Use the [current Direct-16 guide](../../current/DIRECT-16-DS18B20.md).
+
 **Current drawing correction — 1 December 2026:** LS1 is cancelled and excluded. Main HW-519 R4 VCC supply intent is MC1 ESP32-S3 3V3, not the 5V rail. Verify exact R4 voltage tolerance, UART direction/levels and GND topology before connecting. This is not energising approval. Main baseline is pilot.11 / Nano bench.2; physical acceptance remains open.
 
 > Documentation review: 2026-10-28. Retained specification/policy; requirements are not proof of implementation. [Current implementation guide](<../../current/HARDWARE-AND-FIRMWARE.md>) describes the reviewed source baseline; [Project state](<../../../PROJECT_STATE.md>) controls current status. [Original pre-audit document](<../../archive/2026-10-28-pre-audit/docs/hardware/wiring-reference/README.md>) preserves the unmodified earlier text. Claims below retain their original evidence date and do not establish current deployment or acceptance.

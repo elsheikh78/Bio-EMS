@@ -51,17 +51,44 @@ if ($provisionerToken) {
             $provisioner.esptoolReady -eq $true -and
             $provisioner.firmwareReady -eq $true
         )
-        $sim = Invoke-RestMethod -Uri "http://127.0.0.1:9444/sim/health" -Headers @{ Authorization = "Bearer $provisionerToken" } -TimeoutSec 10
-        $checks["sim:flash-package"] = (
-            $sim.toolReady -eq $true -and
-            $sim.firmwareReady -eq $true -and
-            $sim.firmwareVersion -eq "0.1.0-bench.2"
-        )
-    } catch { $checks["provisioner:loopback"] = $false; $checks["sim:flash-package"] = $false }
+    } catch { $checks["provisioner:loopback"] = $false }
 } else {
     $checks["provisioner:loopback"] = $false
-    $checks["sim:flash-package"] = $false
 }
+# The health gate follows the Direct-only installer contract. The retired
+# provisioner route and files are not prerequisites for Repair or new installs.
+$checks["direct:firmware-package"] = $false
+try {
+    $firmwareRoot = Join-Path $ApplicationRoot "firmware\site-controller"
+    $firmware = Get-Content -LiteralPath (Join-Path $firmwareRoot "manifest.json") -Raw | ConvertFrom-Json
+    $setup = Get-Content -LiteralPath (Join-Path $ApplicationRoot "manifest\package-manifest.json") -Raw | ConvertFrom-Json
+    $segments = @($firmware.segments)
+    $offsets = @("0x0", "0x8000", "0x10000")
+    $valid = $firmware.schemaVersion -eq 1 -and
+        $firmware.target -eq "esp32s3" -and
+        $firmware.reproducibleBuild -eq $true -and
+        $firmware.sourceCommit -match '^[0-9a-f]{40}$' -and
+        $firmware.sourceCommit -ceq $setup.sourceCommit -and
+        $segments.Count -eq $offsets.Count
+    if ($valid) {
+        for ($index = 0; $index -lt $offsets.Count; $index++) {
+            $segment = $segments[$index]
+            if ($segment.offset -cne $offsets[$index] -or
+                $segment.file -notmatch '^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.bin$' -or
+                $segment.sha256 -notmatch '^[0-9a-f]{64}$') {
+                $valid = $false
+                break
+            }
+            $image = Join-Path $firmwareRoot $segment.file
+            if (-not (Test-Path -LiteralPath $image -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant() -cne $segment.sha256) {
+                $valid = $false
+                break
+            }
+        }
+    }
+    $checks["direct:firmware-package"] = $valid
+} catch { $checks["direct:firmware-package"] = $false }
 try {
     $influx = Invoke-RestMethod -Uri "http://127.0.0.1:8086/health" -TimeoutSec 5
     $checks["influxdb:health"] = $influx.status -eq "pass"

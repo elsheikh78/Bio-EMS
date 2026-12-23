@@ -2,7 +2,10 @@ import type { Request, Response } from "express";
 import { asyncHandler } from "../middleware/async-handler";
 import { sqlite } from "../../database/sqlite/client";
 import { AppError } from "../errors/app-error";
-import type { InstallationSnapshot } from "../modules/installation/installation.schema";
+import {
+  isProvisionableDirectController,
+  type InstallationSnapshot,
+} from "../modules/installation/installation.schema";
 import { installationService } from "../modules/installation/installation.service";
 import { devicePairingService } from "../modules/device-pairing/device-pairing.service";
 import { deviceProvisioningLocalClient } from "../modules/device-provisioning/device-provisioning.client";
@@ -74,6 +77,20 @@ function requireProvisioningTarget(installationUuid: string, deviceId: string) {
   if (!device) {
     throw new AppError("Device not found in installation", 404, "PROVISIONING_DEVICE_NOT_FOUND");
   }
+  if (!isProvisionableDirectController(device)) {
+    throw new AppError(
+      "Configure this device for Direct DS18B20 before provisioning",
+      409,
+      "DIRECT_CONTROLLER_REQUIRED"
+    );
+  }
+  if (device.firmwareVersion !== "0.1.0-pilot.15") {
+    throw new AppError(
+      "Select Main pilot.15 in a new Direct installation revision before operational provisioning",
+      409,
+      "DIRECT_CONTROLLER_FIRMWARE_REVISION_REQUIRED"
+    );
+  }
   return { installation, revision, snapshot, device };
 }
 
@@ -83,43 +100,28 @@ function activeBindings(installationId: string): ActiveBinding[] {
   );
 }
 
-function allSnapshotDevicesBound(snapshot: InstallationSnapshot, bindings: ActiveBinding[]) {
-  const active = new Set(bindings.map((binding) => binding.deviceId));
-  return snapshot.devices.every((device) => active.has(device.deviceId));
-}
-
-function finishIfComplete(
-  installationId: string,
-  snapshot: InstallationSnapshot,
-  bindings: ActiveBinding[],
-  actor: string
-) {
-  if (!allSnapshotDevicesBound(snapshot, bindings)) {
+function finishIfComplete(installationId: string, revisionId: number, actor: string) {
+  if (!installationService.hasVerifiedProvisioningForRevision(installationId, revisionId)) {
     return { allDevicesBound: false, installationStatus: "PENDING_DELIVERY" as const };
   }
   const activated = installationService.activateProvisionedInstallation(installationId, actor);
-  return {
-    allDevicesBound: true,
-    installationStatus: activated.status,
-  };
+  return { allDevicesBound: true, installationStatus: activated.status };
+}
+
+function rejectExistingBinding(installationId: string, deviceId: string) {
+  if (activeBindings(installationId).some((binding) => binding.deviceId === deviceId)) {
+    throw new AppError(
+      "This device is already bound. Existing bindings and revisions are not reapplied by Flash & Bind; use controlled maintenance.",
+      409,
+      "ACTIVE_DEVICE_REQUIRES_MAINTENANCE"
+    );
+  }
 }
 
 export const getDeviceProvisioningHealth = asyncHandler(
   async (_request: Request, response: Response) =>
     response.json(await deviceProvisioningLocalClient.health())
 );
-
-export const getSimFlashingHealth = asyncHandler(async (_request: Request, response: Response) =>
-  response.json(await deviceProvisioningLocalClient.simHealth())
-);
-
-export const flashSimFirmware = asyncHandler(async (request: Request, response: Response) => {
-  const result = await deviceProvisioningLocalClient.simFlash(
-    String(request.body.port),
-    String(request.body.firmwareVersion)
-  );
-  response.json(result);
-});
 
 export const listDeviceProvisioningPorts = asyncHandler(
   async (_request: Request, response: Response) =>
@@ -139,7 +141,7 @@ export const listDeviceProvisioningTargets = asyncHandler(
           installationId: String(installation.uuid),
           customerName: String(installation.customerName),
           revision: Number(installation.latestRevision),
-          devices: snapshot.devices.map((device) => {
+          devices: snapshot.devices.filter(isProvisionableDirectController).map((device) => {
             const site = snapshot.sites.find((item) => item.code === device.siteCode);
             const binding = bindingByDevice.get(device.deviceId);
             return {
@@ -148,6 +150,7 @@ export const listDeviceProvisioningTargets = asyncHandler(
               siteName: site?.name ?? device.siteCode,
               model: device.model ?? null,
               firmwareVersion: device.firmwareVersion ?? null,
+              sensorAcquisition: "direct-ds18b20",
               bound: Boolean(binding),
               hardwareUid: binding?.hardwareUid ?? null,
               platformBindingId: binding?.platformBindingId ?? null,
@@ -155,7 +158,7 @@ export const listDeviceProvisioningTargets = asyncHandler(
           }),
         };
       });
-    response.json({ targets });
+    response.json({ targets: targets.filter((target) => target.devices.length > 0) });
   }
 );
 
@@ -169,7 +172,11 @@ export const flashInstallationDevice = asyncHandler(
     const installationId = String(request.body.installationId);
     const deviceId = String(request.body.deviceId);
     const target = requireProvisioningTarget(installationId, deviceId);
-    const result = await deviceProvisioningLocalClient.flash(String(request.body.port));
+    rejectExistingBinding(installationId, deviceId);
+    const result = await deviceProvisioningLocalClient.flash(
+      String(request.body.port),
+      target.device.firmwareVersion ?? undefined
+    );
     recordEvent(
       target.installation.id,
       target.revision.id,
@@ -196,27 +203,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
     const target = requireProvisioningTarget(installationId, deviceId);
     const actor = platformActor(request);
 
-    const existing = activeBindings(installationId).find(
-      (binding) => binding.deviceId === deviceId
-    );
-    if (existing) {
-      const bindings = activeBindings(installationId);
-      const completion = finishIfComplete(installationId, target.snapshot, bindings, actor);
-      response.json({
-        port,
-        installationId,
-        deviceId,
-        siteCode: existing.siteCode,
-        hardwareUid: existing.hardwareUid,
-        platformBindingId: existing.platformBindingId,
-        firmwareVersion: existing.firmwareVersion,
-        protocolVersion: existing.protocolVersion,
-        bindingSchemaVersion: 1,
-        recoveredExistingBinding: true,
-        ...completion,
-      });
-      return;
-    }
+    rejectExistingBinding(installationId, deviceId);
 
     await deviceProvisioningLocalClient.validateTls(String(request.body.platformUrl));
     const detected = await deviceProvisioningLocalClient.detect(port);
@@ -228,7 +215,10 @@ export const flashAndBindInstallationDevice = asyncHandler(
       );
     }
 
-    const flashed = await deviceProvisioningLocalClient.flash(port);
+    const flashed = await deviceProvisioningLocalClient.flash(
+      port,
+      target.device.firmwareVersion ?? undefined
+    );
     if (
       target.device.firmwareVersion &&
       flashed.firmwareVersion !== target.device.firmwareVersion
@@ -256,15 +246,20 @@ export const flashAndBindInstallationDevice = asyncHandler(
       wifiPassword: request.body.wifiPassword,
       platformUrl: String(request.body.platformUrl),
       pairingCode: bootstrap.pairing_code,
+      expectedHardwareUid: flashed.hardwareUid,
+      expectedFirmwareVersion: flashed.firmwareVersion,
     });
 
     if (
       provisioned.installationId.toLowerCase() !== installationId.toLowerCase() ||
       provisioned.deviceId !== deviceId ||
-      provisioned.siteCode !== target.device.siteCode
+      provisioned.siteCode !== target.device.siteCode ||
+      provisioned.hardwareUid !== flashed.hardwareUid ||
+      provisioned.configurationRevision !== target.revision.revision ||
+      provisioned.configurationChecksum !== target.revision.checksum
     ) {
       throw new AppError(
-        "Controller reported a binding for a different logical target",
+        "Controller did not attest to the intended hardware identity and exact configuration revision",
         409,
         "DEVICE_BINDING_TARGET_MISMATCH"
       );
@@ -292,6 +287,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
       actor,
       {
         revision: target.revision.revision,
+        checksum: provisioned.configurationChecksum,
         device_identity: deviceId,
         port: provisioned.port,
         hardware_uid: provisioned.hardwareUid,
@@ -304,7 +300,7 @@ export const flashAndBindInstallationDevice = asyncHandler(
       }
     );
 
-    const completion = finishIfComplete(installationId, target.snapshot, bindings, actor);
+    const completion = finishIfComplete(installationId, target.revision.id, actor);
     response.json({
       port: provisioned.port,
       installationId,
@@ -320,10 +316,3 @@ export const flashAndBindInstallationDevice = asyncHandler(
     });
   }
 );
-
-export const detectSimBoard = asyncHandler(async (request: Request, response: Response) => {
-  response.json(await deviceProvisioningLocalClient.simDetect(String(request.body.port)));
-});
-export const scanControllerSims = asyncHandler(async (request: Request, response: Response) => {
-  response.json(await deviceProvisioningLocalClient.scanSims(String(request.body.port)));
-});

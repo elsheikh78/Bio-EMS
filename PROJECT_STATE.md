@@ -6,7 +6,45 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
-## Current delivered operating-firmware package baseline — 2 December 2026
+## Direct-16 bench checkpoint — 23 December 2026
+
+[Reviewed bench evidence and exact SD bench patch](docs/hardware/evidence/DIRECT-16-BENCH-2026-12-23/README.md): operator-reported
+Direct 1 and Direct 4 succeeded on 20 December; limited DS3231 commissioned
+UTC/retention successful on 22 December. On 23 December a separate SD-only
+diagnostic showed valid CMD0/CMD8, card A CSD CRC failure, and card B success at
+400 kHz after slow conditioning (7 runs). The separately built
+pilot.15-sdbench.1 operating APP (same pilot.15 wire protocol) achieved SD
+mounted=1 at first attempt, trusted RTC and four responding Direct probes on
+the operator bench. This local candidate is not a released/merged replacement;
+the exact source patch is archived, not applied here. PR #334 remains draft.
+Next: W5500, Wi-Fi/failover, SIM800L, then offline logging/reboot/replay and
+installed full-system acceptance. HW-06/HW-07, HW-11/HW-12 remain open beyond
+the limited reviewed results. No field or production acceptance claimed.
+
+## Direct-only engineering candidate — 15 December 2026
+
+Owner direction: new BIO-EMS releases acquire DS18B20 directly on ESP32-S3.
+Product 0.22.0 targets Main pilot.15 and Hardware Tester 0.9.0. The build
+contract excludes the retired sensor module, host flashing tool and bus.
+SIM800L, Ethernet/Wi-Fi, SD, RTC and the Direct-16 pin map stay in scope.
+Existing historical installations, readings, reports and migrations are
+retained; do not rewrite their identity or assume a device migration.
+Back up any installed system and qualify the isolated one-probe bench before
+field rollout. This section supersedes older topology recommendations below.
+[Current hardware guide](docs/current/HARDWARE-AND-FIRMWARE.md) ·
+[Post-change audit](docs/audit/2026-12-15-direct-only/README.md).
+
+## Direct-16 general-purpose engineering candidate — 9 December 2026
+
+The general-purpose Direct-16 profile targets one ESP32-S3 with up to sixteen
+DS18B20 probes, configured per site. El Manial is the first planned eight-probe
+installation, not a fixed device profile. The new topology omits
+Nano/SIM-D4 and RS485 and retains W5500, microSD, RTC and SIM800L. It is a
+separate engineering candidate and does not alter the delivered baseline
+below or approve field wiring, a rollout, or a release. See the
+[Direct-16 design and acceptance plan](docs/current/DIRECT-16-DS18B20.md).
+
+## Historical delivered operating-firmware package baseline — 2 December 2026
 
 **Conversation delivery record:** the package previously handed to the owner was reported as `BIO-EMS-Delivery-94e94d2e.zip`, built for commit `94e94d2e78ad69655bb64d1457162be689f240d3` (merge PR #330). Its reported contents identify product `0.20.1` candidate, Hardware Tester `0.7.3`, Main `0.1.0-pilot.12`, Nano `0.1.0-bench.2`, and HQT-5 / 25 steps. The reported ZIP SHA-256 is `9d18fcaf2908e0bf03fee4cc5922ce9185b55be027ec8706c6ff9e9623e1f5a7`.
 
@@ -87,13 +125,13 @@ All rows below remain **OPEN** until their evidence is linked. The responsible p
 | HW-03 | DESIGN / ASSEMBLY PENDING | Build/review the actual central backup and charging circuit for Main plus up to four SIMs; approve BOM, safe low-voltage mains-good/battery-low conditioning, polarity and unused GPIO assignments before enabling physical supervision. Inputs currently default to unwired/unknown. |
 | HW-04 | NOT TESTED | Remove main input under full load; measure changeover, rails, resets and continuous operation for at least 30 minutes with Main + four SIMs + sixteen sensors; then restore/recharge and inspect modem burst loading if fitted. |
 | HW-05 | NOT TESTED | Approved battery-low limit/signal, mains-loss and recovery, false-trigger/debounce behavior and highest-priority event timestamps. Do not invent a battery chemistry/voltage acceptance limit. |
-| HW-06 | NOT TESTED | microSD absent, removed, near-full threshold (default 80%), configured queue capacity, full/read-only/write failure, corruption and reinsertion/recovery. Verify CRITICAL alerts and preservation of existing history; no auto-format or silent overwrite. |
+| HW-06 | PARTIAL — SD INITIAL MOUNT REVIEWED 23 DEC; FAULT/REPLAY OPEN | microSD absent, removed, near-full threshold (default 80%), configured queue capacity, full/read-only/write failure, corruption and reinsertion/recovery. Verify CRITICAL alerts and preservation of existing history; no auto-format or silent overwrite. |
 | HW-07 | NOT TESTED | Offline samples across Main restart, original UTC timestamps, counts, sample IDs and automatic replay without duplicate database processing. Test loss during send/ack, server restart, live traffic with backlog, and paused replay retaining history. SQLite/Influx/alarm effects are not one cross-store transaction. |
 | HW-08 | NOT TESTED | With SD unavailable and all transports lost, retain power/storage transitions in NVS, reboot, reconnect and verify original event sequence/time. Exercise the bounded 24-transition journal and explicit full/write/corruption faults; storage is not unlimited. |
 | HW-09 | NOT TESTED ON HARDWARE | Exercise every Main switch and platform switch through System Owner; verify disabled paths, saved/applied revisions, unreachable candidate rollback after 60 seconds, no retry of rejected revision until a new save, concurrent-edit rejection and customer-role denial. Software cases passed; device/installed UI behavior still needs evidence. |
 | HW-10 | NOT TESTED | Real configured recipients/providers: highest-priority CRITICAL delivery, repeat every five minutes, acknowledgement and recovery cancellation, provider failure/recovery. No immediate platform notification is possible during loss of all host paths. |
-| HW-11 | NOT TESTED / FULL POPULATION OPEN | Preserve staged sensor/cable tests at 5/10/intended maximum 20 m, four-hour long RS485/power link, unique SIM addresses 1–4, sixteen-channel mapping, 24-hour selected-population and 48-hour full-population endurance with no unexplained resets/unrecovered faults. Automated Tester acquisition observes one selected Nano/four probes. |
-| HW-12 | NOT TESTED / REVIEW REQUIRED | Traceable calibration/accuracy, missing/replaced probe isolation and reference comparisons; commissioned DS3231 retained UTC and historical time after power loss. Earlier limited ESP32/probe evidence does not close the full assembly. |
+| HW-11 | PARTIAL — DIRECT 1/4 OWNER-REPORTED; FOUR RESPONDING ROWS REVIEWED; FULL POPULATION OPEN | Qualify the actual Direct cable lengths and installed power, verify stable bus/ROM identity for all sixteen channels, and record selected- and full-population endurance without unexplained resets or unrecovered faults. Retired bus measurements do not qualify Direct. |
+| HW-12 | PARTIAL — LIMITED RTC BENCH RETENTION REVIEWED; CALIBRATION / INSTALLED POWER OPEN | Traceable calibration/accuracy, missing/replaced probe isolation and reference comparisons; commissioned DS3231 retained UTC and historical time after power loss. Earlier limited ESP32/probe evidence does not close the full assembly. |
 | DEP-01 | NOT DEPLOYED / NOT VERIFIED | Upgrade the actual client before Main pilot.11 (migration 37), configure Wi-Fi fallback, qualify BLE, verify actual package hashes/health and retained data, and test recovery/rollback on the intended Windows machine/second PC. CI installation is not this field result. |
 | SITE-01 | NOT COMMISSIONED / NOT ACCEPTED | BIO EGYPT site mapping, placement, population, calibration, roles, provider receipts, training and signed site acceptance; retain site-specific evidence. |
 
@@ -103,7 +141,7 @@ Whenever this project resumes for status, testing, a setup/release download, dep
 
 ### Other implementation and production holds
 
-Autonomous Main GSM/SIM800L alarm fallback remains **NOT IMPLEMENTED**, not a failed or passed test; explicit modem diagnostics/SMS remain separate. A dedicated implementation and acceptance package is required before claiming independent alerts during total host-link loss. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
+Controller-side SIM800L fallback for eligible configured sensor alarms is retained in source; physical outage, storage/RTC, configured recipient and handset receipt tests remain open. Diagnostic SMS is not proof of automatic failover. Long-term ingress receipt retention and transport-dependent polling cadence remain documented operational limits. Production device PKI/mTLS, key custody, NVS/console protection and designated-board recovery/manufacturing qualification remain open; do not activate irreversible eFuses on ordinary test boards. The existing mobile advisories and independently unverified live cloud receipts below remain open too.
 
 ## Historical integrated security baseline — 29 October 2026
 

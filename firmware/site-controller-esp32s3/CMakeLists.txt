@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+option(BIOEMS_NETWORK_BENCH "Build temporary unbound network tester" OFF)
+if(BIOEMS_NETWORK_BENCH)
+  set(PROJECT_VER "pilot.15-netbench.1")
+else()
+  set(PROJECT_VER "pilot.15-sdbench.1")
+endif()
 project(bioems_site_controller)

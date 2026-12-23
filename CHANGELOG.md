@@ -1,5 +1,32 @@
 # BIO-EMS Changelog
 
+## 2026-12-15 — 0.22.0 Direct-only candidate
+
+- Remove the retired sensor module from firmware, Hardware Tester,
+  provisioning, and Windows installer payloads. New acquisition is
+  Direct-16 on ESP32-S3 only; existing history is not rewritten.
+- Preserve SIM800L alarm SMS, Ethernet/Wi-Fi, SD and RTC. Hardware
+  verification at the target installation remains open.
+
+## 2026-12-15 — Direct-16 UART maintenance candidate
+
+- Main pilot.14 buffers UART commands until line termination and rejects oversized
+  commands without executing their prefix. Direct-16 scans start on a clean line;
+  solicited status has an explicit completion marker. Hardware Tester 0.8.1
+  retries a bounded number of broken scan replies while retaining the transport faults.
+  This is a bench candidate; physical UART and sensor qualification are still required.
+
+## 2026-12-09 — 0.21.0 Direct-16 source candidate
+
+- General-purpose Direct-16 firmware (Main pilot.13) maps up to sixteen DS18B20
+  probes to fixed logical channels on eight candidate 1-Wire buses.
+- New Direct installations require no Nano, SIM-D4, or RS485; preserve legacy
+  installation settings and the W5500, microSD, RTC and SIM800L operating paths.
+- Hardware Tester 0.8.0 adds Direct populations 1–16 and read-only diagnostics.
+  The platform continues to use ordinary temperature telemetry for existing
+  customer, mobile and cloud consumers.
+- Source candidate only; installer build and physical acceptance are separate.
+
 ## 2026-12-01 — 0.20.1 maintenance release candidate
 
 - Bump product source/package metadata to 0.20.1; the published v0.20.0 tag remains immutable until this candidate is approved and tagged.
