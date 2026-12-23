@@ -6,6 +6,21 @@
 
 The project owner revoked the blanket V1 Engineering Change Freeze effective 1 December 2026, until further notice. Software, firmware, platform, tooling, refactoring, dependency and feature work may now be proposed and implemented through the normal engineering lifecycle. The former freeze document is retained as historical policy only: [ENGINEERING_CHANGE_FREEZE_V1.md](ENGINEERING_CHANGE_FREEZE_V1.md). This revocation does not itself authorize merging PRs, flashing physical devices, production releases/deployments, customer changes, or Cloudflare resource modifications; those actions retain their applicable scope-specific review and approval requirements. All hardware safety, verification and acceptance gates remain in force.
 
+## Direct-16 bench checkpoint — 23 December 2026
+
+[Reviewed bench evidence and exact SD bench patch](docs/hardware/evidence/DIRECT-16-BENCH-2026-12-23/README.md): operator-reported
+Direct 1 and Direct 4 succeeded on 20 December; limited DS3231 commissioned
+UTC/retention successful on 22 December. On 23 December a separate SD-only
+diagnostic showed valid CMD0/CMD8, card A CSD CRC failure, and card B success at
+400 kHz after slow conditioning (7 runs). The separately built
+pilot.15-sdbench.1 operating APP (same pilot.15 wire protocol) achieved SD
+mounted=1 at first attempt, trusted RTC and four responding Direct probes on
+the operator bench. This local candidate is not a released/merged replacement;
+the exact source patch is archived, not applied here. PR #334 remains draft.
+Next: W5500, Wi-Fi/failover, SIM800L, then offline logging/reboot/replay and
+installed full-system acceptance. HW-06/HW-07, HW-11/HW-12 remain open beyond
+the limited reviewed results. No field or production acceptance claimed.
+
 ## Direct-only engineering candidate — 15 December 2026
 
 Owner direction: new BIO-EMS releases acquire DS18B20 directly on ESP32-S3.
@@ -110,13 +125,13 @@ All rows below remain **OPEN** until their evidence is linked. The responsible p
 | HW-03 | DESIGN / ASSEMBLY PENDING | Build/review the actual central backup and charging circuit for Main plus up to four SIMs; approve BOM, safe low-voltage mains-good/battery-low conditioning, polarity and unused GPIO assignments before enabling physical supervision. Inputs currently default to unwired/unknown. |
 | HW-04 | NOT TESTED | Remove main input under full load; measure changeover, rails, resets and continuous operation for at least 30 minutes with Main + four SIMs + sixteen sensors; then restore/recharge and inspect modem burst loading if fitted. |
 | HW-05 | NOT TESTED | Approved battery-low limit/signal, mains-loss and recovery, false-trigger/debounce behavior and highest-priority event timestamps. Do not invent a battery chemistry/voltage acceptance limit. |
-| HW-06 | NOT TESTED | microSD absent, removed, near-full threshold (default 80%), configured queue capacity, full/read-only/write failure, corruption and reinsertion/recovery. Verify CRITICAL alerts and preservation of existing history; no auto-format or silent overwrite. |
+| HW-06 | PARTIAL — SD INITIAL MOUNT REVIEWED 23 DEC; FAULT/REPLAY OPEN | microSD absent, removed, near-full threshold (default 80%), configured queue capacity, full/read-only/write failure, corruption and reinsertion/recovery. Verify CRITICAL alerts and preservation of existing history; no auto-format or silent overwrite. |
 | HW-07 | NOT TESTED | Offline samples across Main restart, original UTC timestamps, counts, sample IDs and automatic replay without duplicate database processing. Test loss during send/ack, server restart, live traffic with backlog, and paused replay retaining history. SQLite/Influx/alarm effects are not one cross-store transaction. |
 | HW-08 | NOT TESTED | With SD unavailable and all transports lost, retain power/storage transitions in NVS, reboot, reconnect and verify original event sequence/time. Exercise the bounded 24-transition journal and explicit full/write/corruption faults; storage is not unlimited. |
 | HW-09 | NOT TESTED ON HARDWARE | Exercise every Main switch and platform switch through System Owner; verify disabled paths, saved/applied revisions, unreachable candidate rollback after 60 seconds, no retry of rejected revision until a new save, concurrent-edit rejection and customer-role denial. Software cases passed; device/installed UI behavior still needs evidence. |
 | HW-10 | NOT TESTED | Real configured recipients/providers: highest-priority CRITICAL delivery, repeat every five minutes, acknowledgement and recovery cancellation, provider failure/recovery. No immediate platform notification is possible during loss of all host paths. |
-| HW-11 | NOT TESTED / FULL POPULATION OPEN | Qualify the actual Direct cable lengths and installed power, verify stable bus/ROM identity for all sixteen channels, and record selected- and full-population endurance without unexplained resets or unrecovered faults. Retired bus measurements do not qualify Direct. |
-| HW-12 | NOT TESTED / REVIEW REQUIRED | Traceable calibration/accuracy, missing/replaced probe isolation and reference comparisons; commissioned DS3231 retained UTC and historical time after power loss. Earlier limited ESP32/probe evidence does not close the full assembly. |
+| HW-11 | PARTIAL — DIRECT 1/4 OWNER-REPORTED; FOUR RESPONDING ROWS REVIEWED; FULL POPULATION OPEN | Qualify the actual Direct cable lengths and installed power, verify stable bus/ROM identity for all sixteen channels, and record selected- and full-population endurance without unexplained resets or unrecovered faults. Retired bus measurements do not qualify Direct. |
+| HW-12 | PARTIAL — LIMITED RTC BENCH RETENTION REVIEWED; CALIBRATION / INSTALLED POWER OPEN | Traceable calibration/accuracy, missing/replaced probe isolation and reference comparisons; commissioned DS3231 retained UTC and historical time after power loss. Earlier limited ESP32/probe evidence does not close the full assembly. |
 | DEP-01 | NOT DEPLOYED / NOT VERIFIED | Upgrade the actual client before Main pilot.11 (migration 37), configure Wi-Fi fallback, qualify BLE, verify actual package hashes/health and retained data, and test recovery/rollback on the intended Windows machine/second PC. CI installation is not this field result. |
 | SITE-01 | NOT COMMISSIONED / NOT ACCEPTED | BIO EGYPT site mapping, placement, population, calibration, roles, provider receipts, training and signed site acceptance; retain site-specific evidence. |
 

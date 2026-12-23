@@ -22,4 +22,6 @@ replay and acknowledgement loss on the actual board/card. `storage` reports
 mount/pending state. Replay of a temperature sample does not prove that SMS
 failover, RTC battery backup or platform health reporting passed.
 
+The [23 December bench evidence and detailed offline recording/retrieval test plan](../hardware/evidence/DIRECT-16-BENCH-2026-12-23/README.md#offline-recording-and-retrieval-test--planned-not-executed) records a successful initial mount on a separate 400 kHz bench candidate, not replay acceptance.
+
 For earlier RS485 implementation details, see the [historical snapshot](../archive/2026-10-28-pre-audit/docs/current/SD-OFFLINE-REPLAY.md).
