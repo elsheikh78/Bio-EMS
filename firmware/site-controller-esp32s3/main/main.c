@@ -859,12 +859,14 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       }
       if (ok) {
         active_transport = path == 0 ? "ethernet" : path == 1 ? "wifi" : "bluetooth";
+#ifdef BIOEMS_NETWORK_BENCH
         if (bench) {
           strlcpy(bench_last_ack, id, sizeof(bench_last_ack));
           printf("\nNET_BENCH_ACK:%s:%s\n", active_transport, id);
           cJSON_Delete(ack);
           break;
         }
+#endif
         primary_unavailable_since_us = 0;
         bioems_sms_worker_set_primary_available(true);
         const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(ack, "siteUuid");
