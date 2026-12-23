@@ -4,3 +4,7 @@ idf_component_register(
   INCLUDE_DIRS "."
   REQUIRES bt app_update mbedtls bootloader_support nvs_flash esp_eth esp_wifi esp_event esp_netif esp_http_client json driver fatfs sdmmc esp_driver_sdspi esp_driver_i2c esp_timer
 )
+
+if(BIOEMS_NETWORK_BENCH)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BIOEMS_NETWORK_BENCH=1)
+endif()

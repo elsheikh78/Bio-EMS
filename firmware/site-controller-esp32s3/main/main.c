@@ -35,6 +35,10 @@
 #include "sms_journal.h"
 #include "sms_worker.h"
 #include "mbedtls/sha256.h"
+#ifdef BIOEMS_NETWORK_BENCH
+#include "mbedtls/base64.h"
+#include <arpa/inet.h>
+#endif
 #include "relay_crypto.h"
 #include "rtc.h"
 #include "runtime_policy.h"
@@ -70,6 +74,17 @@ static const char *active_transport = "offline";
 static int64_t primary_unavailable_since_us;
 static bool local_alarm_engine_ready;
 static bool direct_bus_ready;
+#ifdef BIOEMS_NETWORK_BENCH
+/* Volatile, physical USB-authorized session. Never substitute bench data for
+ * customer telemetry, binding, policy, time sync, SD queue or SMS. */
+static atomic_bool bench_running;
+static char bench_ssid[33], bench_password[65], bench_token[65], bench_origin[MAX_URL];
+static char bench_cert[MAX_CA_PEM], bench_cert64[MAX_CA_PEM];
+static int64_t bench_deadline;
+static unsigned bench_sequence;
+static char bench_last_ack[33];
+#define BENCH_BINDING "bioems-network-bench"
+#endif
 
 typedef struct {
   char *data;
@@ -294,7 +309,15 @@ static bool network_started;
 static bool connect_wifi(void) {
   char ssid[33] = {0};
   char password[65] = {0};
-  bool configured = runtime_policy_wifi_credentials(ssid, sizeof(ssid), password, sizeof(password));
+  bool configured = false;
+#ifdef BIOEMS_NETWORK_BENCH
+  if (atomic_load(&bench_running)) {
+    strlcpy(ssid, bench_ssid, sizeof(ssid));
+    strlcpy(password, bench_password, sizeof(password));
+    configured = true;
+  }
+#endif
+  if (!configured) configured = runtime_policy_wifi_credentials(ssid, sizeof(ssid), password, sizeof(password));
   if (!configured && !nvs_get_text("wifi_ssid", ssid, sizeof(ssid))) {
     if (wifi_running) {
       esp_wifi_stop();
@@ -699,8 +722,13 @@ release:
 static bool runtime_exchange(const char *binding, const char *type, const char *body, cJSON **response_out) {
   if (response_out) *response_out = NULL;
   char active[40], token[65], base[MAX_URL], certificate[MAX_CA_PEM];
-  if (!nvs_get_text("binding_id", active, sizeof(active)) || strcmp(binding, active) ||
-      !nvs_get_text("tele_token", token, sizeof(token)))
+  bool bench = false;
+#ifdef BIOEMS_NETWORK_BENCH
+  bench = atomic_load(&bench_running) && !strcmp(binding, BENCH_BINDING) && !strcmp(type, "bench-sample");
+  if (bench) strlcpy(token, bench_token, sizeof(token));
+#endif
+  if (!bench && (!nvs_get_text("binding_id", active, sizeof(active)) || strcmp(binding, active) ||
+      !nvs_get_text("tele_token", token, sizeof(token))))
     return false;
   uint32_t random[4];
   esp_fill_random(random, sizeof(random));
@@ -721,7 +749,7 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
   char *encrypted = malloc(4096), *response = malloc(4096), *decrypted = malloc(2048);
   bool ok = false;
   if (!plain || !encrypted || !response || !decrypted ||
-      !relay_encrypt(binding, token, plain, encrypted, 4096))
+      (!bench && !relay_encrypt(binding, token, plain, encrypted, 4096)))
     goto finish;
   static int64_t retry_after[2], ready_since[2];
   int64_t now = esp_timer_get_time();
@@ -736,7 +764,7 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
   }
   for (int path = 0; path < 3 && !ok; path++) {
     // A changed/enabled Wi-Fi path must itself authenticate before committing credentials.
-    if (runtime_policy_requires_wifi_test() && path != 1) continue;
+    if (!bench && runtime_policy_requires_wifi_test() && path != 1) continue;
     bool delivered = false;
     response[0] = 0;
     if (path < 2) {
@@ -752,14 +780,37 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       // path.
       if (lower_working && path < active_rank && now - ready_since[path] < 10000000)
         continue;
+#ifdef BIOEMS_NETWORK_BENCH
+      if (bench) {
+        strlcpy(base, bench_origin, sizeof(base));
+        strlcpy(certificate, bench_cert, sizeof(certificate));
+      } else
+#endif
       if (!nvs_get_text("platform_url", base, sizeof(base)) ||
-          !nvs_get_text("tls_ca", certificate, sizeof(certificate)) ||
-          !bioems_https_origin_valid(base))
+          !nvs_get_text("tls_ca", certificate, sizeof(certificate))) continue;
+      if (!bioems_https_origin_valid(base))
         continue;
       struct ifreq interface = {0};
       esp_netif_t *netif = path == 0 ? bioems_ethernet_netif() : wifi_netif;
       if (!netif || esp_netif_get_netif_impl_name(netif, interface.ifr_name) != ESP_OK)
         continue;
+#ifdef BIOEMS_NETWORK_BENCH
+      if (bench) {
+        esp_netif_ip_info_t ip = {0};
+        if (esp_netif_get_ip_info(netif, &ip) != ESP_OK || !ip.ip.addr) continue;
+        char ip_text[16];
+        snprintf(ip_text, sizeof(ip_text), IPSTR, IP2STR(&ip.ip));
+        cJSON *frame = cJSON_Parse(plain);
+        if (!frame) continue;
+        cJSON_AddStringToObject(frame, "path", path == 0 ? "ethernet" : "wifi");
+        cJSON_AddStringToObject(frame, "sourceIp", ip_text);
+        char *wire = cJSON_PrintUnformatted(frame);
+        cJSON_Delete(frame);
+        bool encoded = wire && relay_encrypt(binding, token, wire, encrypted, 4096);
+        free(wire);
+        if (!encoded) continue;
+      }
+#endif
       char url[MAX_URL + 64];
       snprintf(url, sizeof(url), "%s/api/v1/controller-runtime/exchange", base);
       http_buffer_t buffer = {0};
@@ -783,8 +834,21 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
         strcpy(response, buffer.data);
       free(buffer.data);
       esp_http_client_cleanup(client);
-    } else if (runtime_policy.bluetooth)
+    } else if (runtime_policy.bluetooth) {
+#ifdef BIOEMS_NETWORK_BENCH
+      if (bench) {
+        cJSON *frame = cJSON_Parse(plain);
+        if (!frame) continue;
+        cJSON_AddStringToObject(frame, "path", "bluetooth");
+        char *wire = cJSON_PrintUnformatted(frame);
+        cJSON_Delete(frame);
+        bool encoded = wire && relay_encrypt(binding, token, wire, encrypted, 4096);
+        free(wire);
+        if (!encoded) continue;
+      }
+#endif
       delivered = bioems_ble_exchange(encrypted, response, 4096);
+    }
     if (delivered && relay_decrypt(binding, token, response, decrypted, 2048)) {
       cJSON *ack = cJSON_Parse(decrypted), *received = ack ? cJSON_GetObjectItem(ack, "id") : NULL;
       cJSON *accepted = ack ? cJSON_GetObjectItem(ack, "accepted") : NULL;
@@ -795,6 +859,12 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
       }
       if (ok) {
         active_transport = path == 0 ? "ethernet" : path == 1 ? "wifi" : "bluetooth";
+        if (bench) {
+          strlcpy(bench_last_ack, id, sizeof(bench_last_ack));
+          printf("\nNET_BENCH_ACK:%s:%s\n", active_transport, id);
+          cJSON_Delete(ack);
+          break;
+        }
         primary_unavailable_since_us = 0;
         bioems_sms_worker_set_primary_available(true);
         const cJSON *site_uuid = cJSON_GetObjectItemCaseSensitive(ack, "siteUuid");
@@ -817,8 +887,10 @@ static bool runtime_exchange(const char *binding, const char *type, const char *
 finish:
   if (!ok) {
     active_transport = "offline";
-    if (!primary_unavailable_since_us) primary_unavailable_since_us = esp_timer_get_time();
-    bioems_sms_worker_set_primary_available(false);
+    if (!bench) {
+      if (!primary_unavailable_since_us) primary_unavailable_since_us = esp_timer_get_time();
+      bioems_sms_worker_set_primary_available(false);
+    }
   }
   free(plain);
   free(encrypted);
@@ -1261,12 +1333,73 @@ static void poll_direct_probes(void) {
   }
 }
 
+#ifdef BIOEMS_NETWORK_BENCH
+static void bench_poll(void) {
+  if (esp_timer_get_time() > bench_deadline) {
+    atomic_store(&bench_running, false);
+    memset(bench_token, 0, sizeof(bench_token));
+    memset(bench_password, 0, sizeof(bench_password));
+    esp_wifi_stop();
+    wifi_running = false;
+    bioems_ble_enable(false);
+    puts("NET_BENCH_EXPIRED: reset to start another session");
+    return;
+  }
+  connect_network();
+  bioems_direct_probe_t probes[BIOEMS_DIRECT_CHANNELS];
+  uint8_t status[BIOEMS_DIRECT_BUS_COUNT];
+  bool truncated = false;
+  size_t count = 0;
+  if (!bioems_direct_discover(probes, &count, &truncated, status) || !count || truncated) {
+    puts("NET_BENCH_PROBE_INVENTORY_FAILED");
+    return;
+  }
+  char uid[33]; hardware_uid(uid);
+  unsigned seq = ++bench_sequence;
+  for (unsigned start = 0; start < count; start += 4) {
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return;
+    cJSON_AddStringToObject(root, "hardwareUid", uid);
+    cJSON_AddNumberToObject(root, "sequence", seq);
+    cJSON_AddStringToObject(root, "previousAck", bench_last_ack);
+    cJSON_AddNumberToObject(root, "group", start / 4);
+    cJSON_AddNumberToObject(root, "totalProbes", count);
+    cJSON_AddNumberToObject(root, "utc", atomic_load(&clock_trusted) ? (double)time(NULL) : 0);
+    cJSON *rows = cJSON_AddArrayToObject(root, "probes");
+    if (!rows) { cJSON_Delete(root); return; }
+    for (unsigned i = start; i < count && i < start + 4; ++i) {
+      char rom[17]; bioems_direct_rom_format(probes[i].rom, rom);
+      cJSON *row = cJSON_CreateObject();
+      if (!row) { cJSON_Delete(root); return; }
+      cJSON_AddNumberToObject(row, "bus", probes[i].bus);
+      cJSON_AddStringToObject(row, "rom", rom);
+      cJSON_AddNumberToObject(row, "status", probes[i].status);
+      if (probes[i].status == DIRECT_OK) cJSON_AddNumberToObject(row, "value", probes[i].value);
+      cJSON_AddItemToArray(rows, row);
+    }
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (body) {
+      runtime_exchange(BENCH_BINDING, "bench-sample", body, NULL);
+      free(body);
+    }
+  }
+}
+#endif
 static void sensor_poll_task(void *argument) {
   (void)argument;
   while (true) {
     runtime_policy_check_rollback();
+#ifdef BIOEMS_NETWORK_BENCH
+    bioems_ble_enable(runtime_policy.bluetooth && (!bench_deadline || atomic_load(&bench_running)));
+#else
     bioems_ble_enable(runtime_policy.bluetooth);
+#endif
     if (xSemaphoreTake(acquisition_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+#ifdef BIOEMS_NETWORK_BENCH
+      if (atomic_load(&bench_running)) bench_poll();
+      else
+#endif
       if (direct_bus_ready && direct_binding_state() == DIRECT_BOUND) {
         connect_network();
         report_health();
@@ -1283,6 +1416,9 @@ static void sensor_poll_task(void *argument) {
       xSemaphoreGive(acquisition_mutex);
     }
     if (runtime_policy.wifi && wifi_events &&
+#ifdef BIOEMS_NETWORK_BENCH
+        (!bench_deadline || atomic_load(&bench_running)) &&
+#endif
         !(xEventGroupGetBits(wifi_events) & WIFI_CONNECTED_BIT))
       esp_wifi_connect();
     vTaskDelay(pdMS_TO_TICKS(5000));
@@ -1385,6 +1521,62 @@ unavailable:
   emit_direct_scan("{\"error\":\"Could not encode Direct-16 scan\"}");
 }
 
+#ifdef BIOEMS_NETWORK_BENCH
+static bool bench_command(char *line) {
+  if (strncmp(line, "netbench", 8)) return false;
+  if (!strcmp(line, "netbenchinfo")) {
+    puts("NET_BENCH_BUILD:pilot.15-netbench.1");
+    return true;
+  }
+  bool ok = false;
+  if (direct_binding_state() != DIRECT_UNBOUND || bench_deadline || !acquisition_mutex) goto done;
+  if (!strcmp(line, "netbenchclear")) {
+    memset(bench_cert64, 0, sizeof(bench_cert64));
+    memset(bench_cert, 0, sizeof(bench_cert));
+    memset(bench_ssid, 0, sizeof(bench_ssid));
+    memset(bench_password, 0, sizeof(bench_password));
+    ok = true;
+  } else if (!strncmp(line, "netbenchca ", 11)) {
+    const char *chunk = line + 11;
+    if (strlen(chunk) + strlen(bench_cert64) >= sizeof(bench_cert64)) goto done;
+    for (const char *c = chunk; *c; ++c)
+      if (!isalnum((unsigned char)*c) && *c != '+' && *c != '/' && *c != '=') goto done;
+    strcat(bench_cert64, chunk); ok = true;
+  } else if (!strncmp(line, "netbenchwifi ", 13)) {
+    char *ssid = strtok(line + 13, " "), *password = strtok(NULL, " ");
+    size_t a = 0, b = 0;
+    if (!ssid || !password) goto done;
+    memset(bench_ssid, 0, sizeof(bench_ssid)); memset(bench_password, 0, sizeof(bench_password));
+    ok = !mbedtls_base64_decode((unsigned char *)bench_ssid, 32, &a, (unsigned char *)ssid, strlen(ssid)) &&
+         !mbedtls_base64_decode((unsigned char *)bench_password, 64, &b, (unsigned char *)password, strlen(password)) &&
+         a && a <= 32 && b >= 8 && b <= 63 && strlen(bench_ssid) == a && strlen(bench_password) == b;
+    if (!ok) { memset(bench_ssid, 0, sizeof(bench_ssid)); memset(bench_password, 0, sizeof(bench_password)); }
+  } else if (!strncmp(line, "netbenchstart ", 14)) {
+    char *ip = strtok(line + 14, " "), *token = strtok(NULL, " ");
+    struct in_addr addr;
+    if (!ip || !token || strlen(token) != 64 || !inet_aton(ip, &addr) || !bench_ssid[0] ||
+        !direct_bus_ready || !atomic_load(&clock_trusted) || !storage_ready) goto done;
+    uint32_t n = ntohl(addr.s_addr);
+    if ((n >> 24) != 10 && (n >> 20) != 0xac1 && (n >> 16) != 0xc0a8) goto done;
+    for (const char *c = token; *c; ++c) if (!isxdigit((unsigned char)*c)) goto done;
+    size_t cert_len = 0;
+    if (mbedtls_base64_decode((unsigned char *)bench_cert, sizeof(bench_cert)-1, &cert_len,
+          (unsigned char *)bench_cert64, strlen(bench_cert64)) ||
+        cert_len < 100 || !strstr(bench_cert, "-----BEGIN CERTIFICATE-----")) goto done;
+    if (xSemaphoreTake(acquisition_mutex, pdMS_TO_TICKS(1000)) != pdTRUE) goto done;
+    snprintf(bench_origin, sizeof(bench_origin), "https://%s:8443", ip);
+    strlcpy(bench_token, token, sizeof(bench_token));
+    bench_deadline = esp_timer_get_time() + 3600LL * 1000000;
+    atomic_store(&bench_running, true);
+    xSemaphoreGive(acquisition_mutex);
+    ok = true;
+  }
+done:
+  puts(ok ? "NET_BENCH_COMMAND_OK" : "NET_BENCH_COMMAND_REJECTED");
+  fflush(stdout);
+  return true;
+}
+#endif
 static void command_loop(void) {
   bioems_console_line_t input = {0};
   char *line = input.text;
@@ -1423,6 +1615,14 @@ static void command_loop(void) {
       continue;
     }
 
+#ifdef BIOEMS_NETWORK_BENCH
+    if (bench_command(line)) continue;
+    if (bench_deadline && strcmp(line, "status") && strcmp(line, "rtc") &&
+        strcmp(line, "storage") && strcmp(line, "directscan")) {
+      puts("NET_BENCH: reset before other console operations");
+      continue;
+    }
+#endif
     if (bioems_update_command(line))
       continue;
     if (strcmp(line, "rtc") == 0) {

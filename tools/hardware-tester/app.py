@@ -14,7 +14,7 @@ from report import write_pdf
 
 class App:
  def __init__(self,root):
-  self.worker_thread=None; self.root=root; root.title('BIO-EMS Hardware Tester | Quality Control '+VERSION); root.geometry('1180x820'); root.minsize(1120,720)
+  self.worker_thread=None; self.root=root; root.title('BIO-EMS Hardware Tester | Network Bench candidate '+VERSION); root.geometry('1180x820'); root.minsize(1120,720)
   self.home=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'BIO-EMS-Hardware-Tester'
   self.store=Store(self.home/'qc.sqlite'); self.rid=None; self.capture=None; self.stop_event=None; self.messages=queue.Queue(); self.active=False; self.demo=False; self.port=None
   self.fields={}; self.points={}; self.last=None; self.diag_running=False; self.flash_running=False; self.last_flash=None; self.operating_events=[]
@@ -140,7 +140,10 @@ class App:
   ttk.Button(bar,text='Analyze selected run',command=self.inspect).pack(side='left',padx=8)
   ttk.Button(bar,text='Export PDF + JSON + CSV',command=self.export).pack(side='left')
   ttk.Label(history,text='Reports are in English. PDF includes criteria, analysis, manual evidence, faults and reviewer signature fields.\nPASS applies only to the selected scope. Demo reports can never certify hardware.',wraplength=1000).pack(anchor='w')
+  from network_panel import NetworkPanel
+  network=ttk.Frame(tabs,padding=10); tabs.add(network,text='8  Network bench'); self.network_panel=NetworkPanel(network,self)
   ttk.Label(shell,text='Records: '+str(self.home),foreground='#526677').pack(anchor='w',pady=(8,0))
+  if os.environ.get("BIOEMS_NETWORK_PORTABLE")=="1": self.tabs.select(network)
   root.protocol('WM_DELETE_WINDOW',self.close); root.after(150,self.pump); self.refresh_ports(); self.refresh_history()
  def check_hint(self,event=None): self.hint.set(CHECKS[self.check.get()][1])
  def instructions(self):
@@ -168,6 +171,7 @@ class App:
   c['reference_c']=float(c['reference_c']) if c['reference_c'] else None
   return c
  def start(self,demo):
+  if self.network_panel.busy: return messagebox.showwarning("Network bench active","Stop the network bench first.")
   if self.flash_running: return messagebox.showwarning('Firmware operation active','Wait for firmware detection or flashing to finish.')
   if self.active: return messagebox.showwarning('Run active','Finalize the current run first.')
   try:
@@ -317,6 +321,8 @@ class App:
    if len(coords)>2: self.canvas.create_line(*coords,fill=colors[i%4],width=2)
    self.canvas.create_text(95+i*120,h-15,text='CH'+key,fill=colors[i%4])
  def flash_qc(self,detect):
+  if os.environ.get("BIOEMS_NETWORK_PORTABLE")=="1": return messagebox.showwarning("Use guarded installer","This portable network bench omits legacy flash assets. Use the supplied Install-Network-Bench.cmd and earlier SD bench installer.")
+  if self.network_panel.busy: return messagebox.showwarning("Network bench active","Stop the network bench first.")
   if self.active or self.diag_running or self.flash_running:
    return messagebox.showwarning('Serial port busy','Finalize the active run and wait for other operations before flashing.')
   from flashing import TARGETS, package_root, command, perform
@@ -340,6 +346,7 @@ class App:
    self.messages.put((None,'flash_done',(record,path)))
   threading.Thread(target=work,daemon=True).start()
  def read_main_status(self):
+  if self.network_panel.busy: return messagebox.showwarning("Network bench active","Stop the network bench first.")
   if self.active or self.diag_running or self.flash_running:
    return messagebox.showwarning('Serial port busy','Finalize the active run and wait for other operations.')
   port=self.fields['port'].get()
@@ -354,6 +361,8 @@ class App:
    self.messages.put((None,'main_status',status))
   threading.Thread(target=work,daemon=True).start()
  def flash_operating(self,detect):
+  if os.environ.get("BIOEMS_NETWORK_PORTABLE")=="1": return messagebox.showwarning("Use guarded installer","This portable network bench omits legacy flash assets. Use the supplied Install-Network-Bench.cmd and earlier SD bench installer.")
+  if self.network_panel.busy: return messagebox.showwarning("Network bench active","Stop the network bench first.")
   if self.active or self.diag_running or self.flash_running:
    return messagebox.showwarning('Serial port busy','Finalize the active run and wait for other operations.')
   from operating import TARGETS,command,perform
@@ -377,6 +386,7 @@ class App:
    self.messages.put((None,'operating_done',(record,path)))
   threading.Thread(target=work,daemon=True).start()
  def main_diagnostics(self):
+  if self.network_panel.busy: return messagebox.showwarning("Network bench active","Stop the network bench first.")
   if not self.active or self.demo or PROFILES[self.capture.config['profile']][1]!=0:
    return messagebox.showwarning('Manual hardware run required','Start an Assembly or qualification manual run in HARDWARE mode first.')
   if self.diag_running: return
@@ -433,6 +443,7 @@ class App:
    if os.name=='nt': os.startfile(str(pdf))
   except Exception as e: messagebox.showerror('Export failed',str(e))
  def close(self):
+  if self.network_panel.busy: return messagebox.showinfo('Network bench active','Stop network bench before closing.')
   if self.flash_running: return messagebox.showinfo('Firmware operation active','Wait for firmware detection or flashing to finish before closing.')
   if self.diag_running: return messagebox.showinfo('Diagnostics active','Wait for diagnostic capture before closing.')
   if self.active:
